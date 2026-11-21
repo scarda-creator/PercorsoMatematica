@@ -18,6 +18,18 @@
  *   3. RIMANDI nessun rimando testuale «nucleo NN» nella prosa punta a una sigla che
  *              non esiste piu'. E' la faccia del «si ripetono»: due pagine che dicono
  *              lo stesso numero, o un numero che non designa niente.
+ *   4. TAPPE   dentro ogni nucleo le tappe sono in ordine. Aggiunto il 2026-11-20, quando
+ *              Giuseppe ha trovato Geometria Differenziale «tutta mischiata»: il 15-11
+ *              le tappe nuove erano state accodate in fondo — quattro, in gd-03, DOPO gli
+ *              Esercizi — e poi rinumerate 00, 01, 02…, cosi' la numerazione sembrava in
+ *              ordine e il contenuto no. I controlli 1-3 guardano i movimenti fra loro e
+ *              dicevano ORDINATO. Qui si controlla: (a) ogni passo di un reveal ha
+ *              `label` e `body` — un blocco finito per sbaglio dentro `steps` si vede in
+ *              pagina come «Passo 4 · undefined» e il suo testo sparisce; (b) la tappa
+ *              degli Esercizi, se c'e', e' la penultima; (c) ogni «tappa NN» scritto nella
+ *              prosa designa una tappa che esiste. Non controlla «la tappa seguente /
+ *              precedente», che dopo un inserimento puo' puntare alla tappa sbagliata
+ *              restando sintatticamente valido: quello resta da rileggere.
  *
  * Stampa un verdetto secco in ultima riga — ORDINATO oppure DA ORDINARE — perche' a
  * leggerlo e' la condizione di fine di una voce della coda, non una persona.
@@ -122,6 +134,41 @@ if (morti) {
     dice('     ' + f.padEnd(40) + n);
   guai += morti;
 } else dice('  rimandi: nessuno punta a una sigla inesistente');
+
+/* ---------- 4. le tappe dentro ogni nucleo (vedi sopra) ---------- */
+{
+  const daGuardare = soloCorsi.length
+    ? Object.keys(SIGLA_DI_FILE)
+    : fs.readdirSync(cont).filter(x => x.endsWith('.js'));
+  let storte = 0;
+  for (const f of daGuardare) {
+    const p = path.join(cont, f);
+    if (!fs.existsSync(p)) continue;
+    const corpo = fs.readFileSync(p, 'utf8')
+      .replace(/\/\*META[\s\S]*?META\*\//, '')
+      .replace(/\/\*MOVIMENTO[\s\S]*?MOVIMENTO\*\//, '')
+      .replace(/\/\*CONTROLLO[\s\S]*?CONTROLLO\*\//, '');
+    let T;
+    try { const R = String.raw; T = eval('[' + corpo + ']'); }   // eslint-disable-line no-unused-vars
+    catch (e) { dice('  TAPPE  ' + f + ': il corpo non si legge (' + e.message.slice(0, 60) + ')'); storte++; continue; }
+    const nums = new Set(T.map(t => t.num));
+    const g = [];
+    T.forEach(t => (t.blocchi || []).forEach(b => (b.steps || []).forEach((s, i) => {
+      if (!s.label || !s.body) g.push('passo ' + (i + 1) + ' di «' + b.title + '» (tappa ' + t.num + ') senza label/body');
+    })));
+    const iE = T.findIndex(t => /^Esercizi/i.test(t.title || ''));
+    if (iE !== -1 && iE !== T.length - 2)
+      g.push('Esercizi in tappa ' + T[iE].num + ', non in penultima posizione su ' + T.length);
+    T.forEach(t => (t.blocchi || []).forEach(b => {
+      const tx = [b.html, b.intro, b.leggi, b.testo, b.sol, ...(b.steps || []).map(s => s.body)].filter(Boolean).join(' ');
+      for (const m of tx.matchAll(/\btapp[ae] (\d{2})\b/g))
+        if (!nums.has(m[1])) g.push('la tappa ' + t.num + ' rimanda alla «tappa ' + m[1] + '», che non esiste');
+    }));
+    if (g.length) { storte += g.length; g.forEach(x => dice('  TAPPE  ' + f.padEnd(38) + x)); }
+  }
+  guai += storte;
+  if (!storte) dice('  tappe: in ordine dentro ogni nucleo (' + daGuardare.length + ' nuclei)');
+}
 
 dice('');
 dice(guai ? 'DA ORDINARE' : 'ORDINATO');
