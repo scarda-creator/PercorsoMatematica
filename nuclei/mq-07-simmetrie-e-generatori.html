@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -287,7 +316,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -557,7 +586,7 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "(exp(-I*w*t)+exp(I*w*t))/2", "vale": "cos(w*t)", "ipotesi": {"w": "real", "t": "real"}, "dove": "07", "appare": "\\frac{e^{-i\\omega t}+e^{i\\omega t}}{2}=\\cos\\omega t"},
  {"tipo": "uguale", "sinistra": "Matrix([-diff(x,x),-diff(x,y),-diff(x,z)])", "vale": "Matrix([-1,0,0])", "ipotesi": {"x": "real", "y": "real", "z": "real"}, "dove": "07", "appare": "\\mathbf F=-\\nabla V=(-1,0,0)"},
  {"tipo": "uguale", "sinistra": "Matrix([x,y,z]).cross(Matrix([-diff(x,x),-diff(x,y),-diff(x,z)]))[2]", "vale": "y", "ipotesi": {"x": "real", "y": "real", "z": "real"}, "dove": "07", "appare": "(\\mathbf r\\times\\mathbf F)_3=y"},
- {"tipo": "simbolico", "dove": "07", "appare": "\\langle\\theta(x-K)\\rangle=\\mathrm{Prob}(K<x|\\rho)", "perche": "e' l'identita' fra il valor medio della funzione a gradino e la funzione di distribuzione cumulativa: una riscrittura della DEFINIZIONE di probabilita' come media di un indicatore, non un conto. Sympy non ha un operatore di stato su cui prendere tracce"},
+ {"tipo": "simbolico", "dove": "07", "appare": "\\langle\\theta(x-K)\\rangle=\\mathrm{Prob}(K\\lt x|\\rho)", "perche": "e' l'identita' fra il valor medio della funzione a gradino e la funzione di distribuzione cumulativa: una riscrittura della DEFINIZIONE di probabilita' come media di un indicatore, non un conto. Sympy non ha un operatore di stato su cui prendere tracce"},
  {"tipo": "simbolico", "dove": "07", "appare": "d\\langle\\hat p\\rangle/dt=-\\langle V'\\rangle", "perche": "e' il teorema di Ehrenfest per l'impulso, cioe' il commutatore asserito qui sopra inserito nella formula della derivata del valor medio: il passaggio e' una divisione per i*hbar dentro una traccia, e la traccia su un operatore di stato astratto non e' valutabile da sympy"},
  {"tipo": "simbolico", "dove": "07", "appare": "\\frac{d}{dt}\\langle J_3\\rangle=\\langle y\\rangle=\\langle(\\mathbf r\\times\\mathbf F)_3\\rangle", "perche": "stesso passaggio per il momento angolare: il commutatore e la componente del momento della forza sono entrambi asseriti con sympy qui sopra, e cio' che resta e' inserirli in una media, operazione su un operatore di stato astratto"},
  {"tipo": "simbolico", "dove": "07", "appare": "d\\langle H\\rangle/dt=\\langle\\partial H/\\partial t\\rangle", "perche": "e' la formula della derivata del valor medio nel caso R=H, in cui il termine col commutatore si annulla identicamente e resta quello con la dipendenza temporale intrinseca: un'identita' fra medie su un operatore di stato, non un conto"},
@@ -732,11 +761,11 @@ CONTROLLO*/
   <p>Si noti con precisione che cosa <i>non</i> è richiesto: non è richiesto che $\langle\varphi|\psi\rangle$ si conservi, ma solo il suo <b>modulo</b>. È una richiesta più debole, ed è la richiesta giusta — perché due vettori che differiscono per una fase descrivono lo stesso stato fisico, e pretendere la conservazione della fase significherebbe pretendere di più di quanto la fisica dica. Tutta la struttura della tappa esce da questa debolezza: proprio perché si chiede solo il modulo, la risposta contiene un caso in più di quello che si aspetterebbe.</p>`},
   {t:'plot', title:'Trasformare una funzione: il valore viaggia con il punto',
    intro:R`<p>Una funzione d&rsquo;onda e la sua traslata di $a=2{,}5$ (cfr. Ballentine, Fig. 3.1). La regola, la (3.8) di Ballentine, è che la funzione trasformata assume nel punto trasformato il valore che l&rsquo;originale aveva nel punto di partenza.</p>`,
-   plots:[{kind:'func2d', xr:[-4,4], yr:[0,1.35], height:230, ticks:true, title:'psi e la sua traslata',
-     curves:[{f:'Math.exp(-Math.pow(x+1.5,2))+0.5*Math.exp(-Math.pow(x+0.5,2)/0.3)', col:'#5eead4', width:2.2, label:'psi(x)'},
-             {f:'Math.exp(-Math.pow(x-1,2))+0.5*Math.exp(-Math.pow(x-2,2)/0.3)', col:'#d8a13a', width:2.2, label:'psi primo(x)'}],
+   plots:[{kind:'func2d', xr:[-4,4], yr:[0,1.35], height:230, ticks:true, title:'ψ e la sua traslata',
+     curves:[{f:'Math.exp(-Math.pow(x+1.5,2))+0.5*Math.exp(-Math.pow(x+0.5,2)/0.3)', col:'#5eead4', width:2.2, label:'ψ(x)'},
+             {f:'Math.exp(-Math.pow(x-1,2))+0.5*Math.exp(-Math.pow(x-2,2)/0.3)', col:'#d8a13a', width:2.2, label:'ψ′(x)'}],
      segs:[{x1:-1.5,y1:1.05,x2:1.0,y2:1.05,col:'#c084fc',arrow:true,label:'T',lx:-0.25,ly:1.15}],
-     xlabel:'x', ylabel:'psi'}],
+     xlabel:'x', ylabel:'ψ'}],
    leggi:R`<p><b>Che cosa guardare.</b> La gobba arancione è la verde spostata in blocco di $a$: ogni punto della curva ha portato con sé il suo valore. In formula,
    $$\psi'(x)=\psi(T^{-1}x)=\psi(x-a),$$
    e il segno meno, che a prima vista sorprende, viene dal dover chiedere dove stava prima il punto che ora è in $x$.</p>
@@ -756,7 +785,7 @@ CONTROLLO*/
    $$U(\ell)=U(\ell/2)\,U(\ell/2).$$
    <p>Ora, <b>il prodotto di due operatori antilineari è lineare</b>: la seconda coniugazione complessa annulla la prima. Quindi, <i>qualunque</i> sia il carattere di $U(\ell/2)$ — lineare o antilineare — il prodotto $U(\ell)$ è lineare. E poiché un operatore continuo non può passare in modo discontinuo da lineare ad antilineare al variare di $\ell$, l&rsquo;operatore deve essere lineare per ogni $\ell$.</p>
    <p>Si guardi la struttura dell&rsquo;argomento, perché è lo schema di quasi tutte le dimostrazioni di questa tappa: <b>si usa la legge di composizione del gruppo per vincolare l&rsquo;oggetto algebrico che lo rappresenta</b>. Qui la legge è «mezzo spostamento più mezzo spostamento fa uno spostamento», e il vincolo che ne segue è la linearità. Nella tappa 03 la stessa legge darà l&rsquo;esponenziale, e nella tappa 05 darà l&rsquo;intera algebra dei commutatori. Gli operatori antilineari restano necessari per certe simmetrie <i>discrete</i>, dove non esiste nessuna radice quadrata da prendere.</p>`},
-   {label:'Come si trasformano le osservabili: la derivazione di A → <i>uau</i>⁻¹', body:R`
+   {label:'Come si trasformano le osservabili: la derivazione di A → UAU⁻¹', body:R`
    <p>Fissata la trasformazione dei vettori, quella delle osservabili non è libera: deve essere tale che le osservabili trasformate stiano con gli stati trasformati nella stessa relazione in cui le originali stavano con gli originali. La condizione è la prima delle due di Ballentine: se $A|\varphi_n\rangle=a_n|\varphi_n\rangle$ allora $A'|\varphi_n'\rangle=a_n|\varphi_n'\rangle$. Si sostituisce $|\varphi_n'\rangle=U|\varphi_n\rangle$:</p>
    $$A'U|\varphi_n\rangle=a_nU|\varphi_n\rangle\ \Longrightarrow\ U^{-1}A'U|\varphi_n\rangle=a_n|\varphi_n\rangle.$$
    <p>Si sottrae l&rsquo;equazione agli autovalori di partenza, $A|\varphi_n\rangle=a_n|\varphi_n\rangle$, e si ottiene</p>
@@ -782,7 +811,7 @@ CONTROLLO*/
    <p><b>Ballentine lo trova nella legge di composizione.</b> Se $\tau_2\tau_1$ e $\tau_3$ sono la stessa trasformazione dello spazio-tempo, si deve richiedere che $U(\tau_2)U(\tau_1)|\Psi\rangle$ e $U(\tau_3)|\Psi\rangle$ descrivano lo stesso stato — ma «<i>this does not mean that they must be the same vector</i>», perché due vettori che differiscono per una fase sono fisicamente equivalenti. Quindi la legge di composizione degli operatori unitari non è quella del gruppo, ma</p>
    $$U(\tau_2\tau_1)=e^{i\omega(\tau_2,\tau_1)}\,U(\tau_2)U(\tau_1)$$
    <p>con $\omega$ reale (pag. stampata 67). E c&rsquo;è un punto fine, che Ballentine chiude in una riga: si potrebbe pensare che la fase $\omega$ dipenda anche da $|\Psi\rangle$, «<i>but in that case U would not be a linear operator</i>» — e il teorema di Wigner dice che per una trasformazione continua $U$ è lineare. La fase può dipendere dalle due trasformazioni, non dallo stato. <b>Questa $\omega$ non è un residuo da ignorare: nella tappa 05 produrrà i termini $(?)I$ nei commutatori, e uno di essi non si potrà eliminare — sarà la massa.</b></p>
-   <p><b>Shankar lo trova nella scelta dell&rsquo;azione su $|x\rangle$.</b> Costruendo l&rsquo;operatore di traslazione sembra ovvio porre $T(\varepsilon)|x\rangle=|x+\varepsilon\rangle$: se la particella era in $x$, deve finire in $x+\varepsilon$. Shankar mostra che quella scelta «<i>was too restrictive</i>» (pag. stampata 283): la forma generale compatibile con l&rsquo;intuizione porta un fattore di fase dipendente dalla posizione, $T(\varepsilon)|x\rangle=e^{ig(x)}|x+\varepsilon\rangle$, e con quella forma generale il valor medio dell&rsquo;impulso <i>non</i> resta invariato. È la richiesta $\langle P\rangle\to\langle P\rangle$ che elimina $g$ riducendola a una costante innocua, scegliibile nulla. Il suo commento è esatto: la scelta ingenua non era sbagliata, era insufficientemente giustificata — e «<i>this situation reappears when we go to two or three dimensions and when we consider rotations</i>».</p>
+   <p><b>Shankar lo trova nella scelta dell&rsquo;azione su $|x\rangle$.</b> Costruendo l&rsquo;operatore di traslazione sembra ovvio porre $T(\varepsilon)|x\rangle=|x+\varepsilon\rangle$: se la particella era in $x$, deve finire in $x+\varepsilon$. Shankar mostra che quella scelta «<i>was too restrictive</i>» (pag. stampata 283): la forma generale compatibile con l&rsquo;intuizione porta un fattore di fase dipendente dalla posizione, $T(\varepsilon)|x\rangle=e^{ig(x)}|x+\varepsilon\rangle$, e con quella forma generale il valor medio dell&rsquo;impulso <i>non</i> resta invariato. È la richiesta $\langle P\rangle\to\langle P\rangle$ che elimina $g$ riducendola a una costante innocua, sceglibile nulla. Il suo commento è esatto: la scelta ingenua non era sbagliata, era insufficientemente giustificata — e «<i>this situation reappears when we go to two or three dimensions and when we consider rotations</i>».</p>
    <p>Le tre voci dicono dunque la stessa cosa in tre ordini diversi, e la differenza non è di sostanza ma di <i>cosa si assume e cosa si deduce</i>: Dirac assume l&rsquo;invarianza delle sovrapposizioni e deduce che la fase è unica; Ballentine assume la linearità (via Wigner) e deduce che la fase non dipende dallo stato; Shankar assume l&rsquo;invarianza del valor medio dell&rsquo;impulso e deduce che la fase è costante. Tre vincoli diversi, lo stesso residuo.</p>`},
    {label:'Attivo e passivo: due letture, e l’avvertenza che tutti e tre ripetono', body:R`
    <p>Resta da fissare una convenzione, e qui la pedanteria è ripagata perché è il punto in cui si sbaglia segno.</p>
@@ -1003,7 +1032,7 @@ CONTROLLO*/
    <p>Il primo ordine si cancella — i quattro esponenti sommano a zero — e <b>il primo termine che sopravvive è il commutatore, moltiplicato per $\varepsilon^{2}$</b>. Questa è l&rsquo;unica ragione per cui il prodotto quadruplo è lo strumento giusto invece del prodotto doppio: il prodotto doppio al primo ordine non distingue l&rsquo;ordine dei fattori.</p>
    <p>Per convincersi che il conto non è una manipolazione cieca, conviene farlo prima nel caso in cui <i>sa</i> rispondere banalmente. Se i due generatori sono numeri — o, più in generale, due operatori che commutano — gli esponenziali si possono riordinare e il prodotto si chiude esattamente:</p>
    $$e^{i\varepsilon a}e^{i\varepsilon b}e^{-i\varepsilon a}e^{-i\varepsilon b}=1.$$
-   <p>Shankar fa questa osservazione in una nota del §12.2 (pag. stampata 310), e la nota spiega il senso dell&rsquo;intero metodo: se rotazioni e traslazioni commutassero, il prodotto quadruplo sarebbe l&rsquo;identità, e <b>lo scarto dall&rsquo;identità È la misura della non commutatività</b>. Ogni commutatore calcolato in questa tappa è, letteralmente, un quadrilatero di trasformazioni che non si chiude, e il commutatore è il lato che manca.</p>`},
+   <p>Shankar fa questa osservazione in una nota del §12.2 (pag. stampata 310), e la nota spiega il senso dell&rsquo;intero metodo: se rotazioni e traslazioni commutassero, il prodotto quadruplo sarebbe l&rsquo;identità, e <b>lo scarto dall&rsquo;identità <i>è</i> la misura della non commutatività</b>. Ogni commutatore calcolato in questa tappa è, letteralmente, un quadrilatero di trasformazioni che non si chiude, e il commutatore è il lato che manca.</p>`},
    {label:'La chiusura del gruppo, e la forma generale del risultato', body:R`
    <p>Ora l&rsquo;argomento che vincola il risultato, e che non richiede di sapere <i>quali</i> siano i generatori. Una successione di trasformazioni dello spazio-tempo è equivalente a un&rsquo;altra trasformazione <i>dello stesso gruppo</i>: è la chiusura. Quindi il prodotto quadruplo deve coincidere, a meno di un fattore di fase, con un operatore della forma $U(\tau)$ già scritta. Esistono cioè undici parametri $\{\omega,s_\mu\}$ — i dieci del gruppo più la fase — tali che</p>
    $$e^{i\omega}U=I+i\sum_{\mu=1}^{10}s_\mu K_\mu+i\omega I,$$
@@ -1013,11 +1042,11 @@ CONTROLLO*/
    <p>Il metodo di calcolo, a questo punto, è una ricetta in tre passi: si scelgono due generatori; si eseguono sulle coordinate le quattro trasformazioni corrispondenti nell&rsquo;ordine del prodotto quadruplo; si guarda quale singola trasformazione ne risulta. Il commutatore dei due generatori scelti differisce dal generatore di quella trasformazione risultante <i>al più per un multiplo dell&rsquo;identità</i>.</p>`}
   ]},
   {t:'gram', title:'I dieci generatori, e la trasformazione che ciascuno produce', rows:[
-   ['$x\to R_\alpha(\theta_\alpha)x$', 'rotazione di $\theta_\alpha$ attorno all&rsquo;asse $\alpha$ — operatore unitario $e^{-i\theta_\alpha J_\alpha}$, tre parametri. I segni meno nelle definizioni di $J_\alpha$ e $P_\alpha$, avverte Ballentine, «<i>are introduced only to conform to conventional notations</i>»: non hanno contenuto.'],
-   ['$x_\alpha\to x_\alpha+a_\alpha$', 'spostamento di $a_\alpha$ lungo l&rsquo;asse $\alpha$ — operatore $e^{-ia_\alpha P_\alpha}$, tre parametri. È la traslazione della tappa 04, qui con $\hbar=1$ come fa Ballentine in tutto il capitolo.'],
-   ['$x_\alpha\to x_\alpha+v_\alpha t$', 'trasformazione di velocità (<i>boost</i> galileiano) — operatore $e^{iv_\alpha G_\alpha}$, tre parametri. Non è una traslazione: sposta di una quantità che <b>cresce col tempo</b>, e questa dipendenza da $t$ è la ragione per cui $G$ e $H$ non commutano.'],
-   ['$t\to t+s$', 'spostamento temporale — operatore $e^{isH}$, un parametro. Qui $H$ è, per ora, <i>solo</i> il generatore delle traslazioni nel tempo: che sia l&rsquo;energia è un teorema della tappa 06.'],
-   ['$\{-J_\alpha,-P_\alpha,G_\alpha,H\}$', 'i dieci generatori concreti, forme specifiche dei generici $K_\mu$ con $\mu=1,\dots,10$. Dieci parametri, dieci generatori autoaggiunti, e nove relazioni di commutazione indipendenti da determinare.']
+   ['$x\\to R_\\alpha(\\theta_\\alpha)x$', 'rotazione di $\\theta_\\alpha$ attorno all&rsquo;asse $\\alpha$ — operatore unitario $e^{-i\\theta_\\alpha J_\\alpha}$, tre parametri. I segni meno nelle definizioni di $J_\\alpha$ e $P_\\alpha$, avverte Ballentine, «<i>are introduced only to conform to conventional notations</i>»: non hanno contenuto.'],
+   ['$x_\\alpha\\to x_\\alpha+a_\\alpha$', 'spostamento di $a_\\alpha$ lungo l&rsquo;asse $\\alpha$ — operatore $e^{-ia_\\alpha P_\\alpha}$, tre parametri. È la traslazione della tappa 04, qui con $\\hbar=1$ come fa Ballentine in tutto il capitolo.'],
+   ['$x_\\alpha\\to x_\\alpha+v_\\alpha t$', 'trasformazione di velocità (<i>boost</i> galileiano) — operatore $e^{iv_\\alpha G_\\alpha}$, tre parametri. Non è una traslazione: sposta di una quantità che <b>cresce col tempo</b>, e questa dipendenza da $t$ è la ragione per cui $G$ e $H$ non commutano.'],
+   ['$t\\to t+s$', 'spostamento temporale — operatore $e^{isH}$, un parametro. Qui $H$ è, per ora, <i>solo</i> il generatore delle traslazioni nel tempo: che sia l&rsquo;energia è un teorema della tappa 06.'],
+   ['$\\{-J_\\alpha,-P_\\alpha,G_\\alpha,H\\}$', 'i dieci generatori concreti, forme specifiche dei generici $K_\\mu$ con $\\mu=1,\\dots,10$. Dieci parametri, dieci generatori autoaggiunti, e nove relazioni di commutazione indipendenti da determinare.']
   ]},
   {t:'reveal', title:'I commutatori facili, e il primo non banale', tag:'costruzione', steps:[
    {label:'Le coppie che commutano per ispezione', body:R`
@@ -1147,15 +1176,15 @@ CONTROLLO*/
    <p>Si noti dove va a finire, in questa lettura, il fatto che la fase di uno stato sia non osservabile. Era un fastidio nella tappa 02, è diventato una risorsa nel tipo (b), e qui è <i>la sorgente della massa</i>: $M$ sta nell&rsquo;algebra precisamente perché la rappresentazione unitaria del gruppo si porta dietro un fattore di fase, cioè perché $U(\tau_2)U(\tau_1)=e^{i\omega}U(\tau_2\tau_1)$ invece di $U(\tau_2\tau_1)$. <b>Senza quella fase, la meccanica quantistica galileiana non avrebbe massa.</b> È il motivo per cui il problema della fase, incontrato tre volte in tre tappe, non era un dettaglio tecnico da smaltire.</p>`}
   ]},
   {t:'gram', title:'La tabella (3.35): nove relazioni, e l’intera cinematica non relativistica', rows:[
-   ['$[P_\alpha,P_\beta]=0$', 'le traslazioni in direzioni diverse commutano — è il «regalo» di Dirac della tappa 04, qui dimostrato con Jacobi invece che assunto.'],
-   ['$[G_\alpha,G_\beta]=0$', 'due boost in direzioni diverse commutano. Vero in Galilei, <b>falso in Lorentz</b>: lì il commutatore di due boost è una rotazione, ed è l&rsquo;origine della precessione di Thomas. La differenza fra i due gruppi vive in questa riga.'],
-   ['$[J_\alpha,J_\beta]=i\varepsilon_{\alpha\beta\gamma}J_\gamma$', 'l&rsquo;algebra del momento angolare, ottenuta da tre matrici $3\times3$ e un prodotto quadruplo. Chiusa su sé stessa: le rotazioni formano un sottogruppo.'],
-   ['$[J_\alpha,P_\beta]=i\varepsilon_{\alpha\beta\gamma}P_\gamma$', '$P$ è un 3-vettore: ruotando il sistema, l&rsquo;impulso ruota come un vettore.'],
-   ['$[J_\alpha,G_\beta]=i\varepsilon_{\alpha\beta\gamma}G_\gamma$', '$G$ è un 3-vettore. Servirà nella tappa 06 per escludere da $G$ ogni termine proporzionale all&rsquo;identità.'],
-   ['$[G_\alpha,P_\beta]=i\delta_{\alpha\beta}MI$', '<b>la massa.</b> L&rsquo;unico multiplo dell&rsquo;identità che sopravvive, e l&rsquo;unica relazione in cui compare un numero che l&rsquo;algebra non determina.'],
-   ['$[P_\alpha,H]=0$', 'conservazione dell&rsquo;impulso, in forma algebrica.'],
-   ['$[G_\alpha,H]=iP_\alpha$', 'boost e tempo non commutano, e lo scarto è una traslazione. È la relazione che nella tappa 06 forza $H=P^{2}/2M$.'],
-   ['$[J_\alpha,H]=0$', 'conservazione del momento angolare, in forma algebrica.']
+   ['$[P_\\alpha,P_\\beta]=0$', 'le traslazioni in direzioni diverse commutano — è il «regalo» di Dirac della tappa 04, qui dimostrato con Jacobi invece che assunto.'],
+   ['$[G_\\alpha,G_\\beta]=0$', 'due boost in direzioni diverse commutano. Vero in Galilei, <b>falso in Lorentz</b>: lì il commutatore di due boost è una rotazione, ed è l&rsquo;origine della precessione di Thomas. La differenza fra i due gruppi vive in questa riga.'],
+   ['$[J_\\alpha,J_\\beta]=i\\varepsilon_{\\alpha\\beta\\gamma}J_\\gamma$', 'l&rsquo;algebra del momento angolare, ottenuta da tre matrici $3\\times3$ e un prodotto quadruplo. Chiusa su sé stessa: le rotazioni formano un sottogruppo.'],
+   ['$[J_\\alpha,P_\\beta]=i\\varepsilon_{\\alpha\\beta\\gamma}P_\\gamma$', '$P$ è un 3-vettore: ruotando il sistema, l&rsquo;impulso ruota come un vettore.'],
+   ['$[J_\\alpha,G_\\beta]=i\\varepsilon_{\\alpha\\beta\\gamma}G_\\gamma$', '$G$ è un 3-vettore. Servirà nella tappa 06 per escludere da $G$ ogni termine proporzionale all&rsquo;identità.'],
+   ['$[G_\\alpha,P_\\beta]=i\\delta_{\\alpha\\beta}MI$', '<b>la massa.</b> L&rsquo;unico multiplo dell&rsquo;identità che sopravvive, e l&rsquo;unica relazione in cui compare un numero che l&rsquo;algebra non determina.'],
+   ['$[P_\\alpha,H]=0$', 'conservazione dell&rsquo;impulso, in forma algebrica.'],
+   ['$[G_\\alpha,H]=iP_\\alpha$', 'boost e tempo non commutano, e lo scarto è una traslazione. È la relazione che nella tappa 06 forza $H=P^{2}/2M$.'],
+   ['$[J_\\alpha,H]=0$', 'conservazione del momento angolare, in forma algebrica.']
   ]},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Tutta questa tappa calcola commutatori eseguendo trasformazioni <i>sulle coordinate</i>, cioè su $\mathbb R^{3}$. Ma i generatori $J_\alpha$, $P_\alpha$, $G_\alpha$, $H$ sono operatori sullo spazio di Hilbert, che non è $\mathbb R^{3}$. Perché il conto sulle coordinate dice qualcosa sugli operatori?`,
@@ -1208,7 +1237,7 @@ CONTROLLO*/
    $$[\hat n\cdot\mathbf J,\hat u\cdot\mathbf Q]=i(\hat n\times\hat u)\cdot\mathbf Q,$$
    <p>ossia, per componenti,</p>
    $$[J_\alpha,Q_\beta]=i\varepsilon_{\alpha\beta\gamma}Q_\gamma.$$
-   <p><b>Questa relazione È la definizione di 3-vettore</b>, nel senso di Ballentine: «<i>Any operator that satisfies [this] in place of $\mathbf Q$ is a 3-vector operator</i>». E la tabella (3.35) della tappa 05 dice allora che $\mathbf J$, $\mathbf G$ e $\mathbf P$ sono tutti e tre operatori 3-vettoriali — un fatto che fra tre passaggi servirà per eliminare un termine indesiderato.</p>`},
+   <p><b>Questa relazione <i>è</i> la definizione di 3-vettore</b>, nel senso di Ballentine: «<i>Any operator that satisfies [this] in place of $\mathbf Q$ is a 3-vector operator</i>». E la tabella (3.35) della tappa 05 dice allora che $\mathbf J$, $\mathbf G$ e $\mathbf P$ sono tutti e tre operatori 3-vettoriali — un fatto che fra tre passaggi servirà per eliminare un termine indesiderato.</p>`},
    {label:'Boost: la posizione non si accorge di un boost istantaneo', body:R`
    <p>Resta $\mathbf G$. Il boost genera uno spostamento nello <i>spazio delle velocità</i>, così come $\mathbf P$ ne genera uno nello spazio ordinario:</p>
    $$e^{i\mathbf v\cdot\mathbf G}\mathbf Ve^{-i\mathbf v\cdot\mathbf G}=\mathbf V-\mathbf vI.$$
@@ -1349,7 +1378,7 @@ CONTROLLO*/
    {label:'Chi li postula', body:R`
    <p>Picasso li postula, nel §4.12: <i>«Postulato di quantizzazione: i commutatori (4.47) sono proporzionali alle corrispondenti parentesi di Poisson»</i>, e poi fissa la costante a $i\hbar$ con un argomento di dimensioni e di hermitianità. Shankar li mette nel secondo postulato, in forma di elementi di matrice: $X$ e $P$ sono rappresentati da operatori hermitiani con $\langle x|X|x'\rangle=x\,\delta(x-x')$ e $\langle x|P|x'\rangle=-i\hbar\,\delta'(x-x')$. Da qui $P$ agisce sulle funzioni d&rsquo;onda come $-i\hbar\,d/dx$, e il commutatore canonico è un conto di una riga: su una funzione qualsiasi, $XP-PX$ dà $i\hbar f$. È la strada di Dirac, che passa dalle parentesi di Poisson al commutatore.</p>`},
    {label:'Chi li deriva', body:R`
-   <p>Ballentine li deriva, ed è la strada di questa tappa: i generatori delle simmetrie del gruppo di Galilei, identificati con le osservabili, hanno commutatori fissati dalla struttura del gruppo. Secondo la sintesi dei postulati preparata dall&rsquo;amico di Giuseppe, le note manoscritte del professore fanno la stessa scelta con il loro quinto postulato, che la sintesi riporta come <i>«il generatore di una trasformazione di simmetria è proporzionale all&rsquo;operatore dell&rsquo;osservabile conservata; la costante è $\hbar$»</i>; da lì derivano l&rsquo;equazione di Schrödinger, l&rsquo;impulso come generatore delle traslazioni e le relazioni canoniche, e alle pagine 108-110 le note indicano l&rsquo;alternativa di postularle direttamente. Le note non sono in questo ritaglio: l&rsquo;attribuzione è della sintesi.</p>
+   <p>Ballentine li deriva, ed è la strada di questa tappa: i generatori delle simmetrie del gruppo di Galilei, identificati con le osservabili, hanno commutatori fissati dalla struttura del gruppo. Secondo la sintesi dei postulati preparata dall&rsquo;amico di Giuseppe, le note manoscritte del professore fanno la stessa scelta con il loro quinto postulato, che la sintesi riporta come <i>«il generatore di una trasformazione di simmetria è proporzionale all&rsquo;operatore dell&rsquo;osservabile conservata; la costante è $\hbar$»</i>; da lì derivano l&rsquo;equazione di Schrödinger, l&rsquo;impulso come generatore delle traslazioni e le relazioni canoniche, e alle pagine 108-110 le note indicano l&rsquo;alternativa di postularle direttamente. L&rsquo;attribuzione è della sintesi: le note non sono state controllate qui.</p>
    <p>Un dettaglio da non confondere all&rsquo;orale: la sintesi riferisce che le note del professore chiamano il loro quinto postulato «postulato di quantizzazione», lo stesso nome che Picasso dà alla regola dei commutatori. Sono due postulati diversi con lo stesso nome, uno sui generatori e uno sui commutatori.</p>`},
    {label:'Perché le due strade danno la stessa teoria', body:R`
    <p>La sintesi indica il ponte matematico nel teorema di Stone, che lega i gruppi unitari a un parametro ai loro generatori autoaggiunti, e nel teorema di Stone e von Neumann, che garantisce che una rappresentazione irriducibile delle relazioni canoniche sia unica a meno di equivalenze unitarie: per questo le due strade portano alla stessa teoria. Osserva anche che il postulato sui generatori è <i>«il postulato più neutrale»</i>, condiviso da tutte le interpretazioni, ed è la ragione per cui Ballentine può partire da lì. La dimostrazione del teorema di Stone e von Neumann non è fra le fonti aperte; ciò che qui si verifica è il passo di Shankar dalla rappresentazione di $P$ al commutatore.</p>`}
@@ -1393,9 +1422,9 @@ CONTROLLO*/
    $$\frac{d}{dt}\langle K\rangle_t=0.$$
    <p>Qui la maggior parte delle esposizioni si ferma, e dice «la quantità si conserva». Ballentine fa un passo in più, e il passo cambia il contenuto del teorema. Siccome $H$ commuta con $K$, <b>commuta anche con qualunque funzione $f(K)$</b> — stessa osservazione del verso difficile qui sopra, stessa ragione — quindi non solo $\langle K\rangle$ è indipendente dal tempo, ma lo è $\langle f(K)\rangle$ per ogni $f$.</p>
    <p>Ora si scelga una funzione particolare: la funzione a gradino $\theta(x-K)$, che vale $1$ per argomento positivo e $0$ per argomento negativo. Il suo valor medio è</p>
-   $$\langle\theta(x-K)\rangle=\mathrm{Prob}(K<x|\rho),$$
+   $$\langle\theta(x-K)\rangle=\mathrm{Prob}(K\lt x|\rho),$$
    <p>cioè <i>la funzione di distribuzione cumulativa</i> di $K$ nello stato $\rho$. Dunque</p>
-   <p><b>la probabilità $\mathrm{Prob}(K<x|\rho)$ è indipendente dal tempo, per ogni $x$ e qualunque sia lo stato iniziale.</b></p>
+   <p><b>la probabilità $\mathrm{Prob}(K\lt x|\rho)$ è indipendente dal tempo, per ogni $x$ e qualunque sia lo stato iniziale.</b></p>
    <p>«<i>Such a quantity $K$ is called a constant of motion.</i>» E questa è la definizione precisa, non «il valor medio non cambia»: non cambia nessun momento, nessuna varianza, nessuna probabilità di trovare un valore in un intervallo. Se all&rsquo;istante iniziale c&rsquo;è il trenta per cento di probabilità che l&rsquo;impulso stia fra due valori, quel trenta per cento è lo stesso a ogni tempo successivo. <i>Il valor medio costante è una conseguenza, e la più debole fra quelle disponibili.</i></p>`},
    {label:'I tre esempi, e come si controlla che valgano', body:R`
    <p>I tre casi del teorema sono i tre generatori identificati nella tappa 06:</p>
@@ -1422,7 +1451,7 @@ CONTROLLO*/
    $$|\Psi(t)\rangle=e^{-iE_nt/\hbar}|E_n\rangle,$$
    <p>cioè lo stato acquista una fase e nient&rsquo;altro. Allora, per <i>qualunque</i> osservabile $R$,</p>
    $$\langle R\rangle=\langle\Psi(t)|R|\Psi(t)\rangle=\langle E_n|R|E_n\rangle,$$
-   <p>perché le due fasi coniugate si cancellano. E considerando funzioni di $R$ si ottiene che tutta la distribuzione $\mathrm{Prob}(R<x|\Psi)$ è indipendente dal tempo. <b>In uno stato stazionario non cambia niente, di nessuna osservabile.</b></p>
+   <p>perché le due fasi coniugate si cancellano. E considerando funzioni di $R$ si ottiene che tutta la distribuzione $\mathrm{Prob}(R\lt x|\Psi)$ è indipendente dal tempo. <b>In uno stato stazionario non cambia niente, di nessuna osservabile.</b></p>
    <p>Si confronti con la costante del moto, e si guardi dove sta la parola «tutti»:</p>
    <p>— <b>stato stazionario</b>: <i>un</i> particolare stato, in cui le distribuzioni di <i>tutte</i> le osservabili sono costanti nel tempo;<br>
    — <b>costante del moto</b>: <i>una</i> particolare osservabile, la cui distribuzione è costante nel tempo in <i>tutti</i> gli stati.</p>
@@ -1552,7 +1581,7 @@ CONTROLLO*/
    <p><b>Che cosa impararne.</b> Due cose, e la seconda è quella che si usa. La prima: il divario minimo misura direttamente l&rsquo;elemento di matrice che connette i due stati, e quindi <i>guardando uno spettro si legge un elemento di matrice</i> — è il metodo con cui si misurano gli accoppiamenti. La seconda: <b>ciò che si scambia nella regione di incrocio evitato non sono le energie ma i caratteri degli stati</b>. A $\lambda\ll0$ lo stato inferiore somiglia a $|2\rangle$, a $\lambda\gg0$ somiglia a $|1\rangle$, e nella regione centrale è una mescolanza a metà. Se si varia $\lambda$ molto lentamente il sistema segue la curva blu e cambia natura — passaggio adiabatico; se si varia in fretta <i>salta</i> da una curva all&rsquo;altra conservando la propria natura. È la ragione per cui gli incroci evitati sono il punto in cui la chimica avviene, e la ragione per cui un calcolo che li rappresenta come incroci veri sbaglia la fisica e non solo il numero.</p>`},
   {t:'reveal', title:'Le degenerazioni «accidentali», e che cosa significa spiegarne una', tag:'esempio', steps:[
    {label:'Che cosa conta come spiegazione', body:R`
-   <p>Shankar apre il §15.4 con una domanda metodologica invece che con un conto, e vale seguirla perché fissa lo standard: «<i>first let us decide what it means to explain any degeneracy</i>». Il caso già compreso è la degenerazione $(2\ell+1)$ in $m$ a $\ell$ fissato, e la spiegazione ha tre passi:</p>
+   <p>Questa sezione usa oggetti che il corso costruisce più avanti — gli operatori di salita del momento angolare, l&rsquo;atomo di idrogeno, l&rsquo;oscillatore isotropo — e ne prende i risultati come dati: serve qui a vedere che cosa voglia dire spiegare una degenerazione, e i conti tornano nei movimenti che costruiscono quegli oggetti. Shankar apre il §15.4 con una domanda metodologica invece che con un conto, e vale seguirla perché fissa lo standard: «<i>first let us decide what it means to explain any degeneracy</i>». Il caso già compreso è la degenerazione $(2\ell+1)$ in $m$ a $\ell$ fissato, e la spiegazione ha tre passi:</p>
    <p><b>(1)</b> si identifica una simmetria dell&rsquo;hamiltoniana. Se $H$ dipende solo dalle «lunghezze» dei vettori operatori — $\mathbf P\cdot\mathbf P$, $\mathbf R\cdot\mathbf R$, $\mathbf L\cdot\mathbf L$ — è invariante per rotazioni.<br>
    <b>(2)</b> si trovano i generatori della simmetria, uno per ogni parametro libero che la definisce: per le rotazioni sono le tre componenti di $\mathbf L$, e per il teorema della tappa 07 sono tutte conservate.<br>
    <b>(3)</b> si costruisce con i generatori un operatore che <i>sposta</i> fra gli stati degeneri. Per le rotazioni è $L_-=L_x-iL_y$, che abbassa $m$ di una unità; e siccome $[L_-,H]=0$, abbassare $m$ non cambia l&rsquo;energia.</p>
@@ -1574,7 +1603,7 @@ CONTROLLO*/
    {label:'Θ² = −1, e due livelli dove ce ne sarebbe stato uno', body:R`
    <p>Siano $|n\rangle$ un autostato dell&rsquo;energia e $\Theta|n\rangle$ il suo invertito nel tempo. Dalla commutazione con $H$ segue che i due hanno la <i>stessa</i> energia: $H\Theta|n\rangle=\Theta H|n\rangle=E_n\Theta|n\rangle$. La domanda è se siano lo stesso stato. Se lo fossero, potrebbero differire al più per una fase, $\Theta|n\rangle=e^{i\delta}|n\rangle$; applicando $\Theta$ di nuovo, e ricordando che $\Theta$ è antilineare e coniuga le costanti,</p>
    $$\Theta^{2}|n\rangle=\Theta e^{i\delta}|n\rangle=e^{-i\delta}\Theta|n\rangle=e^{-i\delta}e^{i\delta}|n\rangle=|n\rangle,$$
-   <p>cioè $\Theta^{2}=+1$. <b>Ma per un sistema con momento angolare semintero $\Theta^{2}$ vale sempre $-1$</b>, e lo si verifica sulla rappresentazione più piccola. Per uno spin un mezzo l&rsquo;operatore di inversione temporale è $\Theta=-i\sigma_y\mathcal K$, con $\mathcal K$ la coniugazione complessa e $\sigma_y$ una delle <span class="str" data-str="matrici-di-pauli">matrici di Pauli</span>; applicandolo due volte, la parte antilineare coniuga la matrice e</p>
+   <p>cioè $\Theta^{2}=+1$. <b>Ma per un sistema con momento angolare semintero $\Theta^{2}$ vale sempre $-1$</b>, e lo si verifica sulla rappresentazione più piccola. Per lo spin di un elettrone — un sistema a due stati, che il corso costruisce più avanti e di cui qui serve soltanto la matrice $\sigma_y=\begin{pmatrix}0&-i\\i&0\end{pmatrix}$ già usata nel movimento sulla compatibilità — l&rsquo;operatore di inversione temporale è $\Theta=-i\sigma_y\mathcal K$, con $\mathcal K$ la coniugazione complessa e $\sigma_y$ una delle <span class="str" data-str="matrici-di-pauli">matrici di Pauli</span>; applicandolo due volte, la parte antilineare coniuga la matrice e</p>
    $$(-i\sigma_y)(-i\sigma_y)^{*}=-\mathbb 1.$$
    <p>I due risultati sono incompatibili, quindi l&rsquo;ipotesi di partenza è falsa: <b>$|n\rangle$ e $\Theta|n\rangle$ devono essere stati <i>distinti</i> con la stessa energia, cioè c&rsquo;è una degenerazione.</b> «<i>This means, for instance, that for a system composed of an odd number of electrons in an external electric field, each energy level must be at least twofold degenerate no matter how complicated $\mathbf E$ may be.</i>»</p>
    <p>Si pesi la clausola «<i>no matter how complicated</i>»: non c&rsquo;è nessuna ipotesi di simmetria <i>spaziale</i> sul campo. Un cristallo con una struttura locale arbitrariamente storta, senza nessun asse e nessun piano di riflessione, ha comunque tutti i livelli almeno doppi se il numero di elettroni è dispari. <b>È una degenerazione garantita da una simmetria che non ha niente a che fare con la geometria dello spazio.</b> E si rompe nel modo che l&rsquo;argomento prevede: un campo <i>magnetico</i> contiene termini come $\mathbf S\cdot\mathbf B$ e $\mathbf p\cdot\mathbf A+\mathbf A\cdot\mathbf p$, che sono dispari sotto inversione temporale, quindi $\Theta H\neq H\Theta$ e la degenerazione di Kramers si solleva.</p>
@@ -1591,7 +1620,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 09 · LA PARITÀ ---------------- */
-{ num:'09', title:'La parità: la prima legge di conservazione che la meccanica classica non dà', meta:'una simmetria discreta non ha generatore ed è essa stessa l osservabile · la linearità dimostrata col commutatore canonico · parità alternata e stato fondamentale sempre pari · le regole di selezione, e la violazione del 1956',
+{ num:'09', title:'La parità: la prima legge di conservazione che la meccanica classica non dà', meta:'una simmetria discreta non ha generatore ed è essa stessa l’osservabile · la linearità dimostrata col commutatore canonico · parità alternata e stato fondamentale sempre pari · le regole di selezione, e la violazione del 1956',
   blocchi:[
   {t:'prosa', title:'La frase di Landau, e perché questa tappa esiste', tag:'architettura', html:R`
   <p>Tutte le simmetrie di questo movimento, fino a qui, sono state <i>continue</i>: famiglie a un parametro, ciascuna con il suo generatore autoaggiunto, e il generatore era la quantità conservata. L&rsquo;inversione spaziale $\mathbf x\to-\mathbf x$ non è di questa specie. Non c&rsquo;è nessun parametro da far tendere a zero: o si invertono gli assi o non si invertono, e non esiste un&rsquo;inversione infinitesima. Quindi <b>non c&rsquo;è nessun generatore</b>, e tutto l&rsquo;apparato delle tappe 03-07 non si applica.</p>
@@ -1631,7 +1660,7 @@ CONTROLLO*/
   {t:'reveal', title:'Una dimensione: parità alternata, e lo stato fondamentale sempre pari', tag:'costruzione', steps:[
    {label:'I due teoremi di Picasso, e il wronskiano che li lega', body:R`
    <p>In una dimensione la parità produce un risultato che non si vede altrimenti, e Picasso lo costruisce in tre passi al §7.4. I primi due sono teoremi generali sull&rsquo;equazione di Schrödinger unidimensionale, indipendenti dalla parità.</p>
-   <p><b>Teorema di oscillazione.</b> «<i>Siano $E_0<E_1<\cdots<E_n\cdots$ gli autovalori discreti della hamiltoniana ordinati in senso crescente e $\psi_0(x),\psi_1(x),\cdots$ le corrispondenti autofunzioni. Allora $\psi_0(x)$ non ha nodi, $\psi_1$ ha un nodo, $\cdots$, $\psi_n(x)$ ha $n$ nodi.</i>» Picasso dichiara di non dimostrarlo, ma ne dà l&rsquo;argomento qualitativo: aumentando l&rsquo;energia aumenta la curvatura di $\psi$ nella regione classicamente accessibile, quindi la funzione compie più oscillazioni. E ne dà anche una conferma parziale e rigorosa: se $\psi_0$ non si annulla mai, allora le autofunzioni eccitate <i>devono</i> avere nodi, perché sono ortogonali a $\psi_0$ — e un integrale $\int\psi_0\psi_1\,dx$ con $\psi_0$ di segno definito può annullarsi solo se $\psi_1$ cambia segno.</p>
+   <p><b>Teorema di oscillazione.</b> «<i>Siano $E_0\lt E_1<\cdots\lt E_n\cdots$ gli autovalori discreti della hamiltoniana ordinati in senso crescente e $\psi_0(x),\psi_1(x),\cdots$ le corrispondenti autofunzioni. Allora $\psi_0(x)$ non ha nodi, $\psi_1$ ha un nodo, $\cdots$, $\psi_n(x)$ ha $n$ nodi.</i>» Picasso dichiara di non dimostrarlo, ma ne dà l&rsquo;argomento qualitativo: aumentando l&rsquo;energia aumenta la curvatura di $\psi$ nella regione classicamente accessibile, quindi la funzione compie più oscillazioni. E ne dà anche una conferma parziale e rigorosa: se $\psi_0$ non si annulla mai, allora le autofunzioni eccitate <i>devono</i> avere nodi, perché sono ortogonali a $\psi_0$ — e un integrale $\int\psi_0\psi_1\,dx$ con $\psi_0$ di segno definito può annullarsi solo se $\psi_1$ cambia segno.</p>
    <p><b>Teorema di non degenerazione.</b> «<i>Per ogni sistema unidimensionale gli autovalori discreti della hamiltoniana sono non degeneri.</i>» Questo Picasso lo dimostra, e la dimostrazione è l&rsquo;argomento del <span class="str" data-str="wronskiano">wronskiano</span>. Siano $\psi_1$ e $\psi_2$ due autofunzioni dello stesso autovalore $E$; si moltiplica la prima equazione per $\psi_2$, la seconda per $\psi_1$ e si sottrae membro a membro. Il termine con il potenziale si cancella, e resta un&rsquo;espressione che è una derivata esatta:</p>
    $$\frac{d}{dx}\big(\psi_1'\psi_2-\psi_1\psi_2'\big)=\psi_1''\psi_2-\psi_1\psi_2'',$$
    <p>cioè la quantità fra parentesi — il <b>wronskiano</b> — ha derivata nulla ed è quindi costante. Siccome $E$ è un autovalore discreto, entrambe le funzioni si annullano all&rsquo;infinito e la costante è zero. Allora $\psi_1'/\psi_1=\psi_2'/\psi_2$, cioè $\tfrac{d}{dx}\log\psi_1=\tfrac{d}{dx}\log\psi_2$, che integrata dà $\psi_1=C\psi_2$: le due funzioni non sono indipendenti, dunque $E$ è non degenere.</p>
@@ -1642,7 +1671,7 @@ CONTROLLO*/
    <p>Non «si può scegliere una base di parità definita»: <i>ogni</i> autofunzione ce l&rsquo;ha, perché il livello è unidimensionale e non c&rsquo;è spazio per ruotare. È esattamente il contrario del caso del reticolo nella tappa 08, dove la degenerazione infinita permetteva autostati dell&rsquo;energia che <i>non</i> erano autostati della simmetria.</p>
    <p>Ora si combina con il teorema di oscillazione, e Picasso fa il conteggio dei nodi. Una funzione a parità definita che si annulla in $x\neq0$ si annulla anche in $-x$: i nodi vengono in coppie. In più <b>le funzioni dispari devono annullarsi nell&rsquo;origine</b>, perché $f(0)=-f(0)=0$. Le funzioni pari invece, se si annullassero nell&rsquo;origine, avrebbero lì anche la derivata nulla — la derivata di una funzione pari è dispari — e questo è impossibile: «<i>le soluzioni dell&rsquo;equazione di Schrödinger non possono avere zeri di ordine superiore al primo: se in un punto si annullano sia $\psi$ che $\psi'$ allora, siccome questi dati determinano univocamente la soluzione, $\psi$ è la soluzione identicamente nulla</i>». Dunque <b>le funzioni pari hanno un numero pari di nodi e le dispari un numero dispari</b>, e combinando con il teorema di oscillazione:</p>
    <p>«<i>le corrispondenti autofunzioni $\psi_0(x),\psi_1(x),\cdots,\psi_n(x),\cdots$ sono alternativamente pari e dispari, e in particolare la funzione d&rsquo;onda dello stato fondamentale è sempre pari.</i>»</p>
-   <p>L&rsquo;esempio canonico sono i <span class="str" data-str="polinomi-di-hermite">polinomi di Hermite</span>, le cui proprietà di parità si leggono direttamente dai loro termini: $H_n$ contiene solo potenze della stessa parità di $n$. Per i primi gradi:</p>
+   <p>L&rsquo;esempio canonico, che il movimento sull&rsquo;oscillatore armonico ricava per intero e che qui si usa come dato, sono i <span class="str" data-str="polinomi-di-hermite">polinomi di Hermite</span>, le cui proprietà di parità si leggono direttamente dai loro termini: $H_n$ contiene solo potenze della stessa parità di $n$. Per i primi gradi:</p>
    $$H_2(-x)=H_2(x),\qquad H_3(-x)=-H_3(x),$$
    <p>e siccome le autofunzioni dell&rsquo;oscillatore armonico sono $\psi_n(x)\propto H_n(x)e^{-x^{2}/2}$ con l&rsquo;esponenziale pari, la parità di $\psi_n$ è quella di $H_n$, cioè $(-1)^{n}$. <b>Il teorema generale e il caso esplicito coincidono</b>, come devono: il fondamentale dell&rsquo;oscillatore è una gaussiana, pari e senza nodi.</p>`}
   ]},
@@ -1659,7 +1688,7 @@ CONTROLLO*/
    <p><b>Che cosa impararne.</b> La parità non è un&rsquo;etichetta aggiunta dall&rsquo;esterno: è <i>leggibile dal grafico</i>, e ciò che la determina è il numero di nodi, che a sua volta è determinato dall&rsquo;ordine del livello. <b>Non esiste nessun potenziale pari il cui stato fondamentale sia dispari</b>, e la figura mostra perché: una funzione dispari è costretta ad annullarsi nell&rsquo;origine, quindi ha almeno un nodo, quindi per il teorema di oscillazione non è il livello più basso. L&rsquo;argomento non usa nessuna proprietà dell&rsquo;oscillatore — vale per la buca quadrata, per il potenziale a quartica, per qualunque $V$ pari con spettro discreto — e questo è il modo di distinguere, guardando una figura, ciò che è generale da ciò che è accidentale: il profilo delle curve dipende dall&rsquo;oscillatore, l&rsquo;alternanza no.</p>`},
   {t:'reveal', title:'La parità del momento angolare, e il controesempio dei due elettroni', tag:'costruzione', steps:[
    {label:'Perché (−1)^ℓ, in due modi', body:R`
-   <p>Sotto inversione spaziale le coordinate angolari si trasformano come $\theta\to\pi-\theta$ e $\varphi\to\varphi+\pi$, e le <span class="str" data-str="armoniche-sferiche">armoniche sferiche</span> acquistano un segno:</p>
+   <p>Le armoniche sferiche e la composizione dei momenti angolari si costruiscono più avanti; qui se ne usa soltanto la forma, per vedere come la parità le etichetta. Sotto inversione spaziale le coordinate angolari si trasformano come $\theta\to\pi-\theta$ e $\varphi\to\varphi+\pi$, e le <span class="str" data-str="armoniche-sferiche">armoniche sferiche</span> acquistano un segno:</p>
    $$Y_{\ell m}(\pi-\theta,\varphi+\pi)=(-1)^{\ell}Y_{\ell m}(\theta,\varphi).$$
    <p>Il segno si ottiene fattorizzando i due effetti. La dipendenza azimutale è $e^{im\varphi}$, e lo spostamento $\varphi\to\varphi+\pi$ la moltiplica per $e^{im\pi}=(-1)^{m}$. La dipendenza polare è un polinomio associato di Legendre in $\cos\theta$, e $\cos(\pi-\theta)=-\cos\theta$: vale l&rsquo;identità $P_\ell^{m}(-u)=(-1)^{\ell-m}P_\ell^{m}(u)$, che per i primi gradi si verifica direttamente —</p>
    $$P_3^{1}(-x)=P_3^{1}(x),\qquad P_2^{1}(-x)=-P_2^{1}(x),$$
@@ -1687,7 +1716,7 @@ CONTROLLO*/
    <p>dove $|\Psi'\rangle=\Pi|\Psi\rangle$. Finora è solo algebra. Ora entrano le ipotesi. <b>Prima ipotesi</b>: l&rsquo;hamiltoniana è invariante per inversione, $\Pi H\Pi^{-1}=H$. Allora da $H|\Psi\rangle=E|\Psi\rangle$ segue, inserendo $\Pi^{-1}\Pi$, che $H|\Psi'\rangle=E|\Psi'\rangle$: anche lo stato invertito è stazionario con la <i>stessa</i> energia. <b>Seconda ipotesi</b>: quel livello è <i>non degenere</i>. Allora i due autovettori non possono essere indipendenti, dunque $\Pi|\Psi\rangle=c|\Psi\rangle$ con $c=\pm1$. Sostituendo:</p>
    $$\langle\Psi|\mathbf d|\Psi\rangle=-c^{2}\langle\Psi|\mathbf d|\Psi\rangle=-\langle\Psi|\mathbf d|\Psi\rangle,$$
    <p>e un numero uguale al proprio opposto è zero. <b>Se l&rsquo;hamiltoniana è invariante per inversione spaziale e lo stato è non degenere, non c&rsquo;è momento di dipolo elettrico spontaneo in quello stato.</b></p>
-   <p>Ballentine insiste sulla seconda ipotesi: «<i>The second condition of nondegeneracy must not be forgotten, because the theorem fails if it does not hold.</i>» E dà il controesempio, che è l&rsquo;idrogeno. Gli stati $|n,\ell,m\rangle$ hanno parità $(-1)^{\ell}$ e quindi, per l&rsquo;argomento qui sopra, dipolo nullo. Ma il primo livello eccitato, $n=2$, è <b>quattro volte degenere</b> — contiene $\ell=0$ e i tre stati $\ell=1$, che hanno parità opposta — e il vettore</p>
+   <p>Ballentine insiste sulla seconda ipotesi: «<i>The second condition of nondegeneracy must not be forgotten, because the theorem fails if it does not hold.</i>» E dà il controesempio, che è l&rsquo;idrogeno, di cui qui si usano i livelli che il corso calcolerà più avanti. Gli stati $|n,\ell,m\rangle$ hanno parità $(-1)^{\ell}$ e quindi, per l&rsquo;argomento qui sopra, dipolo nullo. Ma il primo livello eccitato, $n=2$, è <b>quattro volte degenere</b> — contiene $\ell=0$ e i tre stati $\ell=1$, che hanno parità opposta — e il vettore</p>
    $$\frac{|2,0,0\rangle+|2,1,0\rangle}{\sqrt2}$$
    <p>è uno stato stazionario con dipolo medio <i>non nullo</i>. <b>L&rsquo;idrogeno nel primo stato eccitato può esibire un dipolo elettrico spontaneo</b>, e la ragione è la degenerazione «accidentale» in $\ell$ che la tappa 08 ha spiegato con il vettore di Runge-Lenz. <i>Le tre conseguenze della simmetria interagiscono</i>: la degenerazione prodotta da una simmetria nascosta permette una violazione di un divieto imposto da un&rsquo;altra simmetria.</p>`},
    {label:'La condizione necessaria, e un modello in cui si calcola tutto', body:R`
@@ -1712,7 +1741,7 @@ CONTROLLO*/
              {f:'Math.exp(-x*x)/Math.sqrt(Math.PI)', col:'#6bdc9b', width:2.2, dash:true, label:'parità definita'},
              {f:'2*x*Math.exp(-x*x)/(1.5*Math.sqrt(Math.PI))', col:'#ffc24a', width:1.8, label:'termine incrociato'}],
      xlabel:'x', ylabel:'densità'}],
-   leggi:R`<p><b>Che cosa guardare.</b> La curva verde è simmetrica rispetto all&rsquo;asse verticale: per ogni $x$ positivo c&rsquo;è tanta probabilità quanta in $-x$, quindi il baricentro è nell&rsquo;origine. La blu non lo è: ha il massimo spostato a destra, un gobba alta da un lato e una coda schiacciata dall&rsquo;altro, e si annulla esattamente in $x=-1$ — dove il fattore $(1+x)$ cambia segno. La curva gialla, che è la parte dispari della blu, mostra da dove viene l&rsquo;asimmetria: è positiva a destra e negativa a sinistra, e la sua integrazione contro $x$ dà il dipolo.</p>
+   leggi:R`<p><b>Che cosa guardare.</b> La curva verde è simmetrica rispetto all&rsquo;asse verticale: per ogni $x$ positivo c&rsquo;è tanta probabilità quanta in $-x$, quindi il baricentro è nell&rsquo;origine. La blu non lo è: ha il massimo spostato a destra, una gobba alta da un lato e una coda schiacciata dall&rsquo;altro, e si annulla esattamente in $x=-1$ — dove il fattore $(1+x)$ cambia segno. La curva gialla, che è la parte dispari della blu, mostra da dove viene l&rsquo;asimmetria: è positiva a destra e negativa a sinistra, e la sua integrazione contro $x$ dà il dipolo.</p>
    <p><b>Che cosa impararne.</b> Il baricentro della blu sta in $\langle x\rangle=2/3$, e il valore si legge nella figura come lo spostamento del «centro di massa» della curva. <b>Il punto da portarsi via è che la parità mista non è una proprietà esotica: è ciò che accade a qualunque sovrapposizione di due stati di parità opposta</b> — e due stati di parità opposta hanno la stessa energia solo se il livello è degenere, che è precisamente l&rsquo;ipotesi che il teorema richiede di escludere. Si noti anche il legame con la tappa 07: il termine incrociato è un elemento di matrice fuori diagonale fra stati di parità opposta, cioè la stessa quantità $\varrho$ che faceva oscillare il valor medio nel battimento. In un livello <i>non</i> degenere le due componenti avrebbero energie diverse, il termine incrociato oscillerebbe nel tempo con frequenza $(E_2-E_1)/\hbar$, e il dipolo medio si annullerebbe in media — <i>per questo il teorema parla di dipolo «permanente»</i>, e la degenerazione è ciò che lo rende permanente invece che oscillante.</p>`},
   {t:'reveal', title:'Le regole di selezione: la conseguenza che si misura', tag:'esempio', steps:[
    {label:'Le quattro regole di Landau, e l’argomento che le produce', body:R`
@@ -1750,7 +1779,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 10 · IL BILANCIO, E I PROBLEMI DEL CAPITOLO ---------------- */
-{ num:'10', title:'Il bilancio, e i problemi del capitolo svolti', meta:'che cosa è diventato teorema e a quale prezzo · sette problemi di Ballentine risolti · la dilatazione e l ordinamento simmetrico · dove tutto questo riappare in fisica',
+{ num:'10', title:'Il bilancio, e i problemi del capitolo svolti', meta:'che cosa è diventato teorema e a quale prezzo · sette problemi di Ballentine risolti · la dilatazione e l’ordinamento simmetrico · dove tutto questo riappare in fisica',
   blocchi:[
   {t:'prosa', title:'Il bilancio: che cosa è diventato teorema, e che cosa si è pagato', tag:'architettura', html:R`
   <p>Un corso costruito sulle simmetrie non è un corso standard con un capitolo in più: è un corso in cui cose diverse sono assiomi. Vale fare l&rsquo;inventario esatto, perché è l&rsquo;unico modo di sapere che cosa si può usare come dato e che cosa va dimostrato in sede d&rsquo;esame.</p>
@@ -1832,7 +1861,7 @@ CONTROLLO*/
    <p>e la si trova per costruzione invece che per tentativi. Si vuole $[G_{t\alpha},Q_\beta]$ diverso da zero — perché è quel commutatore a produrre lo spostamento di $\mathbf Q$ — e si sa che $[G_\alpha,Q_\beta]=0$ dalla tappa 06, mentre $[P_\alpha,Q_\beta]=-i\delta_{\alpha\beta}$. Aggiungere a $\mathbf G$ un multiplo di $\mathbf P$ è dunque l&rsquo;unico modo di ottenere un commutatore non nullo con $\mathbf Q$ senza toccare quello con $\mathbf V$. Con il coefficiente $-t$:</p>
    $$[G_{t\alpha},Q_\beta]=-t[P_\alpha,Q_\beta]=it\delta_{\alpha\beta},$$
    <p>e sviluppando al primo ordine la coniugazione, $UQ_\beta U^{-1}=Q_\beta+iv_\alpha[G_{t\alpha},Q_\beta]=Q_\beta-v_\beta t$, che è la trasformazione richiesta. Per la velocità, siccome $\mathbf V=\mathbf P/M$ e gli impulsi commutano fra loro, il termine aggiunto non contribuisce: $[G_{t\alpha},V_\beta]=[G_\alpha,V_\beta]=i\delta_{\alpha\beta}$, e si riottiene $U\mathbf VU^{-1}=\mathbf V-\mathbf vI$ come nel caso istantaneo.</p>
-   <p>Resta la verifica che Ballentine chiede, e <b>è la parte che insegna qualcosa</b>: che $\mathbf G_t$ soddisfi le stesse relazioni di commutazione di $\mathbf G$ con $\mathbf P$, $\mathbf J$ e $H$. Tre righe, una per relazione:</p>
+   <p>Resta la verifica che Ballentine chiede, ed <b>è la parte che insegna qualcosa</b>: che $\mathbf G_t$ soddisfi le stesse relazioni di commutazione di $\mathbf G$ con $\mathbf P$, $\mathbf J$ e $H$. Tre righe, una per relazione:</p>
    <p>— con l&rsquo;impulso: $[G_{t\alpha},P_\beta]=[G_\alpha,P_\beta]-t[P_\alpha,P_\beta]=i\delta_{\alpha\beta}MI$, perché gli impulsi commutano fra loro. <i>La massa non cambia</i>, e non potrebbe: è l&rsquo;etichetta della rappresentazione.</p>
    <p>— con le rotazioni: $[J_\alpha,G_{t\beta}]=i\varepsilon_{\alpha\beta\gamma}G_\gamma-t\,i\varepsilon_{\alpha\beta\gamma}P_\gamma=i\varepsilon_{\alpha\beta\gamma}G_{t\gamma}$, perché $\mathbf G$ e $\mathbf P$ sono <i>entrambi</i> 3-vettori e quindi la loro combinazione lineare lo è. È il carattere di 3-vettore della tappa 05 che fa il lavoro.</p>
    <p>— con il tempo: $[G_{t\alpha},H]=[G_\alpha,H]-t[P_\alpha,H]=iP_\alpha$, perché $[P_\alpha,H]=0$.</p>
@@ -1841,7 +1870,7 @@ CONTROLLO*/
    nota:R`<p><b>I problemi che questo movimento non svolge, e perché.</b> Il 3.8 (operatore posizione nel quadro di Heisenberg per una particella libera), il 3.9 (uno stato puro non può evolvere in uno non puro), il 3.10 (il quadro di interazione) e il 3.12 (fattorizzazione dell&rsquo;operatore di evoluzione per un sistema senza interazione) riguardano la <i>dinamica</i>, non la cinematica delle simmetrie: usano l&rsquo;operatore di evoluzione come oggetto di studio, mentre qui serve soltanto come definizione del generatore temporale. Il 3.11 sulla traccia del prodotto di Kronecker è svolto nella tappa 06, dove serve.</p>`},
   {t:'prosa', title:'Il senso, e le rotte: dove questo riappare in fisica', tag:'architettura', html:R`
   <p>La struttura costruita in questo movimento — una simmetria, un generatore autoaggiunto, una quantità conservata, una degenerazione, una regola di selezione — non è un capitolo di meccanica quantistica fra altri: è il modo in cui la fisica teorica del Novecento è organizzata. Vale indicare dove si ritrova, perché sono rotte e non curiosità.</p>
-  <p><b>La classificazione delle particelle.</b> Il passo che qui si è fatto con il gruppo di Galilei — dedurre gli operatori dalle rappresentazioni unitarie del gruppo di simmetria dello spazio-tempo — Wigner lo ha fatto nel 1939 con il gruppo di Poincaré, e il risultato è che <b>una particella elementare È una rappresentazione irriducibile unitaria del gruppo di Poincaré</b>, etichettata da due invarianti: la massa e lo spin. La massa che qui è apparsa come carica centrale irremovibile diventa là un invariante di Casimir, e lo spin — che qui è entrato come «grado di libertà interno» nel caso (ii) — là è l&rsquo;altra etichetta, sullo stesso piano. La domanda «che cos&rsquo;è una particella» ha questa risposta, e la risposta è nella lingua di questo movimento.</p>
+  <p><b>La classificazione delle particelle.</b> Il passo che qui si è fatto con il gruppo di Galilei — dedurre gli operatori dalle rappresentazioni unitarie del gruppo di simmetria dello spazio-tempo — Wigner lo ha fatto nel 1939 con il gruppo di Poincaré, e il risultato è che <b>una particella elementare <i>è</i> una rappresentazione irriducibile unitaria del gruppo di Poincaré</b>, etichettata da due invarianti: la massa e lo spin. La massa che qui è apparsa come carica centrale irremovibile diventa là un invariante di Casimir, e lo spin — che qui è entrato come «grado di libertà interno» nel caso (ii) — là è l&rsquo;altra etichetta, sullo stesso piano. La domanda «che cos&rsquo;è una particella» ha questa risposta, e la risposta è nella lingua di questo movimento.</p>
   <p><b>Le teorie di gauge.</b> La forma $H=(\mathbf P-\mathbf A)^{2}/2M+W(\mathbf Q)$ ottenuta nella tappa 06 è l&rsquo;unica compatibile con l&rsquo;invarianza di Galilei, e la combinazione $\mathbf P-\mathbf A$ si chiama <i>derivata covariante</i>. Promuovere la fase arbitraria di un vettore di stato — quella che in questo movimento è apparsa tre volte come fastidio e due volte come risorsa — da costante globale a funzione del punto è ciò che genera l&rsquo;elettromagnetismo come teoria di gauge, e il potenziale vettore è ciò che compensa la sua variazione. <i>Il problema della fase non era un dettaglio tecnico</i>: era il seme dell&rsquo;intera struttura delle interazioni fondamentali.</p>
   <p><b>La rottura spontanea di simmetria.</b> Questo movimento ha mostrato che una simmetria dell&rsquo;hamiltoniana forza degenerazioni e vieta certi valori medi — per esempio il dipolo elettrico permanente della tappa 09. Esistono sistemi in cui l&rsquo;hamiltoniana <i>è</i> simmetrica e lo stato fondamentale <i>non lo è</i>: un magnete al di sotto della temperatura di Curie ha una magnetizzazione in una direzione, pur essendo l&rsquo;hamiltoniana isotropa. Il meccanismo che lo permette è quello che la tappa 09 ha isolato come eccezione al teorema sul dipolo: la <b>degenerazione</b> del fondamentale, che consente combinazioni a simmetria mista. È la stessa struttura, usata al rovescio.</p>
   <p><b>La teoria delle bande, e la materia condensata.</b> Il conto della tappa 08 sul reticolo — una degenerazione infinita classificata dall&rsquo;autovalore di una traslazione discreta, che diventa una banda appena l&rsquo;accoppiamento è finito — è il punto di partenza della fisica dei solidi. Che un materiale sia conduttore o isolante dipende da dove si ferma il riempimento delle bande, e le bande esistono perché il cristallo ha un gruppo di simmetria discreto.</p>
@@ -1850,8 +1879,8 @@ CONTROLLO*/
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Il bilancio dice che il commutatore canonico qui è un teorema e non un postulato. Ma la derivazione della tappa 04 usa che $\hat p$ generi le traslazioni, e la tappa 06 usa il commutatore canonico per identificare $\mathbf G=M\mathbf Q$. Non è un cerchio?`,
     a:R`No, ed è utile ricostruire l&rsquo;ordine esatto perché è il punto in cui un corso costruito sulle simmetrie si distingue da uno che le aggiunge dopo. L&rsquo;ordine è: <b>(1)</b> si assume la posizione come osservabile, con $\mathbf Q|\mathbf x\rangle=\mathbf x|\mathbf x\rangle$; <b>(2)</b> si assume che il gruppo di Galilei agisca sugli stati con operatori unitari a meno di una fase — teorema di Wigner più chiusura del gruppo; <b>(3)</b> da (2) si deducono le nove relazioni fra i dieci generatori, senza nessun riferimento a $\mathbf Q$ (tappa 05); <b>(4)</b> si deduce $[Q_\alpha,P_\beta]=i\delta_{\alpha\beta}$ confrontando due espressioni per l&rsquo;osservabile traslata, usando (1) e la definizione di $\mathbf P$ come generatore (tappa 04); <b>(5)</b> si usano (3) e (4) insieme per identificare $\mathbf G$, $\mathbf J$, $H$ (tappa 06). <i>Nessun passo usa un risultato di un passo successivo.</i> Ciò che potrebbe sembrare circolare è che in (4) si chiami «impulso» il generatore delle traslazioni: ma lì non lo si chiama affatto — si chiama $\mathbf P$, e la tappa 04 dichiara esplicitamente che l&rsquo;identificazione con l&rsquo;impulso fisico arriva solo in (5), dalla catena di rapporti che introduce $\hbar$. <b>Il cerchio si eviterebbe anche senza quella cautela</b>, ma solo a patto di sapere che «impulso» è, fino al passo (5), un nome e non un&rsquo;ipotesi.`},
-   {q:R`Nel problema 3.1 l&rsquo;ordinamento simmetrico è scelto perché è autoaggiunto. Ma anche $\hat x\hat p+\lambda i$ con $\lambda$ reale qualunque è autoaggiunto. Perché $\lambda=-\tfrac12$ e non un altro valore?`,
-    a:R`Perché $\hat x\hat p+\lambda i$ <b>non</b> è autoaggiunto per $\lambda\neq-\tfrac12$, e il conto è di una riga. L&rsquo;aggiunto di $\hat x\hat p$ è $\hat p\hat x=\hat x\hat p-i$ con $\hbar=1$ e $[\hat x,\hat p]=i$. Quindi l&rsquo;aggiunto di $\hat x\hat p+\lambda i$ è $\hat x\hat p-i-\lambda i$, che coincide con l&rsquo;operatore di partenza solo se $\lambda=-i-\lambda i$ diviso... più direttamente: si richiede $\lambda i=-i-\lambda i$, cioè $2\lambda i=-i$, cioè $\lambda=-\tfrac12$. <i>C&rsquo;è una sola costante immaginaria che ripara l&rsquo;autoaggiuntezza</i>, ed è quella dell&rsquo;ordinamento simmetrico. Resta invece libera l&rsquo;aggiunta di una costante <b>reale</b>, $D+aI$ con $a$ reale: quella conserva l&rsquo;autoaggiuntezza, e corrisponde alla stessa libertà di fase che la tappa 05 ha usato per eliminare i multipli dell&rsquo;identità di tipo (b). Qui la si fissa a zero per convenzione, ed è innocuo perché $[D+aI,P]=[D,P]$ — <b>il commutatore, che è la risposta del problema, non dipende da quella scelta</b>. È un caso istruttivo di come distinguere una libertà vera da una apparente: la costante immaginaria è obbligata dalla fisica, quella reale è convenzione.`},
+   {q:R`Nel problema 3.1 l&rsquo;ordinamento simmetrico è $\hat x\hat p-\tfrac{i}{2}$. Perché proprio $-\tfrac{i}{2}$, e non un&rsquo;altra costante immaginaria $\lambda i$? Perché $\lambda=-\tfrac12$ e non un altro valore?`,
+    a:R`Perché $\hat x\hat p+\lambda i$ <b>non</b> è autoaggiunto per $\lambda\neq-\tfrac12$, e il conto è di una riga. L&rsquo;aggiunto di $\hat x\hat p$ è $\hat p\hat x=\hat x\hat p-i$ con $\hbar=1$ e $[\hat x,\hat p]=i$. Quindi l&rsquo;aggiunto di $\hat x\hat p+\lambda i$ è $\hat x\hat p-i-\lambda i$, che coincide con l&rsquo;operatore di partenza solo se $\lambda i=-i-\lambda i$, cioè $2\lambda i=-i$, cioè $\lambda=-\tfrac12$. <i>C&rsquo;è una sola costante immaginaria che ripara l&rsquo;autoaggiuntezza</i>, ed è quella dell&rsquo;ordinamento simmetrico. Resta invece libera l&rsquo;aggiunta di una costante <b>reale</b>, $D+aI$ con $a$ reale: quella conserva l&rsquo;autoaggiuntezza, e corrisponde alla stessa libertà di fase che la tappa 05 ha usato per eliminare i multipli dell&rsquo;identità di tipo (b). Qui la si fissa a zero per convenzione, ed è innocuo perché $[D+aI,P]=[D,P]$ — <b>il commutatore, che è la risposta del problema, non dipende da quella scelta</b>. È un caso istruttivo di come distinguere una libertà vera da una apparente: la costante immaginaria è obbligata dalla fisica, quella reale è convenzione.`},
    {q:R`Il bilancio elenca cinque ipotesi residue, e dice che solo la prima nomina una grandezza fisica. Perché questo conta?`,
     a:R`Perché misura quanto il contenuto della teoria sia <i>strutturale</i> invece che empirico, e la distinzione decide che cosa si può sperare di spiegare. Le quattro ipotesi non fisiche — continuità dello spazio, localizzabilità, teorema di Wigner, unitarietà a meno di una fase — sono affermazioni su <b>come si rappresenta uno stato</b> e su <b>che tipo di oggetto è una probabilità</b>: non parlano di particelle, forze o costanti. L&rsquo;unica ipotesi con contenuto fisico è che la posizione sia un&rsquo;osservabile con spettro continuo. Da questo segue che tutto il resto — l&rsquo;impulso, il momento angolare, l&rsquo;energia cinetica, la forma delle interazioni ammesse — <i>non</i> è contenuto empirico aggiuntivo: è la struttura del gruppo di simmetria dello spazio-tempo, tradotta. <b>La conseguenza da portarsi via è che la meccanica quantistica non è una collezione di postulati sulla materia: è una collezione di postulati sulla probabilità, più la geometria.</b> E la ragione per cui questo conta operativamente: se un risultato sperimentale contraddicesse $[\hat q,\hat p]=i\hbar$, non si potrebbe aggiustare il commutatore — bisognerebbe cambiare la geometria dello spazio-tempo o la struttura delle probabilità, e sono due revisioni molto più profonde. È in questo senso preciso che la teoria è rigida.`}
   ]}
@@ -1877,7 +1906,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1886,13 +1915,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1902,7 +1931,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1919,7 +1948,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1938,7 +1967,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1948,12 +1977,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1964,8 +1993,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1974,13 +2003,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1991,7 +2020,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -2000,12 +2029,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -2046,7 +2075,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -270,7 +299,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -476,7 +505,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 02 · LA CORRENTE DI PROBABILITA' ---------------- */
-{ num:'02', title:'La corrente di probabilità, e l&rsquo;equazione di continuità dedotta', meta:'da Schrodinger alla conservazione locale · densita e corrente, non solo normalizzazione globale · la lettura di Dirac: un fluido',
+{ num:'02', title:'La corrente di probabilità, e l&rsquo;equazione di continuità dedotta', meta:'da Schrodinger alla conservazione locale · densità e corrente, non solo normalizzazione globale · la lettura di Dirac: un fluido',
   blocchi:[
   {t:'prosa', title:'Perché la normalizzazione globale non basta', tag:'costruzione', html:R`
   <p>Per uno stato legato la conservazione della probabilità è un fatto <i>globale</i>: $\int|\psi|^2dx$ resta pari a $1$ per sempre, perché l&rsquo;hamiltoniana è autoaggiunta. Per uno stato di scattering questa affermazione, pur vera, non dice nulla di utile — l&rsquo;integrale su tutto lo spazio di un&rsquo;onda piana diverge. Quello che serve è una versione <i>locale</i>: una legge che dica come la probabilità si <b>sposta</b> da un punto all&rsquo;altro, non solo che il totale si conserva. Picasso costruisce questa legge passando attraverso l&rsquo;equazione di Schrödinger in tre dimensioni,</p>
@@ -547,10 +576,10 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 04 · IL GRADINO ---------------- */
-{ num:'04', title:'Il gradino di potenziale, e il paradosso del limite classico', meta:'riflessione quantistica sopra la barriera · il caso E<V0 · il paradosso del limite classico, e perché non si risolve con una frase',
+{ num:'04', title:'Il gradino di potenziale, e il paradosso del limite classico', meta:'riflessione quantistica sopra la barriera · il caso E < V₀ · il paradosso del limite classico, e perché non si risolve con una frase',
   blocchi:[
   {t:'prosa', title:'Il problema di Landau, risolto', tag:'costruzione', html:R`
-  <p>Landau apre il paragrafo 25 con il caso più semplice possibile: un potenziale che cresce monotonicamente da $0$ (per $x\to-\infty$) a $V_0$ (per $x\to+\infty$). Classicamente la risposta è netta: se $E>V_0$ la particella passa, più lenta ma passa; se $E<V_0$ torna indietro, sempre. Quantisticamente non è mai così netto, e il primo caso è già sorprendente: <i>«anche per $E>V_0$ la particella può essere riflessa dalla barriera di potenziale. La probabilità di riflessione deve essere calcolata»</i>.</p>`},
+  <p>Landau apre il paragrafo 25 con il caso più semplice possibile: un potenziale che cresce monotonicamente da $0$ (per $x\to-\infty$) a $V_0$ (per $x\to+\infty$). Classicamente la risposta è netta: se $E>V_0$ la particella passa, più lenta ma passa; se $E\lt V_0$ torna indietro, sempre. Quantisticamente non è mai così netto, e il primo caso è già sorprendente: <i>«anche per $E>V_0$ la particella può essere riflessa dalla barriera di potenziale. La probabilità di riflessione deve essere calcolata»</i>.</p>`},
   {t:'reveal', title:'La soluzione per un gradino netto, e i due limiti', tag:'costruzione', steps:[
    {label:'Le condizioni di raccordo danno B e C', body:R`
    <p>Per il gradino netto, $V(x)=0$ per $x<0$ e $V_0$ per $x>0$, con $\psi=e^{ikx}+Be^{-ikx}$ a sinistra e $\psi=Ce^{ik_2x}$ a destra ($k=\sqrt{2mE}/\hbar$, $k_2=\sqrt{2m(E-V_0)}/\hbar$), la continuità di $\psi$ e $\psi'$ in $x=0$ dà due equazioni lineari — lo stesso tipo di condizione dedotto in generale integrando l&rsquo;equazione attraverso il salto — e la soluzione è</p>
@@ -565,14 +594,14 @@ CONTROLLO*/
    $$R\sim\Big(\frac{V_{0}}{4E}\Big)^{2},$$
    <p>cioè la riflessione quantistica <i>sopravvive</i> a qualunque energia, ma si spegne rapidamente. È il comportamento opposto a quello di una barriera finita: lì, come la tappa 07 mostrerà, l&rsquo;attraversamento è esponenzialmente raro; qui la riflessione, non il passaggio, è ciò che diventa raro.</p>`}
   ]},
-  {t:'prosa', title:'Il caso E<V0: riflessione totale, ma non assenza', tag:'costruzione', html:R`
-  <p>Se $E<V_0$, $k_2$ diventa immaginario puro, $k_2=i\chi$, e sostituendo in $B$ si trova $|B|^2=1$: <b>riflessione totale</b>, $R=1$, come il buon senso classico richiede. Ma Landau avverte, nello stesso respiro: <i>«sottolineiamo però che anche in questo caso, la probabilità di trovare la particella nella regione in cui $E<V_0$ non è nulla, benché diminuisca rapidamente al crescere di $x$»</i>. La funzione d&rsquo;onda penetra nella regione classicamente proibita — esattamente come accadeva nelle code della buca finita — ma non c&rsquo;è <i>flusso netto</i> che la attraversi: la corrente nella regione $x>0$, calcolata con $\psi\propto e^{-\chi x}$ reale a meno di una fase costante, è identicamente nulla, perché $\mathrm{Im}(\psi^*\psi')=0$ per una funzione reale. <i>Penetrazione senza trasmissione</i> è il punto, e distingue nettamente questo caso dal tunnel della tappa 05, dove la regione centrale è finita e la corrente la attraversa tutta.</p>`},
+  {t:'prosa', title:'Il caso E < V₀: riflessione totale, ma non assenza', tag:'costruzione', html:R`
+  <p>Se $E\lt V_0$, $k_2$ diventa immaginario puro, $k_2=i\chi$, e sostituendo in $B$ si trova $|B|^2=1$: <b>riflessione totale</b>, $R=1$, come il buon senso classico richiede. Ma Landau avverte, nello stesso respiro: <i>«sottolineiamo però che anche in questo caso, la probabilità di trovare la particella nella regione in cui $E\lt V_0$ non è nulla, benché diminuisca rapidamente al crescere di $x$»</i>. La funzione d&rsquo;onda penetra nella regione classicamente proibita — esattamente come accadeva nelle code della buca finita — ma non c&rsquo;è <i>flusso netto</i> che la attraversi: la corrente nella regione $x>0$, calcolata con $\psi\propto e^{-\chi x}$ reale a meno di una fase costante, è identicamente nulla, perché $\mathrm{Im}(\psi^*\psi')=0$ per una funzione reale. <i>Penetrazione senza trasmissione</i> è il punto, e distingue nettamente questo caso dal tunnel della tappa 05, dove la regione centrale è finita e la corrente la attraversa tutta.</p>`},
   {t:'prosa', title:'L&rsquo;esempio numerico di Landau: un neutrone', tag:'esame', html:R`
   <p>Un esempio concreto, con $k_2/k=2$: un neutrone con $E=4$ <span class="str" data-str="elettronvolt">MeV</span> che entra in una buca nucleare di profondità $12$ MeV, dove l&rsquo;energia cinetica <i>dentro</i> è $E+12=16$ MeV e il rapporto dei numeri d&rsquo;onda è $\sqrt{16/4}=2$. Con $k_2/k=2$,</p>
   $$R=\frac19,\qquad T=\frac89:$$
   <p>un neutrone su nove torna indietro anche se classicamente nulla lo respingerebbe, un effetto che non ha nessun analogo classico e che è uno dei motivi per cui la diffusione dei neutroni sui nuclei non è calcolabile con la mente classica, nemmeno in prima approssimazione.</p>`},
   {t:'plot', title:'Il gradino: R e T in funzione dell&rsquo;energia',
-   intro:R`<p>A sinistra: $R(E)$ per un gradino di altezza $V_0=1$, in funzione di $E/V_0$. La riflessione è totale per $E<V_0$, vale ancora $1$ esattamente alla soglia, poi scende con pendenza verticale e decresce come $1/E^2$ per $E$ grande — non si annulla mai esattamente. A destra: lo stesso gradino, ora visto come il limite $\varepsilon\to0$ di una famiglia di potenziali lisci che si irrigidiscono fino al salto, per dare intuizione di cosa produce il salto nelle condizioni di raccordo.</p>`,
+   intro:R`<p>A sinistra: $R(E)$ per un gradino di altezza $V_0=1$, in funzione di $E/V_0$. La riflessione è totale per $E\lt V_0$, vale ancora $1$ esattamente alla soglia, poi scende con pendenza verticale e decresce come $1/E^2$ per $E$ grande — non si annulla mai esattamente. A destra: lo stesso gradino, ora visto come il limite $\varepsilon\to0$ di una famiglia di potenziali lisci che si irrigidiscono fino al salto, per dare intuizione di cosa produce il salto nelle condizioni di raccordo.</p>`,
    plots:[{kind:'func2d', xr:[0.01,4], yr:[-0.05,1.05], height:260, ticks:true,
      title:'R(E/V0) per il gradino',
      curves:[{f:'(x<1)?1:Math.pow((Math.sqrt(x)-Math.sqrt(x-1))/(Math.sqrt(x)+Math.sqrt(x-1)),2)', col:'#ff6b8a', width:2.4, label:'R(E/V₀)'}],
@@ -592,14 +621,14 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 05 · LA BARRIERA: IL TEOREMA DEL TUNNEL ---------------- */
-{ num:'05', title:'La barriera rettangolare, 0<E<V0: il teorema del tunnel', meta:'il teorema prima dell esempio · il coefficiente trasmesso non e mai nullo · la formula esplicita, e i suoi due limiti',
+{ num:'05', title:'La barriera rettangolare, 0 < E < V₀: il teorema del tunnel', meta:'il teorema prima dell’esempio · il coefficiente trasmesso non e mai nullo · la formula esplicita, e i suoi due limiti',
   blocchi:[
   {t:'prosa', title:'Il teorema, prima della formula', tag:'esame', html:R`
   <p>Qui arriva il risultato che dà il nome al movimento, e Picasso lo enuncia prima di risolvere qualunque equazione specifica — è una proprietà <b>generale</b>, non una conseguenza della forma rettangolare della barriera: <i>«è evidente che qualunque sia la forma di $V(x)$ e per qualunque valore dell&rsquo;energia deve essere $C\ne0$ perché, siccome le soluzioni dell&rsquo;equazione di Schrödinger non possono annullarsi in un punto insieme alla loro derivata, a maggior ragione non possono annullarsi in un intervallo»</i>. È un teorema su equazioni differenziali del secondo ordine, non un fatto sulla barriera quadrata: una soluzione dell&rsquo;equazione omogenea del secondo ordine che si annulla identicamente su un intervallo, insieme alla sua derivata, è <i>la soluzione nulla</i> per il teorema di unicità — e la soluzione nulla non descrive nessuna particella.</p>
   <p><b>Questa è l&rsquo;inversione che organizza il movimento</b>: la barriera rettangolare non dimostra il tunnel, lo <i>misura</i>. Il teorema garantisce $T>0$ per qualunque barriera — rettangolare, gaussiana, a gradino morbido — e il calcolo esplicito che segue serve solo a dire <i>quanto</i> vale $T$ per il caso più semplice, non a stabilire che è diverso da zero.</p>`},
   {t:'reveal', title:'La barriera, risolta', tag:'costruzione', steps:[
    {label:'Le quattro condizioni di raccordo', body:R`
-   <p>Per $V(x)=V_0$ in $0<x<a$ e zero altrove, con $0<E<V_0$, la forma delle soluzioni è $\psi=e^{ikx}+Be^{-ikx}$ per $x<0$, $\psi=Fe^{\chi x}+Ge^{-\chi x}$ per $0<x<a$ (esponenziali reali, perché $E<V_0$ rende l&rsquo;equazione del tipo a decadimento), $\psi=Ce^{ik(x-a)}$ per $x>a$, con $k=\sqrt{2mE}/\hbar$ e $\chi=\sqrt{2m(V_0-E)}/\hbar$. Le quattro condizioni — continuità di $\psi$ e $\psi'$ a $x=0$ e a $x=a$ — sono quattro equazioni lineari nelle quattro incognite $B,\,F,\,G,\,C$, e risolvendole (è un sistema lineare $4\times4$, risolto qui con l&rsquo;algebra, non con un argomento nuovo) si trova</p>
+   <p>Per $V(x)=V_0$ in $0\lt x\lt a$ e zero altrove, con $0\lt E\lt V_0$, la forma delle soluzioni è $\psi=e^{ikx}+Be^{-ikx}$ per $x<0$, $\psi=Fe^{\chi x}+Ge^{-\chi x}$ per $0\lt x\lt a$ (esponenziali reali, perché $E\lt V_0$ rende l&rsquo;equazione del tipo a decadimento), $\psi=Ce^{ik(x-a)}$ per $x>a$, con $k=\sqrt{2mE}/\hbar$ e $\chi=\sqrt{2m(V_0-E)}/\hbar$. Le quattro condizioni — continuità di $\psi$ e $\psi'$ a $x=0$ e a $x=a$ — sono quattro equazioni lineari nelle quattro incognite $B,\,F,\,G,\,C$, e risolvendole (è un sistema lineare $4\times4$, risolto qui con l&rsquo;algebra, non con un argomento nuovo) si trova</p>
    $$T=|C|^{2}=\frac{4k^{2}\chi^{2}}{4k^{2}\chi^{2}+(k^{2}+\chi^{2})^{2}\sinh^{2}(\chi a)}.$$`},
    {label:'In E e V0, e il controllo R+T=1', body:R`
    <p>Usando $k^2+\chi^2=2mV_0/\hbar^2$ — la somma non dipende da $E$, solo da $V_0$ — l&rsquo;espressione diventa</p>
@@ -628,7 +657,7 @@ CONTROLLO*/
    <p>La conseguenza fisica, nelle parole di Ballentine: <i>«hence it is always the case that $|\Psi|$ has a zero slope at the exit surface of the barrier, which implies that the decay can never be exactly exponential»</i> — un esponenziale puro ha pendenza proporzionale al valore stesso, mai nulla a meno che il valore non sia zero. <b>Nessuna delle due componenti separate ha pendenza nulla in generale</b>: è solo la loro <i>somma</i>, con i coefficienti giusti fissati dal raccordo, a produrla. Ballentine dà anche un caso limite che chiarisce la geometria: per $E=V_0$ esattamente, l&rsquo;equazione dentro la barriera ha $\chi=0$ e la soluzione non è più esponenziale ma <b>lineare</b> in $x$: il raccordo con l&rsquo;onda trasmessa dà $\psi=C\,[1+ik(x-a)]$, e $|\psi|^{2}=|C|^{2}[1+k^{2}(x-a)^{2}]$ è una parabola con il vertice proprio sulla faccia d&rsquo;uscita — il caso più semplice in cui la pendenza nulla si vede senza nessun esponenziale.</p>`}
   ]},
   {t:'prosa', title:'Da dove viene il flusso, se il modulo decresce', tag:'costruzione', html:R`
-  <p>Il punto che a prima vista sembra in tensione con l&rsquo;esistenza di una corrente netta attraverso la barriera — se $|\psi|$ decresce, come può esserci flusso? — si risolve notando che la corrente non dipende dal modulo da solo, ma dalla fase: <i>«the complex nature of $\Psi(x)$ and the progressive increase of its phase are essential for it to carry a nonzero flux»</i>. Dentro la barriera $\psi$ non è reale — a differenza del caso $E<V_0$ del gradino nella tappa 04, dove la riflessione era totale e $\psi$ si poteva prendere reale a meno di una fase globale costante — perché qui i due coefficienti $F$ e $G$ sono in generale complessi e con fasi relative diverse, e la fase di $\psi$ avanza man mano che $x$ cresce. La corrente, calcolata dentro la barriera con questa fase che avanza, risulta esattamente uguale alla corrente dell&rsquo;onda trasmessa fuori: $j_{\rm dentro}=j_{\rm trasmessa}$, com&rsquo;era garantito fin dall&rsquo;inizio dalla costanza spaziale di $j$ dimostrata alla tappa 02 — qui è solo verificata sul caso esplicito.</p>`},
+  <p>Il punto che a prima vista sembra in tensione con l&rsquo;esistenza di una corrente netta attraverso la barriera — se $|\psi|$ decresce, come può esserci flusso? — si risolve notando che la corrente non dipende dal modulo da solo, ma dalla fase: <i>«the complex nature of $\Psi(x)$ and the progressive increase of its phase are essential for it to carry a nonzero flux»</i>. Dentro la barriera $\psi$ non è reale — a differenza del caso $E\lt V_0$ del gradino nella tappa 04, dove la riflessione era totale e $\psi$ si poteva prendere reale a meno di una fase globale costante — perché qui i due coefficienti $F$ e $G$ sono in generale complessi e con fasi relative diverse, e la fase di $\psi$ avanza man mano che $x$ cresce. La corrente, calcolata dentro la barriera con questa fase che avanza, risulta esattamente uguale alla corrente dell&rsquo;onda trasmessa fuori: $j_{\rm dentro}=j_{\rm trasmessa}$, com&rsquo;era garantito fin dall&rsquo;inizio dalla costanza spaziale di $j$ dimostrata alla tappa 02 — qui è solo verificata sul caso esplicito.</p>`},
   {t:'plot', title:'La funzione d&rsquo;onda dentro la barriera, caso di Ballentine',
    intro:R`<p>$E=0{,}16$, $V_0=1$, $a=1$ (unità $\hbar=2m=1$ di Ballentine), dunque $k=0{,}4$ e $\chi=0{,}9165$; la soluzione esatta del raccordo dà $T=0{,}328$. La parte reale di $\psi$ dentro la barriera prima scende, poi risale — non è un decadimento monotono; il modulo $|\psi|$ invece scende sempre, e arriva alla faccia d&rsquo;uscita con pendenza nulla.</p>`,
    plots:[{kind:'func2d', xr:[-1,2], yr:[-1,2], height:270, ticks:true,
@@ -636,11 +665,11 @@ CONTROLLO*/
      curves:[{f:'(x<0)?(Math.cos(0.4*x)-0.45720*Math.cos(0.4*x)-0.68068*Math.sin(0.4*x)):((x<=1)?(0.12286*Math.exp(0.916515*x)+0.41994*Math.exp(-0.916515*x)):(0.47517*Math.cos(0.4*(x-1))+0.31916*Math.sin(0.4*(x-1))))', col:'#5aa9ff', width:2.2, label:'Re ψ (soluzione esatta)'},
              {f:'(x<0)?Math.sqrt(Math.pow(Math.cos(0.4*x)-0.45720*Math.cos(0.4*x)-0.68068*Math.sin(0.4*x),2)+Math.pow(Math.sin(0.4*x)-0.68068*Math.cos(0.4*x)+0.45720*Math.sin(0.4*x),2)):((x<=1)?Math.sqrt(Math.pow(0.12286*Math.exp(0.916515*x)+0.41994*Math.exp(-0.916515*x),2)+Math.pow(-0.02235*Math.exp(0.916515*x)-0.65833*Math.exp(-0.916515*x),2)):0.57241)', col:'#ff6b8a', width:2.2, label:'|ψ|: pendenza nulla in x = 1'}],
      xlabel:'x', ylabel:'ψ'}],
-   leggi:R`<p><b>Che cosa guardare.</b> Nella regione $0<x<1$ (la barriera) la curva non è un singolo esponenziale: è la somma di una parte crescente e una decrescente con pesi diversi, ed è questo a produrre il minimo interno che Ballentine descrive — <i>«the real part of $\Psi$ first decreases, and then begins to increase»</i>.</p>
+   leggi:R`<p><b>Che cosa guardare.</b> Nella regione $0\lt x<1$ (la barriera) la curva non è un singolo esponenziale: è la somma di una parte crescente e una decrescente con pesi diversi, ed è questo a produrre il minimo interno che Ballentine descrive — <i>«the real part of $\Psi$ first decreases, and then begins to increase»</i>.</p>
    <p><b>Che cosa impararne.</b> La forma qualitativa che si insegna di solito — una curva che decade monotonicamente dentro la barriera — è un&rsquo;approssimazione valida solo quando la barriera è <i>molto opaca</i> ($\chi a\gg1$), il caso della tappa 07, dove il termine crescente $Fe^{\chi x}$ diventa trascurabile rispetto a quello decrescente su quasi tutto l&rsquo;intervallo. Per una barriera sottile o poco alta, come qui, i due termini sono comparabili ovunque e il comportamento monotono non c&rsquo;è.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
-   {q:R`Se dentro la barriera $\psi$ fosse reale a meno di una fase costante globale (come nel caso $E<V_0$ del gradino), che cosa succederebbe alla corrente trasmessa?`,
-    a:R`Si annullerebbe: una funzione reale a meno di una fase <i>costante</i> ha $\mathrm{Im}(\psi^*\psi')=0$ ovunque, perché la fase non dipende da $x$ e quindi non contribuisce alla derivata in modo che generi una parte immaginaria netta. Questo è esattamente il motivo per cui nel gradino con $E<V_0$ — dove effettivamente $\psi$ a destra può essere presa reale a meno di una fase globale — $T=0$ identicamente: non c&rsquo;è nessuna barriera <i>finita</i> da attraversare, la regione proibita si estende all&rsquo;infinito, e lì sì che il decadimento puro senza fase che avanza è la soluzione fisica.`}
+   {q:R`Se dentro la barriera $\psi$ fosse reale a meno di una fase costante globale (come nel caso $E\lt V_0$ del gradino), che cosa succederebbe alla corrente trasmessa?`,
+    a:R`Si annullerebbe: una funzione reale a meno di una fase <i>costante</i> ha $\mathrm{Im}(\psi^*\psi')=0$ ovunque, perché la fase non dipende da $x$ e quindi non contribuisce alla derivata in modo che generi una parte immaginaria netta. Questo è esattamente il motivo per cui nel gradino con $E\lt V_0$ — dove effettivamente $\psi$ a destra può essere presa reale a meno di una fase globale — $T=0$ identicamente: non c&rsquo;è nessuna barriera <i>finita</i> da attraversare, la regione proibita si estende all&rsquo;infinito, e lì sì che il decadimento puro senza fase che avanza è la soluzione fisica.`}
   ]}
 ]},
 
@@ -676,7 +705,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 08 · LA STRUTTURA GENERALE, E LA BARRIERA SOPRA IL LIVELLO ---------------- */
-{ num:'08', title:'La struttura generale: la matrice di trasferimento, e la barriera sopra il livello', meta:'la stessa barriera per E>V0 · risonanze di trasmissione totale · perche la figura 8.8 di Picasso sceglie proprio 2mV0a^2/hbar^2=9',
+{ num:'08', title:'La struttura generale: la matrice di trasferimento, e la barriera sopra il livello', meta:'la stessa barriera per E>V0 · risonanze di trasmissione totale · perché la figura 8.8 di Picasso sceglie proprio 2mV0a^2/hbar^2=9',
   blocchi:[
   {t:'prosa', title:'Da chi dentro a chi fuori, in generale', tag:'costruzione', html:R`
   <p>Ballentine organizza tutto il calcolo della barriera attorno a una <b>matrice di trasferimento</b> $[P]$, che lega i coefficienti a sinistra a quelli a destra, $\binom{A_1}{B_1}=[P]\binom{A_2}{B_2}$, costruita componendo le matrici delle due condizioni di raccordo. Il vantaggio dichiarato è che <i>«this transfer matrix method can obviously be generalized to calculate the transmission through any series of potential wells and barriers in one dimension»</i>: ogni barriera o buca aggiuntiva si traduce in un fattore di matrice in più da moltiplicare, senza risolvere un sistema lineare più grande. $R$ e $T$ si leggono direttamente dagli elementi di $[P]$,</p>
@@ -692,7 +721,7 @@ CONTROLLO*/
    {label:'Il caso numerico di Picasso: perché 2mV0a²/ħ²=9', body:R`
    <p>Picasso riporta in figura 8.8 il caso $2mV_0a^2/\hbar^2=9$, dichiarando che per un elettrone con $V_0=1\,\mathrm{eV}$ corrisponde ad $a\approx6\,\text{\AA}$ — una scelta non casuale, perché con questo valore la prima risonanza sopra la barriera cade a</p>
    $$E/V_{0}\approx2{,}097,$$
-   <p>abbastanza vicina a $V_0$ da essere visibile nello stesso grafico che mostra anche il regime $E<V_0$, e abbastanza lontana da non confondersi con la soglia. È lo stesso principio della «finestra giusta» che guida la scelta dei parametri in ogni esempio numerico di questo movimento: un valore scelto per rendere visibile il fenomeno, non arbitrario.</p>`}
+   <p>abbastanza vicina a $V_0$ da essere visibile nello stesso grafico che mostra anche il regime $E\lt V_0$, e abbastanza lontana da non confondersi con la soglia. È lo stesso principio della «finestra giusta» che guida la scelta dei parametri in ogni esempio numerico di questo movimento: un valore scelto per rendere visibile il fenomeno, non arbitrario.</p>`}
   ]},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`La condizione di risonanza $k_2a=n\pi$ è identica, dimensionalmente, alla condizione di quantizzazione della particella su un segmento a pareti infinite. È una coincidenza?`,
@@ -739,7 +768,7 @@ CONTROLLO*/
 { num:'10', title:'La buca finita come diffusore: trasparenza e l&rsquo;effetto Ramsauer-Townsend', meta:'la stessa buca degli stati legati, ora sopra il livello zero · trasparenza totale alle energie del segmento infinito · la delta come limite comune di barriera e buca',
   blocchi:[
   {t:'prosa', title:'Un oggetto già noto, una domanda nuova', tag:'costruzione', html:R`
-  <p>La buca rettangolare finita $V(x)=-V_0$ per $|x|<a$, zero altrove, è lo stesso potenziale che sostiene un numero finito di stati legati per $E<0$. Qui la domanda è diversa: che cosa succede per $E>0$, dove non ci sono più livelli discreti, solo diffusione? Griffiths risolve il sistema di raccordo in $x=\pm a$ con la stessa tecnica delle tappe precedenti — qui la soluzione interna è oscillante, $l=\sqrt{2m(E+V_0)}/\hbar$ al posto del $\chi$ decrescente della barriera — e il risultato (2.169) è</p>`},
+  <p>La buca rettangolare finita $V(x)=-V_0$ per $|x|\lt a$, zero altrove, è lo stesso potenziale che sostiene un numero finito di stati legati per $E<0$. Qui la domanda è diversa: che cosa succede per $E>0$, dove non ci sono più livelli discreti, solo diffusione? Griffiths risolve il sistema di raccordo in $x=\pm a$ con la stessa tecnica delle tappe precedenti — qui la soluzione interna è oscillante, $l=\sqrt{2m(E+V_0)}/\hbar$ al posto del $\chi$ decrescente della barriera — e il risultato (2.169) è</p>`},
   {t:'reveal', title:'Trasparenza totale: l&rsquo;effetto Ramsauer-Townsend', tag:'esame', steps:[
    {label:'La formula, e la condizione di trasparenza', body:R`
    <p>Il coefficiente di trasmissione per la buca è</p>
@@ -801,7 +830,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 12 · IL PACCHETTO D'ONDE ---------------- */
-{ num:'12', title:'Il pacchetto d&rsquo;onde, e perché si lavora con autostati impropri', meta:'un onda piana non e uno stato fisico · perche il calcolo stazionario risponde comunque a una domanda dipendente dal tempo · il limite di Dirac',
+{ num:'12', title:'Il pacchetto d&rsquo;onde, e perché si lavora con autostati impropri', meta:'un onda piana non e uno stato fisico · perché il calcolo stazionario risponde comunque a una domanda dipendente dal tempo · il limite di Dirac',
   blocchi:[
   {t:'prosa', title:'Il disagio che Picasso dichiara', tag:'avvertenza', html:R`
   <p>Tutto il movimento ha lavorato con stati della forma $e^{ikx}+Be^{-ikx}$, che non sono normalizzabili e quindi non sono stati fisici: Picasso lo dichiara senza girarci attorno, <i>«è vero che $\psi_E(x)$ è una autofunzione impropria della hamiltoniana, e quindi non rappresenta uno stato fisico»</i>. E tuttavia l&rsquo;intero movimento ha trattato $R$ e $T$ come probabilità fisiche di un evento — riflessione o trasmissione di una particella vera. La domanda che questa tappa chiude è: con quale diritto?</p>`},
@@ -873,7 +902,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -882,13 +911,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -898,7 +927,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -915,7 +944,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -934,7 +963,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -944,12 +973,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -960,8 +989,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -970,13 +999,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -987,7 +1016,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -996,12 +1025,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1042,7 +1071,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

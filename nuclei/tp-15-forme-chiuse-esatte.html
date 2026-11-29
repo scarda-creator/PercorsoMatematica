@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -242,11 +271,11 @@ STRUM["forma-differenziale"] = {"nome":"Forma differenziale e derivata esterna",
 STRUM["teorema-di-stokes"] = {"nome":"Teorema di Stokes","riga":"La circuitazione di un campo lungo una curva chiusa è il flusso del suo rotore attraverso una qualunque superficie che quella curva borda: $\\oint_{\\partial S}\\mathbf F\\cdot d\\mathbf r=\\int_S(\\nabla\\times\\mathbf F)\\cdot\\hat n\\,dS$.","serve":"Dice che la circuitazione dipende solo dal bordo e non dalla superficie scelta — ed è la licenza a deformare la superficie a piacere, che in fisica si usa continuamente. Letto nell'altro verso dà il significato del rotore: la circuitazione per unità di area, nel limite di un cappio piccolo. Il verso della normale e quello di percorrenza del bordo vanno legati dalla regola della mano destra, altrimenti il segno è casuale.","esempio":"Per il vortice $\\mathbf F=(-y,x,0)$ il rotore ha solo componente $z$, che vale $\\partial_x(x)-\\partial_y(-y)=2$. Sul disco di raggio $R$ nel piano $xy$ il flusso del rotore è quindi $2$ per l'area, $2\\pi R^{2}$; la circuitazione diretta sul cerchio, dove $\\mathbf F\\cdot d\\mathbf r$ vale $R^{2}\\,dt$, dà $\\int_0^{2\\pi}R^{2}\\,dt=2\\pi R^{2}$.","pieno":{"file":"05-teoremi-integrali.html","tappa":"03","come":"l'enunciato, l'orientazione coerente bordo-normale e l'indipendenza dalla superficie, nel nucleo dei teoremi integrali"},"qui":{"elettromagnetismo":{"serve":"È il ponte fra la forma integrale e la forma locale delle due leggi di circuitazione: Ampère, $\\oint\\mathbf B\\cdot d\\mathbf r=\\mu_0 I$, diventa $\\nabla\\times\\mathbf B=\\mu_0\\mathbf J$; Faraday, $\\oint\\mathbf E\\cdot d\\mathbf r=-\\dfrac{d\\Phi_B}{dt}$, diventa $\\nabla\\times\\mathbf E=-\\partial_t\\mathbf B$. E regge l'affermazione più usata dell'elettrostatica: se il rotore di $\\mathbf E$ è nullo su un dominio senza buchi, ogni circuitazione è nulla e il campo è conservativo.","esempio":"Per il filo rettilineo infinito percorso da una corrente il campo ha modulo $\\dfrac{\\mu_0 I}{2\\pi r}$ ed è tangente ai cerchi concentrici, quindi la circuitazione su un cerchio di raggio $r$ è $\\dfrac{\\mu_0 I}{2\\pi r}\\cdot 2\\pi r=\\mu_0 I$: il raggio scompare. Stokes dice che lo stesso valore si ottiene su qualunque cappio che allacci il filo, anche storto — è il bordo a contare, non la forma."}},"controllo":[{"tipo":"uguale","sinistra":"diff(x,x)-diff(-y,y)","vale":"2","dove":"esempio","appare":"=2"},{"tipo":"integrale","espr":"R**2","var":"t","da":"0","a":"2*pi","vale":"2*pi*R**2","dove":"esempio","appare":"2\\pi R^{2}"},{"tipo":"uguale","sinistra":"mu0*Ic/(2*pi*r)*2*pi*r","vale":"mu0*Ic","dove":"qui.elettromagnetismo.esempio","appare":"\\mu_0 I"}]};
 STRUM["omotopia"] = {"nome":"Omotopia","riga":"Due applicazioni continue $F,G:X\\to Y$ sono omotope se esiste $H:X\\times[0,1]\\to Y$ continua con $H(\\cdot,0)=F$ e $H(\\cdot,1)=G$: una deformazione continua dell'una nell'altra.","serve":"E' la nozione che rende precisa l'idea di deformare con continuita' senza strappare, ed e' la relazione di equivalenza su cui si costruisce la topologia algebrica: il gruppo fondamentale e' fatto di cammini chiusi presi a meno di omotopia, e senza quel quoziente non ci sarebbe nessun gruppo ma solo un insieme enorme di cammini. Nel percorso serve per leggere due cose: gli enunciati che citano $\\pi_1$, e la nozione di spazio semplicemente connesso, che e' connesso per archi e con ogni cammino chiuso omotopo a una costante.","esempio":"Nel piano bucato $\\mathbb{R}^2\\setminus\\{0\\}$ si considerino il cammino che gira una volta attorno all'origine, $\\gamma(t)=(\\cos 2\\pi t,\\ \\sin 2\\pi t)$, e il cammino costante nel punto $(1,0)$. Non sono omotopi, e la ragione e' che la deformazione dovrebbe far passare la curva per l'origine, che e' stata tolta. Nel piano intero invece lo sono, con $H(t,s)=\\big((1-s)\\cos 2\\pi t+s,\\ (1-s)\\sin 2\\pi t\\big)$: per $s=0$ si ottiene $(\\cos 2\\pi t,\\ \\sin 2\\pi t)$, cioe' il cerchio, e per $s=1$ si ottiene $(1,\\ 0)$, cioe' il punto. Il buco e' tutta la differenza, ed e' per questo che l'omotopia vede i buchi mentre la continuita' da sola no.","controllo":[{"tipo":"uguale","sinistra":"Matrix([[(1-0)*cos(2*pi*t)+0], [(1-0)*sin(2*pi*t)]])","vale":"Matrix([[cos(2*pi*t)], [sin(2*pi*t)]])","ipotesi":{"t":"real"},"dove":"esempio","appare":"per $s=0$ si ottiene $(\\cos 2\\pi t,\\ \\sin 2\\pi t)$"},{"tipo":"uguale","sinistra":"Matrix([[(1-1)*cos(2*pi*t)+1], [(1-1)*sin(2*pi*t)]])","vale":"Matrix([[1], [0]])","ipotesi":{"t":"real"},"dove":"esempio","appare":"per $s=1$ si ottiene $(1,\\ 0)$"},{"tipo":"simbolico","dove":"riga","appare":"H(\\cdot,0)=F","perche":"definizione o notazione introdotta, non un conto"},{"tipo":"simbolico","dove":"riga","appare":"H(\\cdot,1)=G","perche":"definizione o notazione introdotta, non un conto"}],"pieno":{"file":"tp-14-gruppo-fondamentale.html","tappa":"01","come":"le definizioni di Lee per mappe e per cammini a estremi fissi, la relazione di equivalenza dimostrata, l'omotopia lineare nei convessi e negli stellati"}};
 STRUM["semplicemente-connesso"] = {"nome":"Semplicemente connesso","riga":"Uno spazio e' semplicemente connesso se e' connesso per archi e ogni cammino chiuso si contrae a un punto restando nello spazio: in simboli, $\\pi_1(X,x_0)=\\{e\\}$.","serve":"Separa due domande che «un pezzo solo» confonde. La connessione per archi dice che si va da ogni punto a ogni altro; la semplice connessione dice che due strade con gli stessi estremi si deformano l'una nell'altra, cioe' che lo spazio non ha buchi attorno a cui girare. E' la seconda a decidere quando un oggetto definito localmente si estende a tutto lo spazio senza ambiguita': un potenziale per un campo irrotazionale in Analisi Vettoriale, una primitiva di una funzione olomorfa in Metodi, un ramo del logaritmo. In Geometria Differenziale e' cio' che distingue $SU(2)$ da $SO(3)$: hanno la stessa algebra di Lie, ma solo il primo e' semplicemente connesso, ed e' il motivo per cui esiste lo spin semintero.","esempio":"Il piano bucato $\\mathbb{R}^2\\setminus\\{0\\}$ e' connesso per archi ma non semplicemente connesso: un cappio attorno all'origine non si contrae senza passare per il buco, e $\\pi_1$ conta i giri, $\\pi_1(\\mathbb{R}^2\\setminus\\{0\\})\\cong\\mathbb{Z}$. La sfera $S^2$ invece lo e': un cappio si contrae scivolando sulla superficie. Lo stesso accade una dimensione sopra: $S^3$, che e' $SU(2)$, e' semplicemente connessa, mentre $\\mathbb{RP}^3$, che e' $SO(3)$, ha $\\pi_1\\cong\\mathbb{Z}/2$ — un giro completo di rotazione non si contrae, due si'. (Lo si dichiara: le affermazioni sui gruppi fondamentali sono enunciate e non dimostrate: richiedono la teoria dei rivestimenti, che non e' nel percorso per scelta dichiarata di Giuseppe. La scheda e' costruita sopra quelle del gruppo fondamentale e dell'omotopia, e non le rispiega.)","pieno":{"file":"00-topologia.html","tappa":"07","come":"il ponte fra connesso e semplicemente connesso nel nucleo di topologia di Analisi Vettoriale, con il piano bucato come esempio e il motivo per cui decide l'esistenza dei potenziali"},"controllo":[{"tipo":"simbolico","dove":"riga","appare":"\\pi_1(X,x_0)=\\{e\\}","perche":"e' la definizione (gruppo fondamentale banale), non un conto"},{"tipo":"simbolico","dove":"esempio","appare":"\\pi_1(\\mathbb{R}^2\\setminus\\{0\\})\\cong\\mathbb{Z}","perche":"teorema della teoria dei rivestimenti, enunciato e non dimostrato: il debito e' dichiarato"},{"tipo":"simbolico","dove":"esempio","appare":"\\pi_1\\cong\\mathbb{Z}/2","perche":"il gruppo fondamentale di RP^3 = SO(3), enunciato e non dimostrato: il debito e' dichiarato"}]};
-STRUM["grado-di-una-mappa"] = {"nome":"Grado di una mappa","riga":"Per una mappa liscia $F:M\\to N$ fra varietà compatte connesse della stessa dimensione, il grado è il numero di preimmagini di un valore regolare, contate con il segno dell&rsquo;orientazione; non dipende dal valore regolare scelto, e non cambia sotto deformazione continua.","serve":"È il prototipo dei numeri interi che la geometria estrae da una mappa: siccome un intero non può variare con continuità, due mappe di grado diverso non si deformano l&rsquo;una nell&rsquo;altra. Da qui l&rsquo;indice degli zeri di un campo, il teorema di Poincaré-Hopf, e in fisica i numeri quantici topologici, come il numero di avvolgimento di un vortice.","esempio":"La mappa $z\\mapsto z^2$ della circonferenza in sé ha grado $2$: ogni punto ha due preimmagini, $\\pm\\sqrt w$, e la mappa le percorre entrambe nel verso positivo. La mappa $z\\mapsto\\bar z$ ha grado $-1$: una preimmagine, percorsa al contrario. Una mappa costante ha grado $0$: quasi ogni punto non ha preimmagini.","pieno":{"file":"gd-08-valori-regolari.html","tappa":"04","come":"il numero di preimmagini localmente costante sui valori regolari, nella dimostrazione geometrica del teorema fondamentale dell'algebra"},"controllo":[{"tipo":"simbolico","dove":"esempio","appare":"\\pm\\sqrt w","perche":"le due radici quadrate di w, preimmagini di w per z^2: una descrizione, non un conto da ridurre"}]};
-STRUM["indice-di-uno-zero"] = {"nome":"Indice di uno zero di un campo","riga":"L&rsquo;indice di uno zero isolato $p$ di un campo $X$ in una superficie è il numero di giri che compie la direzione di $X$ percorrendo una volta un piccolo cerchio attorno a $p$.","serve":"Trasforma un comportamento locale in un intero, e un intero non può cambiare per piccole deformazioni del campo: per questo lo si può sommare su tutti gli zeri e ottenere un invariante della superficie. In dimensione qualunque è il grado della mappa che manda una piccola sfera attorno a $p$ nella sfera delle direzioni.","esempio":"Il campo $(x,y)$, una sorgente, ha indice $1$: percorrendo il cerchio la freccia gira una volta nel verso del cerchio. Il campo $(x,-y)$, una sella, ha indice $-1$: la freccia gira una volta nel verso opposto. Il campo $(x^2-y^2,2xy)$, che è $z^2$ letto come campo, ha indice $2$: lungo il cerchio l&rsquo;angolo della freccia è il doppio dell&rsquo;angolo del punto.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"04c","come":"il campo su S^2 con un solo zero, dove si vede l'indice 2 contando i giri delle frecce"},"controllo":[{"tipo":"uguale","sinistra":"expand((x+I*y)**2)","vale":"x**2-y**2+2*I*x*y","ipotesi":{"x":"real","y":"real"},"dove":"esempio","appare":"(x^2-y^2,2xy)","nota":"il campo (x^2-y^2, 2xy) e' z^2 letto come campo vettoriale"}]};
-STRUM["poincare-hopf"] = {"nome":"Teorema di Poincaré-Hopf","riga":"Su una varietà compatta, per un campo vettoriale con zeri isolati, la somma degli indici degli zeri è la caratteristica di Eulero: $\\sum_p\\operatorname{ind}_p(X)=\\chi(M)$.","serve":"Lega un dato locale, il comportamento del campo vicino a ciascuno zero, a un numero globale che dipende solo dalla forma della varietà. La conseguenza è che il numero di zeri, contati con il loro indice, non dipende dal campo scelto: lo decide la superficie. La palla pelosa ne è il caso più semplice — $\\chi(S^2)=2\\neq0$, quindi qualche zero c&rsquo;è — e il toro, con $\\chi=0$, ammette campi mai nulli.","esempio":"Sulla sfera il campo che scorre dai poli lungo i meridiani ha due zeri, una sorgente al polo sud e un pozzo al polo nord, di indice $1$ ciascuno: somma $2$. Si può anche costruire un campo con un solo zero di indice $2$. La somma non cambia, ed è $\\chi(S^2)$.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"04c","come":"l'esercizio del campo su S^2 con un solo zero di indice 2, e il teorema enunciato come la ragione che sta dietro"},"controllo":[{"tipo":"simbolico","dove":"riga","appare":"\\sum_p\\operatorname{ind}_p(X)=\\chi(M)","perche":"enunciato del teorema, citato e non dimostrato nel corso"},{"tipo":"simbolico","dove":"serve","appare":"\\chi(S^2)=2\\neq0","perche":"valore della caratteristica di Eulero della sfera, enunciato"}]};
+STRUM["grado-di-una-mappa"] = {"nome":"Grado di una mappa","riga":"Per una mappa liscia $F:M\\to N$ fra varietà compatte connesse della stessa dimensione, il grado è il numero di preimmagini di un valore regolare, contate con il segno dell&rsquo;orientazione; non dipende dal valore regolare scelto, e non cambia sotto deformazione continua.","serve":"È il prototipo dei numeri interi che la geometria estrae da una mappa: siccome un intero non può variare con continuità, due mappe di grado diverso non si deformano l&rsquo;una nell&rsquo;altra. Da qui l&rsquo;indice degli zeri di un campo, il teorema di Poincaré-Hopf, e in fisica i numeri quantici topologici, come il numero di avvolgimento di un vortice.","esempio":"La mappa $z\\mapsto z^2$ della circonferenza in sé ha grado $2$: ogni punto ha due preimmagini, $\\pm\\sqrt w$, e la mappa le percorre entrambe nel verso positivo. La mappa $z\\mapsto\\bar z$ ha grado $-1$: una preimmagine, percorsa al contrario. Una mappa costante ha grado $0$: quasi ogni punto non ha preimmagini.","pieno":{"file":"gd-08-valori-regolari.html","tappa":"05","come":"il numero di preimmagini localmente costante sui valori regolari, nella dimostrazione geometrica del teorema fondamentale dell'algebra"},"controllo":[{"tipo":"simbolico","dove":"esempio","appare":"\\pm\\sqrt w","perche":"le due radici quadrate di w, preimmagini di w per z^2: una descrizione, non un conto da ridurre"}]};
+STRUM["indice-di-uno-zero"] = {"nome":"Indice di uno zero di un campo","riga":"L&rsquo;indice di uno zero isolato $p$ di un campo $X$ in una superficie è il numero di giri che compie la direzione di $X$ percorrendo una volta un piccolo cerchio attorno a $p$.","serve":"Trasforma un comportamento locale in un intero, e un intero non può cambiare per piccole deformazioni del campo: per questo lo si può sommare su tutti gli zeri e ottenere un invariante della superficie. In dimensione qualunque è il grado della mappa che manda una piccola sfera attorno a $p$ nella sfera delle direzioni.","esempio":"Il campo $(x,y)$, una sorgente, ha indice $1$: percorrendo il cerchio la freccia gira una volta nel verso del cerchio. Il campo $(x,-y)$, una sella, ha indice $-1$: la freccia gira una volta nel verso opposto. Il campo $(x^2-y^2,2xy)$, che è $z^2$ letto come campo, ha indice $2$: lungo il cerchio l&rsquo;angolo della freccia è il doppio dell&rsquo;angolo del punto.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"08","come":"il campo su S^2 con un solo zero, dove si vede l'indice 2 contando i giri delle frecce"},"controllo":[{"tipo":"uguale","sinistra":"expand((x+I*y)**2)","vale":"x**2-y**2+2*I*x*y","ipotesi":{"x":"real","y":"real"},"dove":"esempio","appare":"(x^2-y^2,2xy)","nota":"il campo (x^2-y^2, 2xy) e' z^2 letto come campo vettoriale"}]};
+STRUM["poincare-hopf"] = {"nome":"Teorema di Poincaré-Hopf","riga":"Su una varietà compatta, per un campo vettoriale con zeri isolati, la somma degli indici degli zeri è la caratteristica di Eulero: $\\sum_p\\operatorname{ind}_p(X)=\\chi(M)$.","serve":"Lega un dato locale, il comportamento del campo vicino a ciascuno zero, a un numero globale che dipende solo dalla forma della varietà. La conseguenza è che il numero di zeri, contati con il loro indice, non dipende dal campo scelto: lo decide la superficie. La palla pelosa ne è il caso più semplice — $\\chi(S^2)=2\\neq0$, quindi qualche zero c&rsquo;è — e il toro, con $\\chi=0$, ammette campi mai nulli.","esempio":"Sulla sfera il campo che scorre dai poli lungo i meridiani ha due zeri, una sorgente al polo sud e un pozzo al polo nord, di indice $1$ ciascuno: somma $2$. Si può anche costruire un campo con un solo zero di indice $2$. La somma non cambia, ed è $\\chi(S^2)$.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"08","come":"l'esercizio del campo su S^2 con un solo zero di indice 2, e il teorema enunciato come la ragione che sta dietro"},"controllo":[{"tipo":"simbolico","dove":"riga","appare":"\\sum_p\\operatorname{ind}_p(X)=\\chi(M)","perche":"enunciato del teorema, citato e non dimostrato nel corso"},{"tipo":"simbolico","dove":"serve","appare":"\\chi(S^2)=2\\neq0","perche":"valore della caratteristica di Eulero della sfera, enunciato"}]};
 STRUM["caratteristica-di-eulero"] = {"nome":"Caratteristica di Eulero","riga":"È il numero intero $\\chi(M)$ che, per una superficie triangolata, vale vertici meno spigoli più facce, non dipende dalla triangolazione scelta, e su una varietà compatta conta con segno gli zeri di qualunque campo vettoriale.","serve":"a decidere se su una varietà compatta esistano oggetti globali che una partizione dell'unità non sa costruire, perché l'insieme in cui vivono non è convesso. Il fatto che si usa è il teorema di Poincaré-Hopf: se un campo vettoriale su una varietà compatta ha zeri isolati, la somma dei loro indici (il numero di giri che il campo compie su un cerchietto attorno allo zero, con segno) vale $\\chi(M)$, qualunque sia il campo. Ne seguono due conseguenze operative. Se $\\chi(M)\\neq0$, ogni campo ha almeno uno zero: è il teorema della palla pelosa per $S^2$, che ha $\\chi=2$. Se $\\chi(M)=0$, esiste un campo mai nullo, e su una varietà compatta questo equivale ad avere una metrica lorentziana, cioè a poter essere uno spazio-tempo. Le superfici compatte orientabili hanno $\\chi=2-2g$, con $g$ il numero di buchi: solo il toro ha caratteristica nulla, perché con $g=1$ viene $\\chi=2-2\\cdot1=0$.","esempio":"Si calcola sulla sfera con la triangolazione più piccola, il bordo di un tetraedro: $4$ vertici, $6$ spigoli, $4$ facce, quindi $\\chi(S^2)=4-6+4=2$. Con il bordo di un cubo, che è un'altra decomposizione della stessa sfera, si contano $8$ vertici, $12$ spigoli e $6$ facce quadrate, e torna lo stesso numero: $8-12+6=2$. Il toro si ottiene da un quadrato identificando i lati opposti, e la decomposizione minima ha un solo vertice (i quattro angoli diventano un punto), due spigoli e una faccia: $\\chi(T^2)=1-2+1=0$. Il confronto con i campi è immediato. Sul toro il campo $\\partial/\\partial\\vartheta_1$ della coordinata angolare non si annulla mai, coerentemente con $\\chi=0$. Sulla sfera il campo di rotazione attorno all'asse verticale si annulla nei due poli, e ciascuno ha indice $+1$: la somma $1+1=2$ è esattamente $\\chi(S^2)$, e nessun campo può fare meglio.","debito":"che $\\chi$ non dipenda dalla decomposizione scelta, e il teorema di Poincaré-Hopf che lega $\\chi$ agli zeri dei campi, si dimostrano con l'omologia (o con la teoria del grado) in un corso di topologia algebrica, che non è fra i prerequisiti; in Lee la palla pelosa è il Problem 16-6, risolto con la coomologia di de Rham. Qui si enuncia il teorema, si calcola $\\chi$ sui casi che servono, e si dichiara il confine: il corso usa $\\chi$ per sapere quando un'ostruzione esiste, non per dimostrarla.","controllo":[{"tipo":"uguale","sinistra":"4-6+4","vale":"2","dove":"esempio","appare":"\\chi(S^2)=4-6+4=2"},{"tipo":"uguale","sinistra":"8-12+6","vale":"2","dove":"esempio","appare":"8-12+6=2"},{"tipo":"uguale","sinistra":"1-2+1","vale":"0","dove":"esempio","appare":"\\chi(T^2)=1-2+1=0"},{"tipo":"uguale","sinistra":"1+1","vale":"2","dove":"esempio","appare":"1+1=2"},{"tipo":"uguale","sinistra":"2-2*1","vale":"0","dove":"serve","appare":"2-2\\cdot1=0"}]};
-STRUM["palla-pelosa"] = {"nome":"Teorema della palla pelosa","riga":"Su $S^2$ ogni campo vettoriale tangente continuo si annulla in almeno un punto: non si può pettinare una sfera pelosa senza lasciare un vortice.","serve":"E' la prima ostruzione topologica che il corso incontra: dice che un oggetto definito localmente senza problemi — un campo mai nullo, una base di vettori tangenti — non esiste globalmente, e la ragione non sono le coordinate ma la forma dello spazio. Ne seguono fatti che si usano: $S^2$ non è parallelizzabile, quindi non è un gruppo di Lie, e non ammette una metrica lorentziana, quindi non può essere uno spazio-tempo. Vale su ogni sfera di dimensione pari, e cade su quelle dispari.","esempio":"Su $S^1$ il campo che gira, $(-y,x)$, non si annulla mai: la circonferenza si pettina. Su $S^3$ lo stesso trucco funziona in quattro coordinate, $(x,y,z,w)\\mapsto(-y,x,-w,z)$, che è tangente perché il suo prodotto scalare con il punto è $-xy+yx-zw+wz$, cioè zero, e non si annulla mai sulla sfera. Su $S^2$, con tre coordinate, non c&rsquo;è modo di accoppiarle a due a due, ed è un indizio del perché la dimensione pari è diversa.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"04","come":"la palla pelosa dentro la discussione delle varietà parallelizzabili, con il confine di ciò che il corso dimostra e il rimando alla dimostrazione di Lee (Problem 16-6)"},"controllo":[{"tipo":"uguale","sinistra":"x*(-y)+y*x+z*(-w)+w*z","vale":"0","dove":"esempio","appare":"-xy+yx-zw+wz","nota":"il campo (-y,x,-w,z) e' ortogonale al punto, quindi tangente a S^3"}]};
+STRUM["palla-pelosa"] = {"nome":"Teorema della palla pelosa","riga":"Su $S^2$ ogni campo vettoriale tangente continuo si annulla in almeno un punto: non si può pettinare una sfera pelosa senza lasciare un vortice.","serve":"E' la prima ostruzione topologica che il corso incontra: dice che un oggetto definito localmente senza problemi — un campo mai nullo, una base di vettori tangenti — non esiste globalmente, e la ragione non sono le coordinate ma la forma dello spazio. Ne seguono fatti che si usano: $S^2$ non è parallelizzabile, quindi non è un gruppo di Lie, e non ammette una metrica lorentziana, quindi non può essere uno spazio-tempo. Vale su ogni sfera di dimensione pari, e cade su quelle dispari.","esempio":"Su $S^1$ il campo che gira, $(-y,x)$, non si annulla mai: la circonferenza si pettina. Su $S^3$ lo stesso trucco funziona in quattro coordinate, $(x,y,z,w)\\mapsto(-y,x,-w,z)$, che è tangente perché il suo prodotto scalare con il punto è $-xy+yx-zw+wz$, cioè zero, e non si annulla mai sulla sfera. Su $S^2$, con tre coordinate, non c&rsquo;è modo di accoppiarle a due a due, ed è un indizio del perché la dimensione pari è diversa.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"06","come":"la palla pelosa dentro la discussione delle varietà parallelizzabili, con il confine di ciò che il corso dimostra e il rimando alla dimostrazione di Lee (Problem 16-6)"},"controllo":[{"tipo":"uguale","sinistra":"x*(-y)+y*x+z*(-w)+w*z","vale":"0","dove":"esempio","appare":"-xy+yx-zw+wz","nota":"il campo (-y,x,-w,z) e' ortogonale al punto, quindi tangente a S^3"}]};
 
 function schedaHTML(s){
   var q = (s.qui && s.qui[CORSO]) || s;
@@ -275,7 +304,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -567,7 +596,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -576,13 +605,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -592,7 +621,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -609,7 +638,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -628,7 +657,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -638,12 +667,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -654,8 +683,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -664,13 +693,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -681,7 +710,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -690,12 +719,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -736,7 +765,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

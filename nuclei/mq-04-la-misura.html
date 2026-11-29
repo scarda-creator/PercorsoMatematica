@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -244,6 +273,7 @@ STRUM["integrale-gaussiano"] = {"nome":"Integrale gaussiano","riga":"$\\displays
 STRUM["diagonalizzazione"] = {"nome":"Diagonalizzazione","riga":"Diagonalizzare una matrice vuol dire trovare una base di autovettori, cioè una matrice invertibile $S$ con $S^{-1}AS$ diagonale, e per le matrici hermitiane la base si può sempre scegliere ortonormale e $S$ unitaria.","serve":"Trasforma un problema accoppiato in tanti problemi separati: nella base degli autovettori l'operatore agisce su ciascuna componente moltiplicandola per un numero. In meccanica quantistica trovare i livelli di un sistema a pochi stati è diagonalizzare la matrice dell'hamiltoniana, e calcolare l'evoluzione temporale è esponenziare la matrice diagonale. Una matrice non hermitiana può non essere diagonalizzabile, ed è il caso dei blocchi di Jordan.","esempio":"La matrice $\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}$, cioè $\\sigma_x$, ha autovalori $\\pm1$ con autovettori $(1,\\pm1)/\\sqrt2$; con $S$ che li ha per colonne, $S^{-1}\\sigma_xS=\\operatorname{diag}(1,-1)$. La matrice $\\begin{pmatrix}0&1\\\\0&0\\end{pmatrix}$ invece non è diagonalizzabile: ha il solo autovalore $0$ e un solo autovettore.","pieno":{"file":"16-operatori-spettrale.html","tappa":"04","come":"autovalori, autovettori, molteplicità algebrica e geometrica, criterio di diagonalizzabilità, nel nucleo di Metodi sugli operatori"},"controllo":[{"tipo":"uguale","sinistra":"(Matrix([[1,1],[1,-1]])/sqrt(2)).inv()*Matrix([[0,1],[1,0]])*Matrix([[1,1],[1,-1]])/sqrt(2)","vale":"diag(1,-1)","dove":"esempio","appare":"S^{-1}\\sigma_xS=\\operatorname{diag}(1,-1)"},{"tipo":"uguale","sinistra":"Matrix([[0,1],[0,0]]).is_diagonalizable()","vale":"False","dove":"esempio","appare":"invece non è diagonalizzabile"},{"tipo":"simbolico","dove":"riga","appare":"S^{-1}AS","perche":"definizione"}]};
 STRUM["operatore-unitario"] = {"nome":"Operatore unitario","riga":"Un operatore $\\hat U$ e' unitario quando $\\hat U^{\\dagger}\\hat U=\\hat U\\hat U^{\\dagger}=\\mathbb 1$, cioe' $\\hat U^{\\dagger}=\\hat U^{-1}$, il che equivale a conservare il prodotto interno: $\\langle \\hat U\\phi|\\hat U\\psi\\rangle=\\langle\\phi|\\psi\\rangle$ per ogni coppia di stati.","serve":"Conservare il prodotto interno vuol dire conservare le probabilita': ogni trasformazione fisica che non cambia gli esiti di una misura — un cambio di base, una traslazione, una rotazione, l'evoluzione temporale — e' unitaria. I suoi autovalori hanno modulo uno, e due osservabili legate da un operatore unitario hanno lo stesso spettro.","esempio":"La rotazione del piano $\\hat U=\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix}$ e' unitaria — il prodotto $\\hat U^{\\dagger}\\hat U$ ha sulla diagonale $\\cos^2\\theta+\\sin^2\\theta=1$ e zero fuori — e ha autovalori $e^{\\pm i\\theta}$, di modulo $|e^{i\\theta}|=1$. La matrice $S$ del cambio di base ortonormale e' unitaria per lo stesso motivo: manda una base ortonormale in un'altra.","debito":"la trasformata di Cayley $\\hat U=(\\hat A-i)/(\\hat A+i)$, che lega operatori autoaggiunti e unitari e con cui von Neumann risolve il problema agli autovalori in dimensione infinita, si cita e non si costruisce.","controllo":[{"tipo":"uguale","sinistra":"Abs(exp(I*theta))","vale":"1","ipotesi":{"theta":"real"},"dove":"esempio","appare":"|e^{i\\theta}|=1"},{"tipo":"uguale","sinistra":"Matrix([[cos(th),-sin(th)],[sin(th),cos(th)]]).T*Matrix([[cos(th),-sin(th)],[sin(th),cos(th)]])","vale":"Matrix([[1,0],[0,1]])","ipotesi":{"th":"real"},"dove":"esempio","appare":"\\cos^2\\theta+\\sin^2\\theta=1"}],"qui":{},"pieno":null};
 STRUM["prodotto-tensoriale"] = {"nome":"Prodotto tensoriale","riga":"Lo spazio di due sistemi e' $\\mathcal H_1\\otimes\\mathcal H_2$, di dimensione pari al PRODOTTO delle due e non alla somma, con base fatta dai prodotti degli elementi delle due basi.","serve":"E' il motivo per cui la meccanica quantistica non e' una teoria di particelle indipendenti messe accanto. La dimensione cresce come il prodotto, quindi la stragrande maggioranza degli stati non si scrive come prodotto di due stati singoli: quelli che non si scrivono cosi' sono gli stati entangled, e sono la regola, non l'eccezione. Fuori da questa scheda e dal percorso, per ora: la matrice densità ridotta e la misura dell'entanglement con l'entropia di von Neumann.","esempio":"Due spin un mezzo: ogni fattore ha dimensione due, il prodotto ne ha $2\\cdot2=4$. Gli stati fattorizzati sono parametrizzati da due punti sulla sfera di Bloch, cioe' da quattro parametri reali, mentre lo spazio totale ne ha $2\\cdot4-2=6$: restano due dimensioni di stati che non si fattorizzano, e il singoletto e' uno di quelli.","controllo":[{"tipo":"uguale","sinistra":"2*2","vale":"4","dove":"esempio","appare":"2\\cdot2=4"},{"tipo":"uguale","sinistra":"2*4-2","vale":"6","dove":"esempio","appare":"2\\cdot4-2=6"}],"qui":{},"pieno":{"file":"mq-16-sistemi-composti.html","tappa":"01","come":"lo spazio di due sistemi costruito come prodotto tensoriale, con la base prodotto e la dimensione"}};
+STRUM["matrici-di-pauli"] = {"nome":"Matrici di Pauli","riga":"Sono le tre matrici $2\\times2$ hermitiane a traccia nulla il cui quadrato e' l'identita' e il cui commutatore riproduce l'algebra del momento angolare, da cui lo spin $\\hat S_i=\\tfrac{\\hbar}{2}\\sigma_i$.","serve":"Sono la rappresentazione piu' piccola non banale del momento angolare, e insieme all'identita' formano una base di tutte le matrici due per due hermitiane: qualunque osservabile di un sistema a due stati e' una combinazione dell'identita' e delle tre. Ogni conto di spin un mezzo — Stern-Gerlach, precessione, risonanza magnetica, qubit — si riduce alla loro algebra.","esempio":"Siccome il quadrato di una combinazione unitaria delle tre e' l'identita', qualunque esponenziale collassa: l'operatore di rotazione dello spinore diventa $\\cos(\\theta/2)$ per l'identita' meno $i\\sin(\\theta/2)$ per la combinazione. Il mezzo nell'angolo e' la ragione per cui una rotazione di un giro intero cambia segno allo stato, perche' $\\cos(\\pi)=-1$.","debito":"la costruzione generale delle rappresentazioni di SU(2) e il suo legame con SO(3) stanno nel movimento sul momento angolare; qui c'e' il caso di spin un mezzo con le sue regole di calcolo.","controllo":[{"tipo":"uguale","sinistra":"cos(2*pi/2)","vale":"-1","dove":"esempio","appare":"\\cos(\\pi)=-1"},{"tipo":"uguale","sinistra":"cos(pi/3)**2+sin(pi/3)**2","vale":"1","dove":"esempio","appare":"\\sin(\\theta/2)"}],"qui":{},"pieno":null};
 STRUM["matrice-densita"] = {"nome":"Matrice densità","riga":"La matrice densità $\\rho=\\sum_ip_i|\\psi_i\\rangle\\langle\\psi_i|$ descrive uno stato quando si sa solo con quali probabilità il sistema sta in vari stati puri, ed è hermitiana, positiva, di traccia uno, con $\\langle A\\rangle=\\operatorname{tr}(\\rho A)$.","serve":"Unifica stati puri e miscele: uno stato puro è un proiettore, $\\rho^2=\\rho$, una miscela no, e $\\operatorname{tr}\\rho^2\\lt1$ misura quanto è mescolata. Serve in due situazioni che i nuclei toccano senza costruirla: la meccanica statistica quantistica, dove l'equilibrio è $\\rho=e^{-\\beta H}/Z$, e i sistemi composti, dove la parte di uno stato intrecciato vista da un solo sottosistema è la matrice densità ridotta $\\rho_S=\\operatorname{tr}_E|\\Psi\\rangle\\langle\\Psi|$, e la decoerenza è il suo diventare diagonale.","esempio":"Uno spin un mezzo con probabilità un mezzo su e un mezzo giù ha $\\rho=\\tfrac12 I$, con $\\operatorname{tr}\\rho^2=\\tfrac12$: è la miscela più disordinata, e nessuna misura di spin la distingue da una miscela fra più e meno lungo un altro asse. Lo stato puro $(|{\\uparrow}\\rangle+|{\\downarrow}\\rangle)/\\sqrt2$ ha invece $\\rho=\\tfrac12\\begin{pmatrix}1&1\\\\1&1\\end{pmatrix}$, con $\\operatorname{tr}\\rho^2=1$: gli elementi fuori diagonale sono le coerenze. Dal singoletto di due spin, tracciando via il secondo, resta $\\rho=\\tfrac12 I$.","debito":"la matrice densità non ha un movimento suo nel percorso: Quantistica la nomina in mq-02, mq-04, mq-12 e mq-16 e Meccanica Statistica la usa nel gran canonico quantistico, ma nessun nucleo la costruisce, e l'equazione di von Neumann per la sua evoluzione non è trattata.","controllo":[{"tipo":"uguale","sinistra":"((eye(2)/2)**2).trace()","vale":"Rational(1,2)","dove":"esempio","appare":"\\operatorname{tr}\\rho^2=\\tfrac12"},{"tipo":"uguale","sinistra":"((Matrix([[1,1],[1,1]])/2)**2 - Matrix([[1,1],[1,1]])/2)","vale":"zeros(2,2)","dove":"esempio","appare":"\\rho=\\tfrac12\\begin{pmatrix}1&1\\\\1&1\\end{pmatrix}","nota":"lo stato puro e' un proiettore: rho^2 = rho, quindi tr rho^2 = 1"},{"tipo":"uguale","sinistra":"Matrix([[0*0+1*1, 0*(-1)+1*0],[(-1)*0+0*1, (-1)*(-1)+0*0]])/2","vale":"eye(2)/2","dove":"esempio","appare":"Dal singoletto di due spin, tracciando via il secondo, resta $\\rho=\\tfrac12 I$","nota":"traccia parziale sul secondo spin del proiettore sul singoletto (0,1,-1,0)/sqrt2: rho_ij = sum_k v_(2i+k) v_(2j+k)"},{"tipo":"simbolico","dove":"riga","appare":"\\langle A\\rangle=\\operatorname{tr}(\\rho A)","perche":"definizione del valor medio su una miscela"},{"tipo":"simbolico","dove":"serve","appare":"\\rho_S=\\operatorname{tr}_E|\\Psi\\rangle\\langle\\Psi|","perche":"definizione della matrice densita' ridotta"}]};
 STRUM["commutatore"] = {"nome":"Commutatore","riga":"$[\\hat A,\\hat B]=\\hat A\\hat B-\\hat B\\hat A$, antisimmetrico, con la regola di Leibniz $[\\hat A,\\hat B\\hat C]=[\\hat A,\\hat B]\\hat C+\\hat B[\\hat A,\\hat C]$ e la relazione canonica $[\\hat x,\\hat p]=i\\hbar$.","serve":"E' la misura di quanto due operazioni dipendano dall'ordine, e qui l'ordine e' fisica: due osservabili che non commutano non hanno una base comune di autostati, quindi non si misurano insieme con precisione arbitraria. Quasi ogni conto che sembra magico — l'algebra del momento angolare, gli operatori di salita e discesa, il teorema di Ehrenfest — e' una manipolazione di commutatori fatta con quelle regole e nient'altro.","esempio":"Dalla regola di Leibniz, $[\\hat x,\\hat p^{2}]=[\\hat x,\\hat p]\\hat p+\\hat p[\\hat x,\\hat p]=2i\\hbar\\hat p$. E' il conto che fa uscire il teorema di Ehrenfest: la meccanica classica ricompare come relazione fra valori medi, e ricompare perche' quel commutatore vale proprio $2i\\hbar\\hat p$.","debito":"l'identita' di Jacobi si enuncia e non si dimostra; la corrispondenza fra commutatore e parentesi di Poisson — che e' l'idea di Dirac e non un'analogia decorativa — sta in mq-07, e li' va letta per intero.","controllo":[{"tipo":"uguale","sinistra":"I*hbar*p + p*I*hbar","vale":"2*I*hbar*p","ipotesi":{"hbar":"positive","p":"real"},"dove":"esempio","appare":"2i\\hbar\\hat p"},{"tipo":"simbolico","dove":"riga","appare":"[\\hat x,\\hat p]=i\\hbar","perche":"e' la relazione di commutazione canonica, il POSTULATO da cui discende il resto della teoria: non si dimostra, si assume, ed e' cio' che separa la meccanica quantistica dalla classica"}],"qui":{},"pieno":null};
 
@@ -274,7 +304,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -424,7 +454,7 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "1/6+4/6+1/6", "vale": "1", "dove": "01", "appare": "\\frac16+\\frac46+\\frac16=1"},
  {"tipo": "simbolico", "dove": "01", "appare": "g(r)=\\sum_n\\langle r_n|\\rho|r_n\\rangle\\,\\delta(r-r_n)", "perche": "densita' di probabilita' per spettro discreto, Ballentine eq. (2.26) pag. stampata 56: risultato citato dalla fonte, non ricalcolato qui"},
  {"tipo": "simbolico", "dove": "01", "appare": "\\operatorname{Prob}(R=r|\\rho)=\\operatorname{Tr}\\{\\rho P(r)\\}", "perche": "Ballentine eq. (2.27), pag. stampata 56: la forma compatta con il proiettore sull'autospazio"},
- {"tipo": "simbolico", "dove": "01", "appare": "\\int_{-\\infty}^{r}g(r')\\,dr'=\\operatorname{Prob}(R<r\\,|\\,\\rho)", "perche": "definizione di funzione di ripartizione: l'integrale della densita' fino a r E' la probabilita' che R stia sotto r, e non e' un conto da rifare"},
+ {"tipo": "simbolico", "dove": "01", "appare": "\\int_{-\\infty}^{r}g(r')\\,dr'=\\operatorname{Prob}(R\\lt r\\,|\\,\\rho)", "perche": "definizione di funzione di ripartizione: l'integrale della densita' fino a r E' la probabilita' che R stia sotto r, e non e' un conto da rifare"},
  {"tipo": "simbolico", "dove": "02", "appare": "P(|A\\rangle\\to|B\\rangle)=\\frac{|\\langle B|A\\rangle|^{2}}{\\langle A|A\\rangle\\langle B|B\\rangle}", "perche": "definizione della probabilita' di transizione, Picasso eq. (4.4) pag. stampata 61"},
  {"tipo": "uguale", "sinistra": "(abs(alpha)**2*abs(beta)**2)/(abs(alpha)**2*abs(beta)**2)", "vale": "1", "ipotesi": {"alpha": "nonzero", "beta": "nonzero"}, "dove": "02", "appare": "\\frac{|\\alpha|^{2}|\\beta|^{2}}{|\\alpha|^{2}|\\beta|^{2}}=1"},
  {"tipo": "uguale", "sinistra": "cos(theta)**2+sin(theta)**2", "vale": "1", "ipotesi": {"theta": "real"}, "dove": "02", "appare": "\\cos^{2}\\vartheta+\\sin^{2}\\vartheta=1"},
@@ -517,7 +547,7 @@ MOVIMENTO*/
 CONTROLLO*/
 
 /* ---------------- 00 · DI COSA PARLA QUESTO MOVIMENTO ---------------- */
-{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.5 · il postulato che non si deduce, e la domanda piu ripetuta di tutto il corpus d esame',
+{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.5 · il postulato che non si deduce, e la domanda più ripetuta di tutto il corpus d’esame',
   blocchi:[
   {t:'prosa', title:'Due cose in un movimento, e non è un caso che stiano insieme', tag:'architettura', html:R`
   <p>Il movimento precedente ha costruito gli abitanti dello spazio di Hilbert: gli operatori autoaggiunti, il loro <span class="str" data-str="spettro">spettro</span>, i loro autovettori, i <span class="str" data-str="proiettore-ortogonale">proiettori</span> che ne scompongono l&rsquo;azione. Erano tutti oggetti <i>matematici</i>: la fisica entrava solo nella richiesta iniziale che gli esiti di una misura siano numeri reali. Questo movimento fa il passo che quello lasciava in sospeso, e lo fa su due versanti opposti che la tradizione tiene separati e che qui stanno insieme per una ragione precisa.</p>
@@ -536,7 +566,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 01 · DAL SOLO VALOR MEDIO A TUTTA LA STATISTICA ---------------- */
-{ num:'01', title:'Dal solo valor medio a tutta la statistica', meta:'che cosa si postula davvero · la catena E2 di von Neumann · il trucco della funzione a gradino · perche la probabilita di un non autovalore e zero',
+{ num:'01', title:'Dal solo valor medio a tutta la statistica', meta:'che cosa si postula davvero · la catena E2 di von Neumann · il trucco della funzione a gradino · perché la probabilità di un non autovalore e zero',
   blocchi:[
   {t:'prosa', title:'La domanda che si fa prima di postulare', tag:'costruzione', html:R`
   <p>Quasi tutti i corsi introducono la misura così: «la probabilità di ottenere l&rsquo;autovalore $a_n$ è $|\langle a_n|\psi\rangle|^2$». È vero, è utile, e si impara subito. Ma è anche <i>più</i> di quanto serva postulare, e sapere quanto meno basterebbe cambia che tipo di teoria si crede di avere in mano.</p>
@@ -560,8 +590,8 @@ CONTROLLO*/
   ]},
   {t:'reveal', title:'Il trucco della funzione a gradino, e il risultato che consola', tag:'costruzione', steps:[
    {label:'Scegliere F(R) = θ(r − R)', body:R`
-   <p>La scelta giusta è la funzione a gradino: $F(R)=\theta(r-R)$, che vale $1$ quando $R<r$ e $0$ quando $R>r$. La sua media, letta con la prima formula, è la <b>funzione di ripartizione</b>:</p>
-   $$\langle\theta(r-R)\rangle=\int_{-\infty}^{r}g(r')\,dr'=\operatorname{Prob}(R<r\,|\,\rho).$$
+   <p>La scelta giusta è la funzione a gradino: $F(R)=\theta(r-R)$, che vale $1$ quando $R\lt r$ e $0$ quando $R>r$. La sua media, letta con la prima formula, è la <b>funzione di ripartizione</b>:</p>
+   $$\langle\theta(r-R)\rangle=\int_{-\infty}^{r}g(r')\,dr'=\operatorname{Prob}(R\lt r\,|\,\rho).$$
    <p>Letta con la seconda, per un operatore a spettro puramente discreto $R=\sum_n r_n|r_n\rangle\langle r_n|$, la funzione dell&rsquo;operatore è $\theta(r-R)=\sum_n\theta(r-r_n)|r_n\rangle\langle r_n|$, e quindi</p>
    $$\langle\theta(r-R)\rangle=\operatorname{Tr}\Big\{\rho\sum_n\theta(r-r_n)|r_n\rangle\langle r_n|\Big\}=\sum_n\langle r_n|\rho|r_n\rangle\,\theta(r-r_n).$$
    <p>Derivando rispetto a $r$ si ottiene la densità:</p>
@@ -591,7 +621,7 @@ CONTROLLO*/
    <p>E merita notare il contrasto che von Neumann traccia subito dopo con la meccanica classica: anche lì c&rsquo;è un metodo statistico, ma — parole sue — «<i>è, per così dire, un lusso o un&rsquo;aggiunta extra</i>», perché nasce dall&rsquo;ignoranza di alcune delle $2k$ variabili. In quantistica «<i>benché crediamo che dopo aver specificato $\varphi$ conosciamo lo stato del sistema completamente, tuttavia si possono fare solo affermazioni statistiche</i>». La differenza è che la statistica classica è rimediabile in principio e quella quantistica no.</p>`}
   ]},
   {t:'plot', title:'La funzione di ripartizione: una scala, e la densità sono i suoi salti',
-   intro:R`Il conto della tappa produce una densità fatta di delta: impossibile da disegnare, perché una delta ha altezza infinita. Ma la funzione da cui la densità è la derivata — la ripartizione $\operatorname{Prob}(A<r)$ — si disegna benissimo, ed è una <b>scala</b>. Qui è disegnata per l&rsquo;osservabile che accompagnerà tutto il movimento: autovalori $0$ e $2$ con probabilità $\tfrac34$ e $\tfrac14$ (i numeri si ricavano nella tappa 03, qui si usano per vedere la forma). Il controllo immediato è che l&rsquo;altezza finale sia uno: $\frac34+\frac14=1$.`,
+   intro:R`Il conto della tappa produce una densità fatta di delta: impossibile da disegnare, perché una delta ha altezza infinita. Ma la funzione da cui la densità è la derivata — la ripartizione $\operatorname{Prob}(A\lt r)$ — si disegna benissimo, ed è una <b>scala</b>. Qui è disegnata per l&rsquo;osservabile che accompagnerà tutto il movimento: autovalori $0$ e $2$ con probabilità $\tfrac34$ e $\tfrac14$ (i numeri si ricavano nella tappa 03, qui si usano per vedere la forma). Il controllo immediato è che l&rsquo;altezza finale sia uno: $\frac34+\frac14=1$.`,
    plots:[
     {kind:'func2d', xr:[-1.5,3.5], yr:[-0.15,1.25], height:330, ticks:6,
      title:'Prob(A < r): costante a tratti, con un salto su ogni autovalore',
@@ -621,7 +651,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 02 · LA PROBABILITA DI TRANSIZIONE, E LA LEGGE DI MALUS ---------------- */
-{ num:'02', title:'La probabilità di transizione, e la legge di Malus', meta:'la via di Picasso ai postulati · perche |<B|A>|^2 e una buona definizione · Schwarz da 0<=P<=1 · il cristallo birifrangente',
+{ num:'02', title:'La probabilità di transizione, e la legge di Malus', meta:'la via di Picasso ai postulati · perché |<B|A>|^2 e una buona definizione · Schwarz da 0<=P<=1 · il cristallo birifrangente',
   blocchi:[
   {t:'prosa', title:'La stessa formula, raggiunta dalla fisica invece che dall’algebra', tag:'costruzione', html:R`
   <p>La tappa precedente è arrivata a $\operatorname{Tr}\{\rho P(r)\}$ partendo da un postulato sulle medie e usando la rappresentazione spettrale. Picasso, nelle <i>Lezioni</i>, arriva alla stessa formula per una strada completamente diversa: parte dai polaroid e dai cristalli birifrangenti, e la probabilità gliela <i>impone</i> l&rsquo;esperimento. Vale seguirla perché è la strada che il programma di questo corso ricalca, e perché rende visibile il contenuto fisico di un oggetto che per via algebrica sembra una convenzione.</p>
@@ -736,7 +766,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 04 · LA DEGENERAZIONE, E IL POSTULATO DI VON NEUMANN COME PROIEZIONE ---------------- */
-{ num:'04', title:'La degenerazione, e il postulato di von Neumann come proiezione', meta:'perche le probabilita si sommano · l autospazio come sottospazio chiuso · lo stato dopo la misura e il vettore piu vicino · l indipendenza dalla base',
+{ num:'04', title:'La degenerazione, e il postulato di von Neumann come proiezione', meta:'perché le probabilità si sommano · l’autospazio come sottospazio chiuso · lo stato dopo la misura e il vettore più vicino · l’indipendenza dalla base',
   blocchi:[
   {t:'prosa', title:'Il buco che la tappa 02 lascia aperto, e che non è un dettaglio', tag:'costruzione', html:R`
   <p>Il postulato enunciato nella tappa 02 dice che dopo una misura con esito $\xi_i$ il sistema è «in un autostato di $\xi$ corrispondente all&rsquo;autovalore $\xi_i$». Se quell&rsquo;autovalore è <b>non degenere</b> l&rsquo;informazione è completa: c&rsquo;è un solo autostato, e si sa esattamente dove si è finiti. Picasso lo dice con precisione: «<i>una misura di un&rsquo;osservabile non degenere determina sempre completamente lo stato del sistema dopo la misura</i>».</p>
@@ -819,7 +849,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 05 · LO SPETTRO CONTINUO: DENSITA' INVECE DI PROBABILITA' ---------------- */
-{ num:'05', title:'Lo spettro continuo: densità invece di probabilità', meta:'perche un singolo valore ha probabilita zero · la densita come |psi(x)|^2 · la gaussiana svolta in posizione e in impulso · gli stati impropri e il loro statuto',
+{ num:'05', title:'Lo spettro continuo: densità invece di probabilità', meta:'perché un singolo valore ha probabilità zero · la densità come |psi(x)|^2 · la gaussiana svolta in posizione e in impulso · gli stati impropri e il loro statuto',
   blocchi:[
   {t:'prosa', title:'La domanda che non si può più fare', tag:'costruzione', html:R`
   <p>Tutto il movimento, fin qui, ha trattato spettri discreti: una lista di autovalori, una probabilità per ciascuno, una somma che fa uno. Quando lo spettro è <b>continuo</b> — ed è il caso della posizione e dell&rsquo;impulso, cioè del caso più comune che esista — la stessa impostazione crolla per una ragione aritmetica semplice e inaggirabile, che Shankar enuncia senza ammorbidirla.</p>
@@ -889,7 +919,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 06 · LE DUE STATISTICHE: VALOR MEDIO E INDETERMINAZIONE ---------------- */
-{ num:'06', title:'Le due statistiche che descrivono lo stato: valor medio e indeterminazione', meta:'il valor medio senza diagonalizzare · perche la media e un valore che non si osserva mai · l indeterminazione come scarto quadratico medio · il problema 2.9 di Ballentine per due strade',
+{ num:'06', title:'Le due statistiche che descrivono lo stato: valor medio e indeterminazione', meta:'il valor medio senza diagonalizzare · perché la media e un valore che non si osserva mai · l’indeterminazione come scarto quadratico medio · il problema 2.9 di Ballentine per due strade',
   blocchi:[
   {t:'prosa', title:'Due numeri al posto di una distribuzione', tag:'costruzione', html:R`
   <p>Fin qui lo stato ha prodotto, per ogni osservabile, un oggetto grosso: una lista di probabilità se lo spettro è discreto, una densità se è continuo. Nella pratica — e all&rsquo;esame — quasi mai serve tutta la distribuzione: servono i suoi due primi momenti, e Shankar li chiama «<i>una descrizione piuttosto buona dello stato</i>». Il primo è il <b>valore di aspettazione</b>, cioè la media degli esiti pesata con le loro probabilità; il secondo è l&rsquo;<b>indeterminazione</b>, cioè la larghezza tipica dello sparpagliamento attorno a quella media. Questa tappa li costruisce entrambi e mostra che si calcolano <i>senza risolvere il problema agli autovalori</i>, che è la ragione per cui esistono come oggetti separati e non come sottoprodotti della distribuzione.</p>
@@ -1039,7 +1069,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 08 · IL POSTULATO DI TROPPO: LA CRITICA DI BALLENTINE ---------------- */
-{ num:'08', title:'Il postulato di troppo: il teorema generale della misura e il disaccordo dichiarato', meta:'il teorema che vieta la riduzione · il gatto come prototipo · i quattro meccanismi proposti e perche ciascuno cade · l esperimento di ricombinazione di spin · la misura di filtraggio, che e il caso dell esame',
+{ num:'08', title:'Il postulato di troppo: il teorema generale della misura e il disaccordo dichiarato', meta:'il teorema che vieta la riduzione · il gatto come prototipo · i quattro meccanismi proposti e perché ciascuno cade · l’esperimento di ricombinazione di spin · la misura di filtraggio, che e il caso dell’esame',
   blocchi:[
   {t:'prosa', title:'La mossa di Ballentine: non negare la formula, delimitarla', tag:'architettura', html:R`
   <p>La tappa precedente ha dimostrato che il postulato di proiezione è indipendente dal resto. Chi lo enuncia come postulato — Picasso, Shankar, Griffiths, e la quasi totalità dei corsi — considera chiusa la questione: un postulato in più, ed è il prezzo della teoria. Ballentine dedica un capitolo intero a sostenere che il prezzo non va pagato perché il postulato è <b>di troppo</b>: non sbagliato nei conti, ma superfluo come legge e legittimo solo in un caso particolare. Conviene capire la sua mossa prima dei suoi argomenti, perché la mossa è sottile e viene spesso riportata male.</p>
@@ -1090,7 +1120,7 @@ CONTROLLO*/
    $$\rho_{\text{inc}}=\tfrac12\Big(|+\rangle\langle+|+|-\rangle\langle-|\Big) ,$$
    <p>e Ballentine fa notare che questo è precisamente lo stato che l&rsquo;ipotesi di riduzione suggerisce. Se invece la coerenza è mantenuta, lo stato è puro,</p>
    $$\rho_{\text{coh}}=|u\rangle\langle u|,\qquad |u\rangle=\frac{e^{i\alpha}|+\rangle+e^{i\beta}|-\rangle}{\sqrt2} .$$
-   <p>Per distinguere i due casi servono due osservabili su questo spazio a due stati. Con il nome che hanno nella teoria dello spin, si chiamino $\sigma_z$ quella che vale $+1$ su $|+\rangle$ e $-1$ su $|-\rangle$, e $\sigma_x$ quella che scambia i due stati; nella base $|+\rangle,|-\rangle$ sono le matrici</p>
+   <p>Per distinguere i due casi servono due osservabili su questo spazio a due stati. Con il nome che hanno nella teoria dello spin, si chiamino $\sigma_z$ quella che vale $+1$ su $|+\rangle$ e $-1$ su $|-\rangle$, e $\sigma_x$ quella che scambia i due stati; nella base $|+\rangle,|-\rangle$ sono le <span class="str" data-str="matrici-di-pauli">matrici</span></p>
    $$\sigma_z=\begin{pmatrix}1&0\\0&-1\end{pmatrix},\qquad \sigma_x=\begin{pmatrix}0&1\\1&0\end{pmatrix} .$$
    <p>Il punto decisivo è che le due previsioni <b>coincidono</b> su $\sigma_z$. Entrambe danno probabilità $\tfrac12$ a $\sigma_z=+1$ e $\tfrac12$ a $\sigma_z=-1$, e dunque</p>
    $$\langle\sigma_z\rangle=\tfrac12\cdot1+\tfrac12\cdot(-1)=0$$
@@ -1149,7 +1179,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 09 · MISURE SUCCESSIVE: L ORDINE CONTA ---------------- */
-{ num:'09', title:'Misure successive: dove l&rsquo;ordine conta, e di quanto', meta:'probabilita congiunta e condizionata · perche la congiunta esiste solo se gli operatori commutano · le due catene A-poi-B e B-poi-A sullo stesso stato · il filtro intermedio che distrugge la certezza',
+{ num:'09', title:'Misure successive: dove l&rsquo;ordine conta, e di quanto', meta:'probabilità congiunta e condizionata · perché la congiunta esiste solo se gli operatori commutano · le due catene A-poi-B e B-poi-A sullo stesso stato · il filtro intermedio che distrugge la certezza',
   blocchi:[
   {t:'prosa', title:'Due misure invece di una, e la regola di composizione', tag:'costruzione', html:R`
   <p>Tutto il movimento, fin qui, ha considerato un esperimento fatto di una preparazione seguita da <i>una</i> misura. Se invece dopo la preparazione si misurano due o più grandezze in successione, oltre alle distribuzioni delle singole grandezze diventano sensate due nuove quantità: la <b>probabilità congiunta</b> dei due esiti, e la <b>probabilità condizionata</b> del secondo esito dato il primo. Questa tappa le costruisce, scopre che la prima delle due non sempre esiste, e misura su un esempio quanto l&rsquo;ordine delle misure conti.</p>
@@ -1166,7 +1196,7 @@ CONTROLLO*/
    {label:'von Neumann lo aveva isolato come una delle due caratteristiche della teoria', body:R`
    <p>Questo vincolo non è un dettaglio del formalismo moderno: von Neumann lo mette, nel 1932, alla pari con il carattere statistico della teoria. Avendo ricavato l&rsquo;enunciato più generale possibile sulle probabilità — quello che dà la probabilità che le grandezze $R_1,\dots,R_\ell$ cadano in altrettanti intervalli — ne isola due caratteristiche notevoli. La prima è che l&rsquo;enunciato è statistico e non causale. La seconda è questa: «<i>il problema di $P$ non può essere risolto per quantità $R_1,\dots,R_\ell$ arbitrarie, ma solo per quelle i cui operatori $\mathbf R_1,\dots,\mathbf R_\ell$ commutino l&rsquo;uno con l&rsquo;altro</i>».</p>
    <p>La ragione che ne dà è di una semplicità disarmante, ed è la stessa che Ballentine riscopre per altra via: nel porre la domanda l&rsquo;ordine in cui si elencano le grandezze è arbitrario, dunque deve essere arbitrario anche nella risposta — e il prodotto di proiettori che la risposta contiene è indipendente dall&rsquo;ordine solo se i fattori commutano. Quando non commutano, <b>la domanda stessa è mal posta</b>: non esiste una probabilità congiunta da calcolare, e non perché sia difficile.</p>
-   <p>Attenzione a non trarne la conclusione sbagliata, perché è un errore frequente. Non è vero che di due osservabili che non commutano non si possa dire niente in successione: si può, ed è la probabilità <i>condizionata</i>, che non richiede il commutare. Quello che non esiste è la congiunta <i>simmetrica</i>, cioè una distribuzione per i valori simultanei. In formule: $\operatorname{Prob}(B|A\&\rho)$ ha sempre senso se la prima misura è di filtraggio; $\operatorname{Prob}(A\&B|\rho)$ non è un oggetto indipendente dall&rsquo;ordine. E quando $R$ e $S$ non commutano, dice Ballentine, «<i>è ora essenziale che l&rsquo;ordine temporale $t_a<t_b$ sia rispettato, perché è la misura di $R$ che fa da (parte della) preparazione dello stato per la misura di $S$, e non viceversa</i>».</p>`}
+   <p>Attenzione a non trarne la conclusione sbagliata, perché è un errore frequente. Non è vero che di due osservabili che non commutano non si possa dire niente in successione: si può, ed è la probabilità <i>condizionata</i>, che non richiede il commutare. Quello che non esiste è la congiunta <i>simmetrica</i>, cioè una distribuzione per i valori simultanei. In formule: $\operatorname{Prob}(B|A\&\rho)$ ha sempre senso se la prima misura è di filtraggio; $\operatorname{Prob}(A\&B|\rho)$ non è un oggetto indipendente dall&rsquo;ordine. E quando $R$ e $S$ non commutano, dice Ballentine, «<i>è ora essenziale che l&rsquo;ordine temporale $t_a\lt t_b$ sia rispettato, perché è la misura di $R$ che fa da (parte della) preparazione dello stato per la misura di $S$, e non viceversa</i>».</p>`}
   ]},
   {t:'reveal', title:'Lo stesso stato, le stesse due osservabili, i due ordini: due numeri diversi', tag:'conto', steps:[
    {label:'La seconda osservabile, e la sua diagonalizzazione', body:R`
@@ -1247,7 +1277,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1256,13 +1286,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1272,7 +1302,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1289,7 +1319,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1308,7 +1338,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1318,12 +1348,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1334,8 +1364,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1344,13 +1374,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1361,7 +1391,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1370,12 +1400,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1416,7 +1446,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

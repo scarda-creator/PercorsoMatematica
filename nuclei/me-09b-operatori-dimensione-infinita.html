@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -238,7 +267,7 @@ var STRUM = {};
 STRUM["operatore-aggiunto"] = {"nome":"Operatore aggiunto e autoaggiunto","riga":"L'aggiunto e' definito da $\\langle\\phi|\\hat A\\psi\\rangle=\\langle\\hat A^{\\dagger}\\phi|\\psi\\rangle$ per ogni coppia di stati, e l'operatore e' autoaggiunto quando coincidono sia $\\hat A^{\\dagger}$ con $\\hat A$ sia i loro domini.","serve":"E' la condizione che rende un operatore un'osservabile: autovalori reali, e autovettori di autovalori distinti ortogonali. In dimensione finita «autoaggiunto» e «hermitiano» coincidono; in dimensione infinita no, e la differenza non e' pedanteria — l'operatore impulso su una semiretta e' hermitiano e non autoaggiunto, e infatti non e' un'osservabile.","esempio":"Se $\\hat A\\psi=a\\psi$ con $\\hat A$ autoaggiunto, allora $a\\langle\\psi|\\psi\\rangle=\\langle\\psi|\\hat A\\psi\\rangle=\\langle\\hat A\\psi|\\psi\\rangle=a^{*}\\langle\\psi|\\psi\\rangle$; siccome la norma non e' nulla segue $a=a^{*}$, cioe' l'autovalore e' reale. Tre righe, e sono la ragione per cui le osservabili si rappresentano cosi'.","debito":"la distinzione fra hermitiano e autoaggiunto in dimensione infinita — domini, estensioni, indici di difetto — e' il programma di von Neumann e sta fuori da questo percorso: qui si dichiara che esiste e si lavora nel caso buono. La regola di inversione dell'ordine nell'aggiunto di un prodotto si usa e non si dimostra.","controllo":[{"tipo":"uguale","sinistra":"conjugate(a)","vale":"a","ipotesi":{"a":"real"},"dove":"esempio","appare":"a=a^{*}"}],"qui":{},"pieno":null};
 STRUM["commutatore"] = {"nome":"Commutatore","riga":"$[\\hat A,\\hat B]=\\hat A\\hat B-\\hat B\\hat A$, antisimmetrico, con la regola di Leibniz $[\\hat A,\\hat B\\hat C]=[\\hat A,\\hat B]\\hat C+\\hat B[\\hat A,\\hat C]$ e la relazione canonica $[\\hat x,\\hat p]=i\\hbar$.","serve":"E' la misura di quanto due operazioni dipendano dall'ordine, e qui l'ordine e' fisica: due osservabili che non commutano non hanno una base comune di autostati, quindi non si misurano insieme con precisione arbitraria. Quasi ogni conto che sembra magico — l'algebra del momento angolare, gli operatori di salita e discesa, il teorema di Ehrenfest — e' una manipolazione di commutatori fatta con quelle regole e nient'altro.","esempio":"Dalla regola di Leibniz, $[\\hat x,\\hat p^{2}]=[\\hat x,\\hat p]\\hat p+\\hat p[\\hat x,\\hat p]=2i\\hbar\\hat p$. E' il conto che fa uscire il teorema di Ehrenfest: la meccanica classica ricompare come relazione fra valori medi, e ricompare perche' quel commutatore vale proprio $2i\\hbar\\hat p$.","debito":"l'identita' di Jacobi si enuncia e non si dimostra; la corrispondenza fra commutatore e parentesi di Poisson — che e' l'idea di Dirac e non un'analogia decorativa — sta in mq-07, e li' va letta per intero.","controllo":[{"tipo":"uguale","sinistra":"I*hbar*p + p*I*hbar","vale":"2*I*hbar*p","ipotesi":{"hbar":"positive","p":"real"},"dove":"esempio","appare":"2i\\hbar\\hat p"},{"tipo":"simbolico","dove":"riga","appare":"[\\hat x,\\hat p]=i\\hbar","perche":"e' la relazione di commutazione canonica, il POSTULATO da cui discende il resto della teoria: non si dimostra, si assume, ed e' cio' che separa la meccanica quantistica dalla classica"}],"qui":{},"pieno":null};
 STRUM["disuguaglianza-di-schwarz"] = {"nome":"Disuguaglianza di Cauchy-Schwarz","riga":"$|\\langle\\phi|\\psi\\rangle|^{2}\\le\\langle\\phi|\\phi\\rangle\\,\\langle\\psi|\\psi\\rangle$, con l'uguaglianza se e solo se i due vettori sono proporzionali.","serve":"E' la disuguaglianza da cui nasce il principio di indeterminazione. Applicata agli scarti di due osservabili, e tenendo la sola parte immaginaria del prodotto scalare, da' un limite inferiore al prodotto delle due varianze pari al quadrato di $\\tfrac{1}{2i}\\langle[\\hat A,\\hat B]\\rangle$. L'indeterminazione non e' un postulato: e' Cauchy-Schwarz piu' un commutatore.","esempio":"Con posizione e impulso il commutatore vale $i\\hbar$, e la disuguaglianza diventa $\\sigma_x^{2}\\sigma_p^{2}\\ge\\hbar^{2}/4$, cioe' $\\sigma_x\\sigma_p\\ge\\hbar/2$. Il fattore un mezzo viene dal $2i$ al denominatore, non da una convenzione scelta.","debito":"la dimostrazione della disuguaglianza — il discriminante della norma quadra di una combinazione lineare — e' quella standard degli spazi con prodotto interno e non si ripete qui.","controllo":[{"tipo":"uguale","sinistra":"(1/(2*I)*(I*hbar))**2","vale":"hbar**2/4","ipotesi":{"hbar":"positive"},"dove":"esempio","appare":"\\hbar^{2}/4"},{"tipo":"uguale","sinistra":"sqrt(hbar**2/4)","vale":"hbar/2","ipotesi":{"hbar":"positive"},"dove":"esempio","appare":"\\hbar/2"}],"qui":{},"pieno":null};
-STRUM["gram-schmidt"] = {"nome":"Ortonormalizzazione di Gram-Schmidt","riga":"Da una successione indipendente $v_1,v_2,\\dots$ si costruisce una ortonormale ponendo $w_k=v_k-\\sum_{j<k}\\langle e_j,v_k\\rangle e_j$ e poi $e_k=w_k/\\|w_k\\|$: a ogni passo si toglie al vettore nuovo tutto cio' che gia' si sapeva.","serve":"E' la macchina che fabbrica le basi ortonormali, e serve perche' l'ortonormalita' non si trova: si costruisce. In dimensione finita e' l'algoritmo che da' una base comoda a partire da una qualunque; in $L^2$ e' il procedimento che, applicato ai MONOMI $1,x,x^2,\\dots$ su un intervallo con un peso, produce le famiglie di polinomi ortogonali della fisica — Legendre su $[-1,1]$ con peso $1$, Laguerre su $[0,\\infty)$ con peso $e^{-x}$, Hermite su tutta la retta con peso $e^{-x^2}$. Il punto da non perdere: **la famiglia non dipende dal procedimento ma dall'intervallo e dal peso**, e cambiando uno dei due si ottiene un'altra famiglia dagli stessi monomi di partenza.","esempio":"Su $[-1,1]$ col prodotto $\\langle f,g\\rangle=\\int_{-1}^{1}fg\\,dx$ si parte da $v_1=1$, $v_2=x$, $v_3=x^2$. Primo passo: $\\|1\\|^2=2$, quindi $e_1=1/\\sqrt2$. Secondo: $\\langle e_1,x\\rangle=0$ per disparita', quindi $w_2=x$, e da $\\|x\\|^2=2/3$ segue $e_2=x\\sqrt{3/2}$. Terzo: $\\langle e_1,x^2\\rangle=\\sqrt2/3$ e $\\langle e_2,x^2\\rangle=0$, quindi $w_3=x^2-1/3$, con $\\|w_3\\|^2=8/45$. A meno della normalizzazione sono i primi tre polinomi di Legendre: $P_0=1$, $P_1=x$, $P_2=\\tfrac12(3x^2-1)$. **I prodotti scalari che si annullano sono quelli fra parita' opposte**, ed e' la scorciatoia che dimezza i conti d'esame: su un intervallo simmetrico, un polinomio pari e uno dispari sono gia' ortogonali.","controllo":[{"tipo":"integrale","espr":"1","da":"-1","a":"1","vale":"2","dove":"esempio","appare":"\\|1\\|^2=2","var":"x"},{"tipo":"integrale","espr":"x**2","da":"-1","a":"1","vale":"Rational(2,3)","dove":"esempio","appare":"\\|x\\|^2=2/3","var":"x"},{"tipo":"integrale","espr":"x/sqrt(2)","da":"-1","a":"1","vale":"0","dove":"esempio","appare":"\\langle e_1,x\\rangle=0","var":"x"},{"tipo":"integrale","espr":"x**2/sqrt(2)","da":"-1","a":"1","vale":"sqrt(2)/3","dove":"esempio","appare":"\\langle e_1,x^2\\rangle=\\sqrt2/3","var":"x"},{"tipo":"integrale","espr":"(x**2 - Rational(1,3))**2","da":"-1","a":"1","vale":"Rational(8,45)","dove":"esempio","appare":"\\|w_3\\|^2=8/45","var":"x"},{"tipo":"uguale","sinistra":"Rational(1,2)*(3*x**2-1)","vale":"Rational(3,2)*(x**2 - Rational(1,3))","ipotesi":{"x":"real"},"dove":"esempio","appare":"P_2=\\tfrac12(3x^2-1)"}],"pieno":{"file":"me-08-l2-basi-di-funzioni.html","tappa":"05","come":"la macchina applicata ai monomi, con i primi polinomi di Legendre costruiti a mano, e poi Laguerre e Hermite nella tappa successiva quando l'intervallo non e' compatto. La COMPLETEZZA della famiglia — che non manchi niente — non segue da Gram-Schmidt, che garantisce solo l'ortonormalita': la tappa la enuncia e non la dimostra, perche' viene dal teorema di Weierstrass sugli intervalli limitati e da argomenti piu' delicati su quelli illimitati."}};
+STRUM["gram-schmidt"] = {"nome":"Ortonormalizzazione di Gram-Schmidt","riga":"Da una successione indipendente $v_1,v_2,\\dots$ si costruisce una ortonormale ponendo $|w_k\\rangle=|v_k\\rangle-\\sum_{j<k}|e_j\\rangle\\langle e_j|v_k\\rangle$ e poi $|e_k\\rangle=|w_k\\rangle/\\|w_k\\|$: a ogni passo si toglie al vettore nuovo tutto cio' che gia' si sapeva.","serve":"E' la macchina che fabbrica le basi ortonormali, e serve perche' l'ortonormalita' non si trova: si costruisce. In dimensione finita e' l'algoritmo che da' una base comoda a partire da una qualunque; in $L^2$ e' il procedimento che, applicato ai MONOMI $1,x,x^2,\\dots$ su un intervallo con un peso, produce le famiglie di polinomi ortogonali della fisica — Legendre su $[-1,1]$ con peso $1$, Laguerre su $[0,\\infty)$ con peso $e^{-x}$, Hermite su tutta la retta con peso $e^{-x^2}$. Il punto da non perdere: **la famiglia non dipende dal procedimento ma dall'intervallo e dal peso**, e cambiando uno dei due si ottiene un'altra famiglia dagli stessi monomi di partenza.","esempio":"Su $[-1,1]$ col prodotto $\\langle f|g\\rangle=\\int_{-1}^{1}f^*g\\,dx$, che per polinomi reali e' $\\int_{-1}^{1}fg\\,dx$, si parte da $v_1=1$, $v_2=x$, $v_3=x^2$. Primo passo: $\\|1\\|^2=2$, quindi $e_1=1/\\sqrt2$. Secondo: $\\langle e_1|x\\rangle=0$ per disparita', quindi $w_2=x$, e da $\\|x\\|^2=2/3$ segue $e_2=x\\sqrt{3/2}$. Terzo: $\\langle e_1|x^2\\rangle=\\sqrt2/3$ e $\\langle e_2|x^2\\rangle=0$, quindi $w_3=x^2-1/3$, con $\\|w_3\\|^2=8/45$. A meno della normalizzazione sono i primi tre polinomi di Legendre: $P_0=1$, $P_1=x$, $P_2=\\tfrac12(3x^2-1)$. **I prodotti scalari che si annullano sono quelli fra parita' opposte**, ed e' la scorciatoia che dimezza i conti d'esame: su un intervallo simmetrico, un polinomio pari e uno dispari sono gia' ortogonali.","controllo":[{"tipo":"integrale","espr":"1","da":"-1","a":"1","vale":"2","dove":"esempio","appare":"\\|1\\|^2=2","var":"x"},{"tipo":"integrale","espr":"x**2","da":"-1","a":"1","vale":"Rational(2,3)","dove":"esempio","appare":"\\|x\\|^2=2/3","var":"x"},{"tipo":"integrale","espr":"x/sqrt(2)","da":"-1","a":"1","vale":"0","dove":"esempio","appare":"\\langle e_1|x\\rangle=0","var":"x"},{"tipo":"integrale","espr":"x**2/sqrt(2)","da":"-1","a":"1","vale":"sqrt(2)/3","dove":"esempio","appare":"\\langle e_1|x^2\\rangle=\\sqrt2/3","var":"x"},{"tipo":"integrale","espr":"(x**2 - Rational(1,3))**2","da":"-1","a":"1","vale":"Rational(8,45)","dove":"esempio","appare":"\\|w_3\\|^2=8/45","var":"x"},{"tipo":"uguale","sinistra":"Rational(1,2)*(3*x**2-1)","vale":"Rational(3,2)*(x**2 - Rational(1,3))","ipotesi":{"x":"real"},"dove":"esempio","appare":"P_2=\\tfrac12(3x^2-1)"}],"pieno":{"file":"me-08-l2-basi-di-funzioni.html","tappa":"05","come":"la macchina applicata ai monomi, con i primi polinomi di Legendre costruiti a mano, e poi Laguerre e Hermite nella tappa successiva quando l'intervallo non e' compatto. La COMPLETEZZA della famiglia — che non manchi niente — non segue da Gram-Schmidt, che garantisce solo l'ortonormalita': la tappa la enuncia e non la dimostra, perche' viene dal teorema di Weierstrass sugli intervalli limitati e da argomenti piu' delicati su quelli illimitati."}};
 
 function schedaHTML(s){
   var q = (s.qui && s.qui[CORSO]) || s;
@@ -267,7 +296,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -1159,7 +1188,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1168,13 +1197,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1184,7 +1213,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1201,7 +1230,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1220,7 +1249,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1230,12 +1259,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1246,8 +1275,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1256,13 +1285,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1273,7 +1302,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1282,12 +1311,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1328,7 +1357,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

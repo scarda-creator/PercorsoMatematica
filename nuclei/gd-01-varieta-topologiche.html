@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -270,7 +299,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -322,13 +351,8 @@ MOVIMENTO*/
  {"tipo": "simbolico", "dove": "02", "appare": "\\mathbb{H}^n=\\{x\\in\\mathbb{R}^n: x_n\\ge0\\}", "perche": "e' la definizione del semispazio chiuso su cui si modellano le varieta' con bordo: si fissa una notazione, non si calcola"},
  {"tipo": "uguale", "sinistra": "((2+0.8*cos(u))*cos(v))**2+((2+0.8*cos(u))*sin(v))**2", "vale": "(2+0.8*cos(u))**2", "ipotesi": {"u": "real", "v": "real"}, "dove": "05", "appare": "(R+r\\cos u)\\cos v"},
  {"tipo": "uguale", "sinistra": "(x1/x0)*(x0/x1)", "vale": "1", "ipotesi": {"x0": "nonzero", "x1": "nonzero"}, "dove": "06", "appare": "\\dfrac{x_1}{x_0}\\cdot\\dfrac{x_0}{x_1}=1"},
- {"tipo": "uguale", "sinistra": "cos(2*pi*(t+1))", "vale": "cos(2*pi*t)", "ipotesi": {"t": "real"}, "dove": "09", "appare": "\\cos 2\\pi(t+1)=\\cos 2\\pi t"},
  {"tipo": "simbolico", "dove": "03", "appare": "\\{x\\in S^n:\\pm x_i\\gt0\\}", "perche": "e' la definizione dei 2n+2 aperti su cui Lee costruisce le carte a grafico: si nomina un insieme, non si calcola un valore"},
  {"tipo": "simbolico", "dove": "05", "appare": "\\mathbb{R}^2/\\mathbb{Z}^2", "perche": "e' la notazione del quoziente per il reticolo degli interi: si da' un nome allo spazio costruito"},
- {"tipo": "simbolico", "dove": "09", "appare": "z^{2}=x^{2}+y^{2}", "perche": "e' l'equazione che DEFINISCE il cono doppio, cioe' l'insieme di cui l'esercizio chiede se sia una varieta'"},
- {"tipo": "uguale", "sinistra": "Abs(u)**2", "vale": "u**2", "ipotesi": {"u": "real"}, "dove": "09", "appare": "|u|^{2}=u^{2}"},
- {"tipo": "uguale", "sinistra": "u/(u**2)", "vale": "1/u", "ipotesi": {"u": "nonzero"}, "dove": "09", "appare": "\\dfrac{u}{|u|^{2}}"},
- {"tipo": "uguale", "sinistra": "sqrt(x**2)", "vale": "Abs(x)", "ipotesi": {"x": "real"}, "dove": "09", "appare": "\\sqrt{x^{2}}=|x|"},
  {"tipo": "uguale", "dove": "01", "appare": "h\\big(\\tfrac{\\sqrt3}2,\\tfrac12\\big)=\\Big(1,\\ \\frac1{\\sqrt3}\\Big),", "sinistra": "Matrix([sqrt(3)/2, Rational(1,2)])/(sqrt(3)/2)", "vale": "Matrix([1, 1/sqrt(3)])"},
  {"tipo": "simbolico", "dove": "01", "appare": "h(x,y)=\\frac{(x,y)}{\\max(|x|,|y|)}", "perche": "definizione della proiezione radiale"},
  {"tipo": "simbolico", "dove": "04", "appare": "\\varphi_i[x^1:\\dots:x^{n+1}]=\\Big(\\frac{x^1}{x^i},\\dots,\\widehat{\\frac{x^i}{x^i}},\\dots,\\frac{x^{n+1}}{x^i}\\Big).", "perche": "definizione della carta affine (Lee, Esempio 1.5)"},
@@ -546,39 +570,8 @@ CONTROLLO*/
   ]}
 ]},
 
-/* ---------------- 09 · ESERCIZI ---------------- */
-{ num:'09', title:'Esercizi — tocca a te', meta:'riconoscere una varieta e riconoscere cio che non lo e',
-  blocchi:[
-  {t:'esercizio', title:'1 · Il grafico di |x| e una varieta?', html:R`
-  <p>Sia $\Gamma=\{(x,|x|):x\in\mathbb{R}\}\subset\mathbb{R}^2$, con la topologia indotta. È una varietà topologica di dimensione $1$? E se sì, come si concilia con il fatto che «ha un angolo»?</p>`,
-   sol:R`<p><b>Sì, lo è.</b> La proiezione $\pi(x,|x|)=x$ è continua (restrizione di una proiezione), biunivoca, e la sua inversa $x\mapsto(x,|x|)$ è continua perché lo sono entrambe le componenti — si usa $\sqrt{x^{2}}=|x|$ per vederlo come composizione di funzioni continue. Quindi $\Gamma$ ha una <b>carta globale</b>, ed è omeomorfo a $\mathbb{R}$.</p>
-   <p><b>L'angolo non c'entra</b>, ed è il punto dell'esercizio: una varietà topologica non sa cosa sia un angolo, perché gli omeomorfismi non conservano né derivate né rette tangenti. La differenza fra $\Gamma$ e una retta si vedrà solo quando si chiederà che le transizioni siano <i>lisce</i> — e allora $\Gamma$, con la struttura indotta da $\mathbb{R}^2$, non sarà una sottovarietà liscia. <b>Tenere separati i due livelli è metà del corso</b>: qui si sta costruendo solo il primo.</p>`},
-  {t:'esercizio', title:'2 · Il cono, che invece non lo e', html:R`
-  <p>Sia $C=\{(x,y,z):z^{2}=x^{2}+y^{2}\}$ il cono doppio. Mostra che <b>non</b> è una varietà topologica di dimensione $2$, e individua esattamente dove fallisce.</p>`,
-   sol:R`<p>Fallisce <b>solo</b> nel vertice, e fuori da lì è una varietà (due falde, ciascuna grafico di $z=\pm\sqrt{x^{2}+y^{2}}$ sull'aperto $\mathbb{R}^2\setminus\{0\}$).</p>
-   <p>Nel vertice l'argomento è di <b>connessione</b>: se esistesse un intorno $U$ dell'origine in $C$ omeomorfo a un aperto di $\mathbb{R}^2$, potremmo prenderlo omeomorfo a una palla; togliendo il punto centrale, una palla di $\mathbb{R}^2$ <b>resta connessa</b>, mentre $U\setminus\{0\}$ si spezza nelle due falde, che sono aperte, disgiunte e non vuote. L'omeomorfismo conserva la connessione, quindi la contraddizione è immediata.</p>
-   <p><b>Lo schema è lo stesso dell'invarianza del dominio in dimensione bassa</b>: si toglie un punto e si guarda cosa resta. È il metodo standard per dimostrare che qualcosa <i>non</i> è una varietà, e conviene averlo pronto: esibire carte richiede lavoro, escluderle richiede un invariante.</p>`},
-  {t:'esercizio', title:'3 · La stereografica in dimensione n', html:R`
-  <p>Per $S^n\subset\mathbb{R}^{n+1}$, la proiezione dal polo nord è $\varphi_N(x)=\dfrac{(x_1,\dots,x_n)}{1-x_{n+1}}$. Calcola la funzione di transizione $\varphi_S\circ\varphi_N^{-1}$ e verifica che coincide, per $n=1$, con quella trovata nella tappa 03.</p>`,
-   sol:R`<p>Viene $\varphi_S\circ\varphi_N^{-1}(u)=\dfrac{u}{|u|^{2}}$, cioè l'<b>inversione</b> rispetto alla sfera unitaria di $\mathbb{R}^n$. Per $n=1$, $|u|^{2}=u^{2}$ e resta $u/u^{2}=1/u$: la mappa della tappa 03.</p>
-   <p>Due cose da portare via. La prima: l'inversione è definita e continua su $\mathbb{R}^n\setminus\{0\}$, che è esattamente l'immagine della sovrapposizione delle due carte — <b>il dominio della transizione non è una scelta, è imposto</b>. La seconda: è liscia dove è definita, e questo è ciò che renderà $S^n$ una varietà differenziabile. Con una sola formula, valida in ogni dimensione, si sistema tutta la famiglia delle sfere.</p>`},
-  {t:'collaudo', title:'Controlla di aver capito', html:R`
-  <ol>
-  <li>Perché l'unione disgiunta di una retta e di un piano non è una varietà, benché ogni suo punto abbia un intorno euclideo?</li>
-  <li>Il toro costruito come $\mathbb{R}^2/\mathbb{Z}^2$ e quello disegnato in $\mathbb{R}^3$: che cosa hanno in comune e che cosa no?</li>
-  <li>Quale delle tre condizioni della definizione può essere distrutta passando a un quoziente, e quale si eredita sempre?</li>
-  <li>Se $M$ è compatta, può avere un atlante con una sola carta?</li>
-  </ol>`,
-   sol:R`<ol>
-   <li>Perché la definizione fissa <b>un solo</b> $n$ per tutta la varietà, e l'invarianza del dominio impedisce che $1$ e $2$ siano lo stesso numero. La condizione «localmente euclideo» è puntuale, ma porta con sé una costante globale.</li>
-   <li>Hanno in comune tutto ciò che è topologico: sono omeomorfi, hanno gli stessi due cicli indipendenti, lo stesso gruppo fondamentale $\mathbb{Z}\times\mathbb{Z}$. Non hanno in comune la geometria: quello in $\mathbb{R}^3$ ha punti più curvi e punti meno curvi, quello per quoziente è omogeneo e piatto. <b>La curvatura è una proprietà dell'immersione, non del toro</b> — e infatti in questo corso non compare affatto.</li>
-   <li>Si distrugge <b>Hausdorff</b> (la retta con due origini). Si eredita sempre la base numerabile, perché la proiezione è aperta e suriettiva. Il locale euclideo è ciò che si costruisce apposta, e va verificato.</li>
-   <li>No: un atlante di una carta sola renderebbe $M$ omeomorfa a un aperto di $\mathbb{R}^n$, che se compatto e non vuoto darebbe un sottoinsieme di $\mathbb{R}^n$ aperto e compatto insieme — impossibile. La verifica che $\cos 2\pi(t+1)=\cos 2\pi t$ nella costruzione di $S^1$ come quoziente dice la stessa cosa da un'altra parte: la circonferenza si chiude, e una carta che la coprisse tutta dovrebbe «riaprirla».</li>
-   </ol>`}
-]},
-
-/* ---------------- 10 · IL SENSO ---------------- */
-{ num:'10', title:'Il senso, e le rotte', meta:'cosa apre, e dove la nozione di varieta riappare',
+/* ---------------- 09 · IL SENSO ---------------- */
+{ num:'09', title:'Il senso, e le rotte', meta:'cosa apre, e dove la nozione di varieta riappare',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> Una varietà topologica è <b>solo</b> uno spazio che localmente somiglia a $\mathbb{R}^n$: su di essa si può parlare di continuità, connessione, compattezza — e basta. <b>Non si può ancora derivare</b>, perché non c&rsquo;è nessun modo di dire che una funzione è liscia: dipenderebbe dalla carta.</p>
@@ -612,7 +605,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -621,13 +614,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -637,7 +630,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -654,7 +647,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -673,7 +666,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -683,12 +676,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -699,8 +692,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -709,13 +702,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -726,7 +719,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -735,12 +728,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -781,7 +774,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

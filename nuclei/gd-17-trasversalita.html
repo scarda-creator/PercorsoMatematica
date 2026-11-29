@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -266,7 +295,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -309,9 +338,6 @@ MOVIMENTO*/
  {"tipo": "simbolico", "dove": "06", "appare": "T_{S,p}+\\mathbb{R}\\,X(p)=T_{M,p}", "perche": "e' la condizione di trasversalita' fra la superficie del dato e le curve integrali, riscritta: un enunciato su spazi tangenti generici, non un valore calcolato"},
  {"tipo": "derivata", "espr": "-2*x*exp(-x**2)", "rispetto": ["x"], "vale": "(4*x**2-2)*exp(-x**2)", "ipotesi": {"x": "real"}, "dove": "07", "appare": "(4x^{2}-2)e^{-x^{2}}"},
  {"tipo": "uguale", "sinistra": "1/(sqrt(2)*exp(-Rational(1,2)))", "vale": "sqrt(E/2)", "dove": "07", "appare": "\\sqrt{e/2}"},
- {"tipo": "uguale", "sinistra": "1+2-3", "vale": "0", "dove": "08", "appare": "1+2-3"},
- {"tipo": "uguale", "sinistra": "1+1-4", "vale": "-2", "dove": "08", "appare": "1+1-4"},
- {"tipo": "uguale", "sinistra": "2+2-4", "vale": "0", "dove": "08", "appare": "2+2-4"},
  {"tipo": "uguale", "sinistra": "n-((n-a)+(n-b))", "vale": "a+b-n", "ipotesi": {"a": "positive", "b": "positive", "n": "positive"}, "dove": "02", "appare": "a+b-n"},
  {"tipo": "uguale", "sinistra": "1+1-2", "vale": "0", "dove": "02", "appare": "due curve nel piano si incontrano in punti isolati"},
  {"tipo": "uguale", "sinistra": "2+2-3", "vale": "1", "dove": "02", "appare": "due superfici nello spazio si incontrano lungo una curva"},
@@ -557,50 +583,8 @@ CONTROLLO*/
    <p><b>E la trasversalità dice esattamente questo.</b> Le fibre della proiezione sono le rette verticali; la curva è trasversa a una fibra quando la interseca con tangenti che insieme generano il piano, cioè quando la tangente non è verticale. <b>Al tempo di shock la tangente diventa verticale in un punto</b>, la trasversalità cade lì per prima, e da quell&rsquo;istante in poi cade in un intero intervallo. <b>Il tempo di shock è il primo istante in cui una condizione di posizione generale smette di valere</b>, e questo è il contenuto geometrico di ciò che l&rsquo;analisi chiama rottura della soluzione.</p>`}
 ]},
 
-/* ---------------- 08 · ESERCIZI ---------------- */
-{ num:'08', title:'Esercizi — tocca a te', meta:'il conto delle codimensioni in tre casi nuovi · due circonferenze tangenti · e il grafico che si perde',
-  blocchi:[
-  {t:'esercizio', title:'1 · Il conto delle codimensioni, in tre casi nuovi',
-   src:'il conto che si fa a mente, e che decide se ha senso cercare unintersezione',
-   testo:R`Usando la formula delle codimensioni, prevedi la dimensione dell'intersezione generica: (a) una curva e una superficie in $\mathbb{R}^{3}$; (b) due curve in $\mathbb{R}^{4}$; (c) due piani in $\mathbb{R}^{4}$. In ciascun caso di' che cosa significa il risultato.`,
-   steps:[
-    {label:'I tre conti', body:R`
-    <p><b>(a)</b> Le dimensioni sono $1$ e $2$ dentro $3$, quindi <b>$1+2-3$</b> dà zero: l&rsquo;intersezione generica è fatta di <b>punti isolati</b>. È la situazione della retta che buca un piano, ed è il caso che rende ben posto il problema «dove la traiettoria attraversa la superficie di rivelazione».</p>
-    <p><b>(b)</b> Due curve in quattro dimensioni: <b>$1+1-4$</b> dà meno due, un numero negativo. <b>L&rsquo;intersezione generica è vuota</b>: due curve nello spazio quadridimensionale, prese a caso, non si incontrano mai — e non solo, si possono sempre separare con una piccola perturbazione, perché la trasversalità è stabile. È lo stesso conto che in gd-09 diceva perché due superfici in $\mathbb{R}^{4}$ si incontrano in punti e in $\mathbb{R}^{3}$ lungo curve.</p>
-    <p><b>(c)</b> Due piani in quattro dimensioni: <b>$2+2-4$</b> dà zero, quindi <b>punti isolati</b>. È un caso istruttivo perché contraddice l&rsquo;intuizione tridimensionale, dove due piani o si incontrano lungo una retta o sono paralleli: in quattro dimensioni il caso generico è che si incontrino in un punto solo, e l&rsquo;incontro lungo una retta è la configurazione eccezionale.</p>`},
-    {label:'Come si usa il conto, in pratica', body:R`
-    <p><b>La regola operativa è che il conto va fatto prima, non dopo.</b> Se il risultato è negativo, cercare l&rsquo;intersezione è inutile: o non c&rsquo;è, o c&rsquo;è per una ragione speciale che va nominata. Se è zero, ci si aspetta un numero finito di punti e ha senso contarli. Se è positivo, l&rsquo;intersezione è essa stessa una sottovarietà e si può studiarne la geometria.</p>
-    <p><b>E quando il conto non torna, l&rsquo;informazione è preziosa.</b> Se due oggetti si incontrano in dimensione <i>maggiore</i> di quella prevista, non sono in posizione generale — e c&rsquo;è una ragione strutturale, tipicamente una simmetria o un vincolo. <b>La non genericità è un sintomo</b>, e in fisica è quasi sempre il sintomo di una legge di conservazione o di una degenerazione che merita un nome.</p>`}
-   ]},
-  {t:'esercizio', title:'2 · Due circonferenze tangenti, e la perturbazione',
-   src:'il caso al confine, che mostra sia la densita sia la stabilita in azione',
-   testo:R`Nel piano, due circonferenze tangenti in un punto sono trasverse? Perturbandone una di poco, che cosa può succedere, e che cosa si conserva?`,
-   steps:[
-    {label:'La risposta, e perche', body:R`
-    <p><b>Non sono trasverse.</b> Nel punto di tangenza i due spazi tangenti coincidono — sono la stessa retta — e la loro somma è una retta, non il piano. La condizione di trasversalità richiede che la somma sia tutto lo spazio tangente all&rsquo;ambiente, e qui manca una dimensione.</p>
-    <p>Il conto delle codimensioni lo conferma dall&rsquo;altro lato: due curve nel piano dovrebbero incontrarsi in dimensione zero, cioè in punti isolati, <b>e in effetti il punto di tangenza è isolato</b> — quindi la dimensione torna. <b>Ma la dimensione giusta non basta</b>: la trasversalità è una condizione sui tangenti, non sul conto, e questo esempio è esattamente quello che mostra che le due cose sono diverse. <b>È il caso da ricordare per non confondere «dimensione prevista» con «posizione generale».</b></p>`},
-    {label:'Le due perturbazioni, e il numero che sopravvive', body:R`
-    <p>Spostando una circonferenza verso l&rsquo;altra, i due punti di tangenza si separano e diventano <b>due</b> intersezioni trasverse. Spostandola in senso opposto, l&rsquo;intersezione <b>sparisce</b>. Entrambe le configurazioni perturbate sono trasverse — coerentemente con la densità — e sono diverse fra loro, il che a prima vista sembra contraddire la stabilità.</p>
-    <p><b>Non c&rsquo;è contraddizione: la stabilità si applica alle configurazioni trasverse, e quella di partenza non lo era.</b> Partendo da due circonferenze già secanti, ogni piccola perturbazione ne lascia due, e partendo da due disgiunte ne lascia zero. La tangenza è la configurazione instabile che separa i due regimi, ed è proprio ciò che il teorema di genericità dichiara raro.</p>
-    <p><b>Ciò che sopravvive è il numero di intersezioni modulo due</b>: zero e due sono entrambi pari, e il conteggio con segno di una configurazione trasversa non cambia per deformazione. <b>Due punti che compaiono lo fanno sempre a coppie di segno opposto</b>, e questa è la forma più semplice dell&rsquo;invariante di intersezione: il numero di punti può cambiare, la sua classe di parità no. È lo stesso meccanismo con cui in teoria dei campi le coppie particella-antiparticella si creano e si annichilano senza cambiare la carica.</p>`}
-   ]},
-  {t:'esercizio', title:'3 · Quando una sottovarieta smette di essere un grafico',
-   src:'lesercizio che chiude il corso collegando lultima lezione alla penultima',
-   testo:R`Nel piano $(x,y)$ si consideri la curva parametrizzata $\gamma(s)=(s^{3}-s,\ s)$. È una sottovarietà? È il grafico di una funzione $y(x)$? E il grafico di una funzione $x(y)$?`,
-   steps:[
-    {label:'Le tre domande, che hanno tre risposte diverse', body:R`
-    <p><b>È una sottovarietà immersa</b>, e la verifica è quella di gd-09: la derivata della parametrizzazione non si annulla mai, perché la seconda componente ha derivata costante uguale a uno. La curva è anche iniettiva, perché la seconda coordinata determina il parametro.</p>
-    <p><b>Non è il grafico di una funzione di $x$</b>: la proiezione sull&rsquo;asse delle ascisse non è iniettiva, e infatti la prima componente assume lo stesso valore per parametri diversi — il polinomio cubico ha tre radici distinte nel valore zero. <b>Sopra l&rsquo;origine ci sono tre punti della curva</b>, esattamente come nel terzo pannello della figura precedente.</p>
-    <p><b>È invece il grafico di una funzione di $y$</b>: la seconda coordinata è il parametro stesso, quindi la proiezione verticale è una biiezione e la curva si scrive come «$x$ è una funzione di $y$». <b>La stessa sottovarietà è un grafico rispetto a una proiezione e non rispetto all&rsquo;altra</b>, ed è tutto il contenuto dell&rsquo;osservazione con cui Diverio chiude il corso.</p>`},
-    {label:'La lettura in termini di trasversalita, e la fine del corso', body:R`
-    <p>Le fibre della prima proiezione sono le rette verticali. La curva è trasversa a una retta verticale quando la sua tangente non è verticale, e la tangente è verticale dove si annulla la derivata della prima componente — cioè dove il polinomio derivato si annulla. <b>In quei due punti la trasversalità cade, e sono esattamente i punti in cui la curva «torna indietro»</b>.</p>
-    <p>Le fibre della seconda proiezione sono le rette orizzontali, e la curva non è mai tangente a esse perché la sua seconda componente cresce sempre. <b>Trasversalità ovunque, quindi grafico ovunque</b>: il teorema del grafico dentro un prodotto è verificato nel caso più concreto possibile.</p>
-    <p><b>E questo è il modo in cui il corso finisce.</b> La domanda «questa soluzione esiste come funzione?» non riguarda la soluzione — che esiste, ed è una sottovarietà liscia — ma il rapporto fra quella sottovarietà e una proiezione che si è scelta. <b>Cambiare proiezione cambia la risposta</b>, e quando nessuna proiezione funziona si è imparato qualcosa sull&rsquo;oggetto invece che sul metodo. <b>Tutta la geometria differenziale è questo spostamento</b>: dalle coordinate all&rsquo;oggetto, e poi indietro alle coordinate solo quando conviene.</p>`}
-   ]}
-]},
-
-/* ---------------- 09 · IL SENSO ---------------- */
-{ num:'09', title:'Il senso, e le rotte — e la fine del corso', meta:'cosa lascia in mano, e dove la trasversalita e lo strumento',
+/* ---------------- 08 · IL SENSO ---------------- */
+{ num:'08', title:'Il senso, e le rotte — e la fine del corso', meta:'cosa lascia in mano, e dove la trasversalita e lo strumento',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> «Posizione generale» diventa una nozione precisa, verificabile con una condizione sui tangenti, e <b>quasi sempre soddisfatta</b>. Da questo discendono i numeri interi della topologia differenziale — numeri di intersezione, gradi, indici — che sono invarianti perché contano configurazioni trasverse, e le configurazioni trasverse non cambiano sotto deformazione.</p>
@@ -634,7 +618,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -643,13 +627,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -659,7 +643,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -676,7 +660,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -695,7 +679,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -705,12 +689,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -721,8 +705,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -731,13 +715,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -748,7 +732,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -757,12 +741,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -803,7 +787,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

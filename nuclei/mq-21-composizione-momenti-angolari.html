@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -274,7 +303,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -409,8 +438,7 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "04", "appare": "Gli stati con $m$ negativo seguono per simmetria", "sinistra": "simplify((kronecker_product(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]]),eye(3))+kronecker_product(eye(3),Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))*(Matrix([0,0,1,0,0,0,0,0,0])+2*Matrix([0,0,0,0,1,0,0,0,0])+Matrix([0,0,0,0,0,0,1,0,0]))/sqrt(6) - sqrt(6)*(Matrix([0,0,0,0,0,1,0,0,0])+Matrix([0,0,0,0,0,0,0,1,0]))/sqrt(2))", "vale": "zeros(9,1)"},
  {"tipo": "uguale", "dove": "04", "appare": "\\tfrac12&-\\tfrac12&0\\end{pmatrix}=1/\\sqrt2", "sinistra": "(-1)**(Rational(1,2)-Rational(1,2)-0)/sqrt(2*0+1)*(1/sqrt(2))", "vale": "1/sqrt(2)"},
  {"tipo": "uguale", "dove": "04", "appare": "-\\tfrac12&\\tfrac12&0\\end{pmatrix}=-1/\\sqrt2", "sinistra": "(-1)**(Rational(1,2)-Rational(1,2)-0)/sqrt(2*0+1)*(-1/sqrt(2))", "vale": "-1/sqrt(2)"},
- {"tipo": "uguale", "dove": "04", "appare": "Il rapporto è $-1$, che è $(-1)^{j_{1}+j_{2}+j_{3}}$", "sinistra": "(-1)**(Rational(1,2)+Rational(1,2)+0)", "vale": "-1"},
- {"tipo": "uguale", "dove": "04", "appare": "mentre $(-1)^{j_{1}-j_{2}-m_{3}}$ varrebbe $+1$", "sinistra": "(-1)**(Rational(1,2)-Rational(1,2)-0)", "vale": "1"},
+ {"tipo": "uguale", "dove": "04", "appare": "Il rapporto è $-1$, che è proprio $(-1)^{j_{1}+j_{2}+j_{3}}$", "sinistra": "(-1)**(Rational(1,2)+Rational(1,2)+0)", "vale": "-1"},
  {"tipo": "uguale", "dove": "04", "appare": "$|\\tfrac52,\\tfrac32\\rangle=\\sqrt{3/5}\\,|\\tfrac12\\rangle|1\\rangle+\\sqrt{2/5}\\,|\\tfrac32\\rangle|0\\rangle$", "sinistra": "simplify(((kronecker_product((((Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])).T)+(Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])))/2,eye(3))+kronecker_product(eye(4),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2))**2+(kronecker_product((((Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])).T)-(Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])))/(2*I),eye(3))+kronecker_product(eye(4),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I)))**2+(kronecker_product(diag(Rational(3,2),Rational(1,2),Rational(-1,2),Rational(-3,2)),eye(3))+kronecker_product(eye(4),diag(Rational(1,1),Rational(0,1),Rational(-1,1))))**2)*(sqrt(Rational(3,5))*Matrix([0,0,0,1,0,0,0,0,0,0,0,0])+sqrt(Rational(2,5))*Matrix([0,1,0,0,0,0,0,0,0,0,0,0]))-Rational(35,4)*(sqrt(Rational(3,5))*Matrix([0,0,0,1,0,0,0,0,0,0,0,0])+sqrt(Rational(2,5))*Matrix([0,1,0,0,0,0,0,0,0,0,0,0])))", "vale": "zeros(12,1)"},
  {"tipo": "uguale", "dove": "04", "appare": "$|\\tfrac32,\\tfrac32\\rangle=\\sqrt{3/5}\\,|\\tfrac32\\rangle|0\\rangle-\\sqrt{2/5}\\,|\\tfrac12\\rangle|1\\rangle$", "sinistra": "simplify(((kronecker_product((((Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])).T)+(Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])))/2,eye(3))+kronecker_product(eye(4),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2))**2+(kronecker_product((((Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])).T)-(Matrix([[0,0,0,0],[sqrt(Rational(3,1)),0,0,0],[0,sqrt(Rational(4,1)),0,0],[0,0,sqrt(Rational(3,1)),0]])))/(2*I),eye(3))+kronecker_product(eye(4),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I)))**2+(kronecker_product(diag(Rational(3,2),Rational(1,2),Rational(-1,2),Rational(-3,2)),eye(3))+kronecker_product(eye(4),diag(Rational(1,1),Rational(0,1),Rational(-1,1))))**2)*(sqrt(Rational(3,5))*Matrix([0,1,0,0,0,0,0,0,0,0,0,0])-sqrt(Rational(2,5))*Matrix([0,0,0,1,0,0,0,0,0,0,0,0]))-Rational(15,4)*(sqrt(Rational(3,5))*Matrix([0,1,0,0,0,0,0,0,0,0,0,0])-sqrt(Rational(2,5))*Matrix([0,0,0,1,0,0,0,0,0,0,0,0])))", "vale": "zeros(12,1)"},
  {"tipo": "uguale", "dove": "04", "appare": "|j_{1}+j_{2},j_{1}+j_{2}-1\\rangle=\\sqrt{\\frac{j_{1}}{j_{1}+j_{2}}}\\,|j_{1}-1\\rangle|j_{2}\\rangle+\\sqrt{\\frac{j_{2}}{j_{1}+j_{2}}}\\,|j_{1}\\rangle|j_{2}-1\\rangle", "sinistra": "simplify(sqrt(2*j1)/sqrt(2*(j1+j2)) - sqrt(j1/(j1+j2)))", "vale": "0", "ipotesi": {"j1": "positive", "j2": "positive"}},
@@ -435,7 +463,6 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "05", "appare": "$E(J)-E(J-1)=AJ$", "sinistra": "expand(A/2*(J*(J+1)-L*(L+1)-Sv*(Sv+1)) - A/2*((J-1)*J-L*(L+1)-Sv*(Sv+1)))", "vale": "A*J"},
  {"tipo": "uguale", "dove": "05", "appare": "$J(J+1)-(J-1)J$ vale $2J$", "sinistra": "expand(J*(J+1)-(J-1)*J)", "vale": "2*J"},
  {"tipo": "uguale", "dove": "05", "appare": "dovrebbero stare come $2:1$", "sinistra": "Rational(2,1)/1", "vale": "2"},
- {"tipo": "numero", "dove": "05", "appare": "Il rapporto è $2{,}7$", "espr": "5.4/2", "vale": "2.7"},
  {"tipo": "uguale", "dove": "05", "appare": "$\\sqrt{(l+M+\\tfrac12)/(2l+1)}=\\sqrt{2/3}$", "sinistra": "sqrt(Rational(2,3))**2", "vale": "Rational(2,3)"},
  {"tipo": "uguale", "dove": "05", "appare": "$\\hbar(\\tfrac23-\\tfrac13)/2=\\hbar/6$", "sinistra": "simplify(((sqrt((Rational(2,1))/(3))*Matrix([0,0,1,0,0,0]) + sqrt((Rational(1,1))/(3))*Matrix([0,1,0,0,0,0])).T*kronecker_product(eye(3),diag(Rational(1,2),Rational(-1,2)))*(sqrt((Rational(2,1))/(3))*Matrix([0,0,1,0,0,0]) + sqrt((Rational(1,1))/(3))*Matrix([0,1,0,0,0,0])))[0])", "vale": "Rational(1,6)"},
  {"tipo": "uguale", "dove": "05", "appare": "Il valor medio di $S_{z}$ nello stato $j=l+\\tfrac12$ vale $\\hbar M/(2l+1)$", "sinistra": "simplify(((sqrt((Rational(5,1))/(7))*Matrix([0,0,0,0,1,0,0,0,0,0,0,0,0,0]) + sqrt((Rational(2,1))/(7))*Matrix([0,0,0,1,0,0,0,0,0,0,0,0,0,0])).T*kronecker_product(eye(7),diag(Rational(1,2),Rational(-1,2)))*(sqrt((Rational(5,1))/(7))*Matrix([0,0,0,0,1,0,0,0,0,0,0,0,0,0]) + sqrt((Rational(2,1))/(7))*Matrix([0,0,0,1,0,0,0,0,0,0,0,0,0,0])))[0] - Rational(3,2)/7)", "vale": "0"},
@@ -463,7 +490,7 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "06", "appare": "$d^{\\ell}_{m,0}=\\sqrt{4\\pi/(2\\ell+1)}\\,Y_{\\ell}^{m}e^{-im\\phi}$", "sinistra": "simplify(sqrt(4*pi/(2*2+1))*Ynm(2,1,theta,phi).expand(func=True)*exp(-I*phi) - expand_complex((-I*theta*Matrix([[0,-2*I,0,0,0],[2*I,0,-sqrt(6)*I,0,0],[0,sqrt(6)*I,0,-sqrt(6)*I,0],[0,0,sqrt(6)*I,0,-2*I],[0,0,0,2*I,0]])/2).exp()[1,2]))", "vale": "0", "ipotesi": {"theta": "real", "phi": "real"}},
  {"tipo": "uguale", "dove": "06", "appare": "le probabilità sono $\\tfrac14,\\tfrac12,\\tfrac14$", "sinistra": "Matrix([((1+cos(pi/2))/2)**2, sin(pi/2)**2/2, ((1-cos(pi/2))/2)**2])", "vale": "Matrix([Rational(1,4),Rational(1,2),Rational(1,4)])"},
  {"tipo": "uguale", "dove": "06", "appare": "La somma è sempre uno", "sinistra": "simplify(((1+cos(theta))/2)**2+sin(theta)**2/2+((1-cos(theta))/2)**2)", "vale": "1", "ipotesi": {"theta": "real"}},
- {"tipo": "uguale", "dove": "06", "appare": "sono i quadrati dei coefficienti binomiali divisi per $4$", "sinistra": "Matrix([binomial(2,0)/4, binomial(2,1)/4, binomial(2,2)/4])", "vale": "Matrix([Rational(1,4),Rational(1,2),Rational(1,4)])"},
+ {"tipo": "uguale", "dove": "06", "appare": "sono i coefficienti binomiali $1,2,1$ divisi per $4$", "sinistra": "Matrix([binomial(2,0)/4, binomial(2,1)/4, binomial(2,2)/4])", "vale": "Matrix([Rational(1,4),Rational(1,2),Rational(1,4)])"},
  {"tipo": "uguale", "dove": "06", "appare": "i numeri sono $1/3$ sotto $J=\\tfrac32$ e $2/3$ sotto $J=\\tfrac12$", "sinistra": "Matrix([sqrt(Rational(1,3))**2, sqrt(Rational(2,3))**2])", "vale": "Matrix([Rational(1,3),Rational(2,3)])"},
  {"tipo": "uguale", "dove": "06", "appare": "i numeri sono $1/3$ sotto $J=\\tfrac32$ e $2/3$ sotto $J=\\tfrac12$", "sinistra": "simplify((Matrix([0,1,0,0,0,0]).T*((kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2,eye(2))+kronecker_product(eye(3),(((Matrix([[0,0],[sqrt(Rational(1,1)),0]])).T)+(Matrix([[0,0],[sqrt(Rational(1,1)),0]])))/2))**2+(kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I),eye(2))+kronecker_product(eye(3),(((Matrix([[0,0],[sqrt(Rational(1,1)),0]])).T)-(Matrix([[0,0],[sqrt(Rational(1,1)),0]])))/(2*I)))**2+(kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(2))+kronecker_product(eye(3),diag(Rational(1,2),Rational(-1,2))))**2)*Matrix([0,1,0,0,0,0]))[0])", "vale": "Rational(1,3)*Rational(15,4)+Rational(2,3)*Rational(3,4)"},
  {"tipo": "uguale", "dove": "06", "appare": "$(-1)^{J-j_{1}-j_{2}}=(-1)^{J-3}$", "sinistra": "Matrix([(-1)**(3-3),(-1)**(2-3),(-1)**(1-3)])", "vale": "Matrix([1,-1,1])"},
@@ -547,15 +574,19 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "10", "appare": "$[J^{2},J_{1z}]=-J_{1+}J_{2-}+J_{1-}J_{2+}$", "sinistra": "simplify(((kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2,eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2))**2+(kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I),eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I)))**2+(kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))+kronecker_product(eye(3),diag(Rational(1,1),Rational(0,1),Rational(-1,1))))**2)*kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))-kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))*((kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2,eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2))**2+(kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I),eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I)))**2+(kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))+kronecker_product(eye(3),diag(Rational(1,1),Rational(0,1),Rational(-1,1))))**2) - (-kronecker_product((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T,eye(3))*kronecker_product(eye(3),Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]]))+kronecker_product(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]]),eye(3))*kronecker_product(eye(3),(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)))", "vale": "zeros(9,9)"},
  {"tipo": "uguale", "dove": "10", "appare": "$2i(J_{1x}J_{2y}-J_{1y}J_{2x})$", "sinistra": "simplify((-kronecker_product((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T,eye(3))*kronecker_product(eye(3),Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]]))+kronecker_product(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]]),eye(3))*kronecker_product(eye(3),(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)) - 2*I*(kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2,eye(3))*kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I))-kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I),eye(3))*kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2)))", "vale": "zeros(9,9)"},
  {"tipo": "uguale", "dove": "10", "appare": "che infatti appartengono a entrambe le basi", "sinistra": "simplify((((kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2,eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2))**2+(kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I),eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I)))**2+(kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))+kronecker_product(eye(3),diag(Rational(1,1),Rational(0,1),Rational(-1,1))))**2)*kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))-kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))*((kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2,eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)+(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/2))**2+(kronecker_product((((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I),eye(3))+kronecker_product(eye(3),(((Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])).T)-(Matrix([[0,0,0],[sqrt(Rational(2,1)),0,0],[0,sqrt(Rational(2,1)),0]])))/(2*I)))**2+(kronecker_product(diag(Rational(1,1),Rational(0,1),Rational(-1,1)),eye(3))+kronecker_product(eye(3),diag(Rational(1,1),Rational(0,1),Rational(-1,1))))**2))*Matrix([1,0,0,0,0,0,0,0,0]))", "vale": "zeros(9,1)"},
- {"tipo": "uguale", "dove": "10", "appare": "per $J=0$ e $j_{1}=j_{2}$ il fattore è $(-1)^{2j}$, che è $-1$ per $j$ semintero", "sinistra": "Matrix([(-1)**(2*Rational(1,2)), (-1)**(2*1)])", "vale": "Matrix([-1,1])"}
+ {"tipo": "uguale", "dove": "10", "appare": "per $J=0$ e $j_{1}=j_{2}$ il fattore è $(-1)^{2j}$, che è $-1$ per $j$ semintero", "sinistra": "Matrix([(-1)**(2*Rational(1,2)), (-1)**(2*1)])", "vale": "Matrix([-1,1])"},
+ {"tipo": "numero", "espr": "16.40*1.23984e-4*1000", "vale": "2.03", "dove": "05", "appare": "cioè a $2{,}03$ e $5{,}38$ meV"},
+ {"tipo": "numero", "espr": "43.40*1.23984e-4*1000", "vale": "5.38", "dove": "05", "appare": "cioè a $2{,}03$ e $5{,}38$ meV"},
+ {"tipo": "numero", "espr": "(43.40-16.40)*1.23984e-4*1000", "vale": "3.35", "dove": "05", "appare": "sono quindi $2{,}03$ e $3{,}35$ meV"},
+ {"tipo": "numero", "espr": "(43.40-16.40)/16.40", "vale": "1.65", "dove": "05", "appare": "il loro rapporto è circa $1{,}65$"}
 ]
 CONTROLLO*/
 
 /* ---------------- 00 · DI COSA PARLA QUESTO MOVIMENTO ---------------- */
-{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.23 · il movimento piu esaminato del corso · due basi per lo stesso spazio · i coefficienti che le collegano · una tavola che si legge in trenta secondi',
+{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.23 · il movimento più esaminato del corso · due basi per lo stesso spazio · i coefficienti che le collegano · una tavola che si legge in trenta secondi',
   blocchi:[
   {t:'prosa', title:'Un oggetto che negli scritti non si chiama mai per nome', tag:'architettura', html:R`
-  <p>La mappa del corso misura la composizione dei momenti angolari in 46 scritti su 47, e la parola «Clebsch» in nessuno. L&rsquo;oggetto compare travestito: un termine $\mathbf S_{1}\cdot\mathbf S_{2}$ o $\mathbf L\cdot\mathbf S$ nella hamiltoniana, una richiesta di autostati di $S^{2}$ e $S_{z}$, uno stato dato come prodotto e una misura del momento totale. Il movimento insegna a riconoscerlo e a usare la tavola nel verso giusto.</p>
+  <p>Negli scritti d&rsquo;esame raccolti la composizione dei momenti angolari compare in 46 su 47, e la parola «Clebsch» in nessuno. L&rsquo;oggetto compare travestito: un termine $\mathbf S_{1}\cdot\mathbf S_{2}$ o $\mathbf L\cdot\mathbf S$ nella hamiltoniana, una richiesta di autostati di $S^{2}$ e $S_{z}$, uno stato dato come prodotto e una misura del momento totale. Il movimento insegna a riconoscerlo e a usare la tavola nel verso giusto.</p>
   <p>Il problema è un cambio di base, e Sakurai lo presenta così: lo studio della composizione <i>«provides an excellent opportunity to illustrate the concept of change of basis»</i>. Due momenti angolari indipendenti, di due particelle o l&rsquo;orbitale e lo spin della stessa, danno uno spazio prodotto; in esso si possono <span class="str" data-str="diagonalizzazione">diagonalizzare</span> i due momenti separatamente, oppure il loro totale. Le due scelte sono incompatibili, e i coefficienti che passano dall&rsquo;una all&rsquo;altra sono i <span class="str" data-str="clebsch-gordan">coefficienti di Clebsch-Gordan</span>. Picasso li definisce e poi dichiara: <i>«il problema, peraltro molto importante, della loro determinazione non verrà affrontato»</i>. Gli altri libri li calcolano, ciascuno a modo suo, e con una scelta di segno che non è la stessa ovunque.</p>`},
   {t:'prosa', title:'Come è fatto il movimento', tag:'architettura', html:R`
   <p><b>Il primo blocco è il problema.</b> La tappa 01 mette in fila le due basi, dice quali osservabili commutano e quali no, e quando la hamiltoniana sceglie l&rsquo;una o l&rsquo;altra. La 02 conta i valori del momento totale in tre modi, quello di Picasso e Landau, quello di Ballentine con la rotazione di $2\pi$, quello di Sakurai con la dimensione.</p>
@@ -569,7 +600,7 @@ CONTROLLO*/
   <p>Due momenti angolari $\mathbf J_{1}$ e $\mathbf J_{2}$ indipendenti commutano fra loro, e il loro spazio è il <span class="str" data-str="prodotto-tensoriale">prodotto tensoriale</span> degli spazi. Picasso fa tre esempi: un atomo con due elettroni di momenti orbitali $l_{1}$ e $l_{2}$; l&rsquo;elettrone ottico di un alcalino in uno stato $p$, con il suo spin; gli spin di due elettroni. In tutti e tre la domanda è la stessa: quali valori può avere il momento totale $\mathbf J=\mathbf J_{1}+\mathbf J_{2}$?</p>
   <p>Gli stati si possono classificare in due modi. Con gli autovalori di $J_{1}^{2}$, $J_{2}^{2}$, $J_{1z}$, $J_{2z}$ si ottengono gli stati prodotto $|j_{1}m_{1}\rangle|j_{2}m_{2}\rangle$, che gli appunti delle lezioni di Martinelli e Testa chiamano <i>«base disaccoppiata»</i>. Con gli autovalori di $J_{1}^{2}$, $J_{2}^{2}$, $J^{2}$, $J_{z}$ si ottengono gli stati $|j_{1}j_{2};JM\rangle$, la base accoppiata. Sakurai le chiama opzione A e opzione B, e sottolinea che non si possono mescolare: $J^{2}$ non si può aggiungere all&rsquo;insieme A, né $J_{1z}$ o $J_{2z}$ all&rsquo;insieme B.</p>`},
   {t:'reveal', title:'Perché non si possono mescolare', tag:'commutatori', steps:[
-   {label:'J z va bene, J quadro no', body:R`
+   {label:'$J_{z}$ va bene, $J^{2}$ no', body:R`
    <p>$J_{z}=J_{1z}+J_{2z}$ è diagonale nella base disaccoppiata, con autovalore $m_{1}+m_{2}$. $J^{2}$ no: scritto come $J_{1}^{2}+J_{2}^{2}+2J_{1z}J_{2z}+J_{1+}J_{2-}+J_{1-}J_{2+}$, la forma che usa Sakurai, contiene gli operatori di salita e discesa, che cambiano $m_{1}$ e $m_{2}$ lasciando fissa la somma. Picasso lo dice con gli operatori: $J_{1z}$ commuta con $J_{1}^{2}$ e $J_{2}^{2}$ ma non con i termini di $J^{2}$ che contengono $J_{1x}$ e $J_{1y}$.</p>`},
    {label:'Il commutatore', body:R`
    <p>Griffiths, nel problema 4.42, fa calcolare il <span class="str" data-str="commutatore">commutatore</span>: per due spin
@@ -585,7 +616,7 @@ CONTROLLO*/
   <p>Landau dà l&rsquo;immagine classica dei casi intermedi. Per due parti debolmente interagenti i momenti $\mathbf L_{1}$ e $\mathbf L_{2}$ non si conservano più rigorosamente, ma i numeri $L_{1}$ e $L_{2}$ restano buoni numeri quantici, e <i>«intuitivamente, cioè considerando i momenti angolari dal punto di vista classico, si può dire che in questa approssimazione $\mathbf L_{1}$ e $\mathbf L_{2}$ ruotano attorno alla direzione di $\mathbf L$ restando invariati in modulo»</i>. È il modello vettoriale: le proiezioni di $\mathbf L_{1}$ e $\mathbf L_{2}$ lungo $z$ cambiano nel tempo, quella del totale no.</p>`}
 ]},
 /* ---------------- 02 · QUANTI VALORI DEL MOMENTO TOTALE ---------------- */
-{ num:'02', title:'Quanti valori del momento totale: tre modi di contarli', meta:'la tabellina di Picasso per l1 uguale a uno e l2 uguale a due · il conto di Ballentine con n di M e N di J · la condizione che viene dalla rotazione di due pi greco · la verifica delle dimensioni di Sakurai · i quark e l atomo di idrogeno con lo spin del protone',
+{ num:'02', title:'Quanti valori del momento totale: tre modi di contarli', meta:'la tabellina di Picasso per l₁ = 1 e l₂ = 2 · il conto di Ballentine con n(M) e N(J) · la condizione che viene dalla rotazione di 2π · la verifica delle dimensioni di Sakurai · i quark e l’atomo di idrogeno con lo spin del protone',
   blocchi:[
   {t:'prosa', title:'Il problema e le due osservazioni che lo risolvono', tag:'conteggio', html:R`
   <p>Classicamente la risposta è nota, e Picasso la richiama all&rsquo;inizio del §15.3: se $\mathbf M_{1}$ e $\mathbf M_{2}$ sono due momenti angolari indipendenti di moduli dati, il modulo della somma <i>«può avere qualunque valore compreso fra $|M_{1}-M_{2}|$ e $M_{1}+M_{2}$»</i>. In meccanica quantistica il modulo è quantizzato, e la domanda diventa quali valori di $L$, nel caso di due momenti orbitali $l_{1}$ e $l_{2}$, compaiono fra gli stati $|l_{1}l_{2}LM\rangle$. Picasso la risolve con due osservazioni. La prima: <i>«qualunque sia il modo in cui si classificano gli stati, il numero di stati indipendenti con assegnati $l_{1}$ ed $l_{2}$ è sempre lo stesso, cioè $(2l_{1}+1)\times(2l_{2}+1)$»</i>. La seconda: <i>«se, fissati $l_{1}$ ed $l_{2}$, esiste uno stato con un certo valore di $L$, allora necessariamente esistono $2L+1$ stati indipendenti con quel valore di $L$»</i>, perché gli operatori di salita e discesa del momento totale commutano con $L_{1}^{2}$ e $L_{2}^{2}$ e da uno stato del multipletto portano a tutti gli altri.</p>
@@ -596,7 +627,7 @@ CONTROLLO*/
   $$\sum_{L=l_{2}-l_{1}}^{l_{1}+l_{2}}(2L+1)=(2l_{1}+1)(2l_{2}+1).$$
   <p>Sakurai fa lo stesso controllo nella (3.8.40) e lo presenta nel verso opposto: la condizione triangolare <i>«may appear obvious from the vector model of angular-momentum addition, where we visualize $\mathbf J$ to be the vectorial sum of $\mathbf J_{1}$ and $\mathbf J_{2}$. However, it is worth checking this point by showing that if (3.8.38) holds, then the dimensionality of the space spanned by $\{|j_{1}j_{2};m_{1}m_{2}\rangle\}$ is the same as that of the space spanned by $\{|j_{1}j_{2};jm\rangle\}$»</i>. Con la formula di Gauss la somma diventa il numero dei termini per la media del primo e dell&rsquo;ultimo, $\tfrac12[\{2(j_{1}-j_{2})+1\}+\{2(j_{1}+j_{2})+1\}](2j_{2}+1)$, che è il prodotto. E in nota Sakurai avverte che questa coerenza non è ancora una dimostrazione completa: <i>«a complete proof of (3.8.38) is given in Gottfried (1966), p. 215, and also in Appendix C of this book»</i>. Il conto di Picasso, che parte dallo stato più alto, è quella dimostrazione.</p>`},
   {t:'reveal', title:'La tabellina di Picasso, e una funzione generatrice che la riassume', tag:'conteggio', steps:[
-   {label:'Il caso l1 uguale a uno e l2 uguale a due', body:R`
+   {label:'Il caso $l_{1}=1$, $l_{2}=2$', body:R`
    <p>Picasso riassume il procedimento in una tabellina per $l_{1}=1$, $l_{2}=2$. Per ogni $M$ da $3$ a $-3$ elenca le coppie $m_{1}+m_{2}$ che lo realizzano: per $M=3$ solo $1+2$; per $M=2$ le coppie $1+1$ e $0+2$; per $M=1$ le tre coppie $1+0$, $0+1$, $-1+2$; per $M=0$ ancora tre, $1-1$, $0+0$, $-1+1$; e così via simmetricamente. I numeri di stati sono $1,2,3,3,3,2,1$. Il numero cresce fino a $3=2l_{1}+1$ e poi si ferma: i multipletti aperti sono $L=3,2,1$, con $7+5+3=15=3\times5$ stati.</p>
    <p>C&rsquo;è un modo compatto di fare lo stesso conto, che nessuna delle fonti usa ma che è una riscrittura del loro: associare a ogni valore di $m$ la potenza $x^{m}$. Allora il polinomio di Laurent $\sum_{m_{1}}x^{m_{1}}\cdot\sum_{m_{2}}x^{m_{2}}$ ha come coefficiente di $x^{M}$ proprio il numero di coppie con $M=m_{1}+m_{2}$. Per $l_{1}=1$ e $l_{2}=2$,</p>
    $$(x^{-1}+1+x)(x^{-2}+x^{-1}+1+x+x^{2})=x^{-3}+2x^{-2}+3x^{-1}+3+3x+2x^{2}+x^{3},$$
@@ -613,13 +644,13 @@ CONTROLLO*/
   {t:'plot', title:'La figura 7.5 di Ballentine come istogramma',
    intro:R`<p>Numero $n(M)$ di stati prodotto con $M=m_{1}+m_{2}$ per $j_{1}=3$, $j_{2}=2$ (in blu, letto agli interi), e numero di multipletti $N(J)=n(J)-n(J+1)$ (in arancio, letto agli interi $J\geq0$). La curva blu è la spezzata di Ballentine, quella arancio è uno per $1\leq J\leq5$.</p>`,
    plots:[{kind:'func2d', xr:[-6,6], yr:[0,6], height:260, ticks:true,
-     title:'n(M) e N(J) per j1 = 3, j2 = 2',
+     title:'n(M) e N(J) per j₁ = 3, j₂ = 2',
      curves:[{f:'Math.max(0, Math.min(6-Math.abs(Math.round(x)), 5))', col:'#5aa9ff', width:2.4, label:'n(M)'},
              {f:'(x>=0.5 && x<5.5) ? 1 : 0', col:'#ffb86b', width:2.4, label:'N(J)'}],
      xlabel:'M (oppure J)', ylabel:'numero di stati'}],
    leggi:R`<p><b>Che cosa guardare.</b> La scala blu sale di uno a ogni passo da $M=\pm5$ a $M=\pm1$, e poi resta piatta a $5=2j_{2}+1$ per $|M|\leq1=j_{1}-j_{2}$. Ogni gradino è un multipletto che si apre: dove la scala è piatta non si apre più niente, e l&rsquo;istogramma arancio si spegne sotto $J=1$.</p>
    <p><b>Che cosa impararne.</b> La forma a trapezio è la forma generale: i fianchi hanno pendenza uno e il pianoro è largo $2|j_{1}-j_{2}|+1$. Il pianoro è il punto in cui Picasso dice che il procedimento si arresta. Le dimensioni tornano: $3+5+7+9+11=35=7\times5$.</p>`},
-  {t:'reveal', title:'La terza condizione: la rotazione di due pi greco', tag:'2 pi greco', steps:[
+  {t:'reveal', title:'La terza condizione: la rotazione di 2π', tag:'2π', steps:[
    {label:'Che cosa dice', body:R`
    <p>Ballentine elenca tre condizioni perché un coefficiente sia diverso da zero: $M=m_{1}+m_{2}$, la (7.94); la disuguaglianza triangolare, la (7.95); e <i>«$j_{1}+j_{2}+J$ = an integer»</i>, la (7.96). La prima e la seconda vengono dal conteggio. La terza ha una dimostrazione diversa: <i>«Condition (c) follows from considering the behavior of (7.87) under rotation by $2\pi$. According to (7.77), the left hand side of (7.87) must be multiplied by $(-1)^{2J}$, whereas the right hand side must be multiplied by $(-1)^{2(j_{1}+j_{2})}$. These two factors will be identical under condition (c), which may now be restated by saying that in the triad $(j_{1},j_{2},J)$ only an even number of members can be half odd-integers»</i>.
    $$\langle j_{1}j_{2}m_{1}m_{2}|JM\rangle=0\quad\forall\,M\neq m_{1}+m_{2},\qquad \langle j_{1}j_{2}m_{1}m_{2}|JM\rangle=0\quad\forall\,J\notin\{|j_{1}-j_{2}|,\dots,j_{1}+j_{2}\}.$$
@@ -643,7 +674,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 03 · DUE SPIN UN MEZZO IN QUATTRO MODI ---------------- */
-{ num:'03', title:'Due spin un mezzo in quattro modi, e il segno del singoletto', meta:'per simmetria con Picasso · abbassando con Sakurai Ballentine e Griffiths · diagonalizzando la matrice quattro per quattro con Shankar · con i proiettori · lo stesso stato con due segni diversi nelle fonti · che cosa cambia e che cosa no',
+{ num:'03', title:'Due spin un mezzo in quattro modi, e il segno del singoletto', meta:'per simmetria con Picasso · abbassando con Sakurai, Ballentine e Griffiths · diagonalizzando la matrice quattro per quattro con Shankar · con i proiettori · lo stesso stato con due segni diversi nelle fonti · che cosa cambia e che cosa no',
   blocchi:[
   {t:'prosa', title:'Il problema più piccolo', tag:'due spin', html:R`
   <p>Lo spazio di due spin $\tfrac12$ ha quattro dimensioni. La base disaccoppiata è fatta dagli stati $|++\rangle$, $|+-\rangle$, $|-+\rangle$, $|--\rangle$, dove il primo segno è $m_{1}$ e il secondo $m_{2}$: Sakurai la chiama la rappresentazione $\{m_{1},m_{2}\}$, Shankar <i>«the product basis»</i>, e scrive che questi stati <i>«represent states that have well-defined values for the magnitude and z component of the individual spins»</i>. La base accoppiata, per il conteggio della tappa precedente, ha un tripletto con $S=1$ e un singoletto con $S=0$: $\tfrac12\otimes\tfrac12$ si decompone in $1\oplus0$, e Shankar legge il simbolo così: <i>«the direct product of two spin-1/2 Hilbert spaces is a direct sum of a spin-1 space and a spin-0 space»</i>. Per gli estremi non c&rsquo;è niente da calcolare: $|1,1\rangle$ è $|++\rangle$ e $|1,-1\rangle$ è $|--\rangle$, perché sono gli unici stati prodotto con $M=\pm1$. Il problema è il sottospazio con $M=0$, generato da $|+-\rangle$ e $|-+\rangle$, dove vivono $|1,0\rangle$ e $|0,0\rangle$. Le fonti lo risolvono in quattro modi.</p>`},
@@ -666,7 +697,7 @@ CONTROLLO*/
    <p>e così Griffiths nella (4.178), $(\uparrow\downarrow-\downarrow\uparrow)/\sqrt2$, Shankar, e Ballentine nella quarta colonna della tavola (7.99), dove il coefficiente di $(+\tfrac12,-\tfrac12)$ è $+\sqrt{1/2}$ e quello di $(-\tfrac12,+\tfrac12)$ è $-\sqrt{1/2}$. Ballentine dice da dove viene il segno: dalla convenzione (7.89), che il coefficiente con $m_{1}=j_{1}$ nello stato di $M=J$ sia reale e positivo. Shankar la enuncia come <i>«our convention is as follows: in each column in Eq. (15.2.5) the top state is given the overall sign which makes the coefficient of the product ket with $m_{1}=j_{1}$ positive»</i>. Le dispense in forma di lucidi raccolte nel materiale del corso scrivono anch&rsquo;esse $|0,0\rangle=\tfrac{1}{\sqrt2}(|\alpha_{1}\beta_{2}\rangle-|\beta_{1}\alpha_{2}\rangle)$, con $\alpha$ lo spin su e $\beta$ lo spin giù: la stessa convenzione. Picasso ha scelto l&rsquo;altro segno: il suo singoletto è quello di Sakurai cambiato di segno.</p>`}
   ]},
   {t:'reveal', title:'Terzo modo: diagonalizzare, con Shankar', tag:'matrici', steps:[
-   {label:'La matrice di S quadro', body:R`
+   {label:'La matrice di $S^{2}$', body:R`
    <p>Sakurai propone il metodo come esercizio: scrivere la matrice $4\times4$ di $S^{2}=S_{1}^{2}+S_{2}^{2}+2\mathbf S_{1}\cdot\mathbf S_{2}$ nella base $(m_{1},m_{2})$; <i>«the square matrix is obviously not diagonal because an operator like $S_{1+}$ connects $|-+\rangle$ with $|++\rangle$. The unitary matrix that diagonalizes this matrix carries the $|m_{1},m_{2}\rangle$ base kets into the $|s,m\rangle$ base kets. The elements of this unitary matrix are precisely the Clebsch-Gordan coefficients for this problem»</i>. Shankar la scrive. Nell&rsquo;ordine $++,+-,-+,--$,</p>
    $$S^{2}=\hbar^{2}\begin{pmatrix}2&0&0&0\\0&1&1&0\\0&1&1&0\\0&0&0&2\end{pmatrix},$$
    <p>e commenta: <i>«thus we see that although $|++\rangle$ and $|--\rangle$ are eigenstates of $S^{2}$ [$s(s+1)=2$], the states of zero $S_{z}$, namely, $|+-\rangle$ and $|-+\rangle$, are not»</i>. Il blocco centrale $\begin{pmatrix}1&1\\1&1\end{pmatrix}$ ha autovalori $2$ e $0$, con autovettori $(1,1)/\sqrt2$ e $(1,-1)/\sqrt2$: il tripletto e il singoletto.</p>`},
@@ -677,12 +708,12 @@ CONTROLLO*/
   <p>Il prodotto $\mathbf S_{1}\cdot\mathbf S_{2}$ è una funzione di $S^{2}$: $\mathbf S_{1}\cdot\mathbf S_{2}=\tfrac12(S^{2}-\tfrac32\hbar^{2})$. Sul tripletto vale $\tfrac12(2-\tfrac32)\hbar^{2}=\hbar^{2}/4$, sul singoletto $\tfrac12(0-\tfrac32)\hbar^{2}=-3\hbar^{2}/4$. Avendo due soli autovalori, l&rsquo;operatore soddisfa un&rsquo;equazione di secondo grado,</p>
   $$\Big(\mathbf S_{1}\cdot\mathbf S_{2}-\frac{\hbar^{2}}{4}\Big)\Big(\mathbf S_{1}\cdot\mathbf S_{2}+\frac{3\hbar^{2}}{4}\Big)=0,$$
   <p>e i <span class="str" data-str="proiettore-ortogonale">proiettori</span> sugli autospazi si scrivono come polinomi di primo grado. Shankar li dà nell&rsquo;esercizio 15.2.5: $P_{1}=\tfrac34+\mathbf S_{1}\cdot\mathbf S_{2}/\hbar^{2}$ e $P_{0}=\tfrac14-\mathbf S_{1}\cdot\mathbf S_{2}/\hbar^{2}$, da verificare <i>«are projection operators, i.e., obey $P_{i}P_{j}=\delta_{ij}P_{j}$»</i> e che <i>«project into the spin-1 and spin-0 spaces»</i>. Il proiettore sul tripletto ha traccia $3$, quello sul singoletto traccia $1$: le <span class="str" data-str="traccia">tracce</span> contano le dimensioni. Applicare $P_{1}$ a uno stato prodotto e normalizzare dà direttamente lo stato di tripletto con lo stesso $M$, senza abbassare niente; è il metodo più rapido in un compito, quando l&rsquo;hamiltoniana contiene $\mathbf S_{1}\cdot\mathbf S_{2}$ e lo stato iniziale è un prodotto.</p>
-  <p>Landau, nel problema sulla separazione di scambio di due elettroni, usa una combinazione diversa degli stessi operatori: l&rsquo;operatore di scambio di spin, introdotto da Dirac, che scambia gli stati di spin delle due particelle. In unità di $\hbar$ è $P_{12}=\tfrac12+2\,\mathbf S_{1}\cdot\mathbf S_{2}$, e vale $+1$ sul tripletto e $-1$ sul singoletto. In matrice, nell&rsquo;ordine $++,+-,-+,--$, è la matrice che scambia la seconda e la terza componente; la simmetria del tripletto e l&rsquo;antisimmetria del singoletto, che Picasso aveva usato per trovarli, sono gli autovalori di questo operatore. Landau trova gli spostamenti dei livelli $\Delta E_{0}=J$ e $\Delta E_{1}=-J$, dove $J$ è l&rsquo;integrale di scambio e l&rsquo;indice dà il valore di $S$, con le funzioni d&rsquo;onda orbitali simmetrizzate e antisimmetrizzate; poi osserva che <i>«queste grandezze si possono rappresentare come autovalori dell&rsquo;operatore di scambio di spin»</i>. La formula dell&rsquo;operatore, nella trascrizione che abbiamo, è illeggibile e non la ricostruisco dall&rsquo;OCR; ma l&rsquo;operatore che ha quegli autovalori si scrive con i proiettori di sopra, ed è $-\tfrac12J(1+4\mathbf s_{1}\cdot\mathbf s_{2})$ con gli spin in unità di $\hbar$: vale $-J$ sul tripletto e $+J$ sul singoletto. Il rinvio di Landau al problema sugli autovalori di $\mathbf s_{1}\cdot\mathbf s_{2}$ conferma che la strada è questa.</p>`},
+  <p>Landau, nel problema sulla separazione di scambio di due elettroni, usa una combinazione diversa degli stessi operatori: l&rsquo;operatore di scambio di spin, introdotto da Dirac, che scambia gli stati di spin delle due particelle. In unità di $\hbar$ è $P_{12}=\tfrac12+2\,\mathbf S_{1}\cdot\mathbf S_{2}$, e vale $+1$ sul tripletto e $-1$ sul singoletto. In matrice, nell&rsquo;ordine $++,+-,-+,--$, è la matrice che scambia la seconda e la terza componente; la simmetria del tripletto e l&rsquo;antisimmetria del singoletto, che Picasso aveva usato per trovarli, sono gli autovalori di questo operatore. Landau trova gli spostamenti dei livelli $\Delta E_{0}=J$ e $\Delta E_{1}=-J$, dove $J$ è l&rsquo;integrale di scambio e l&rsquo;indice dà il valore di $S$, con le funzioni d&rsquo;onda orbitali simmetrizzate e antisimmetrizzate; poi osserva che <i>«queste grandezze si possono rappresentare come autovalori dell&rsquo;operatore di scambio di spin»</i>. L&rsquo;operatore che ha quegli autovalori si scrive con i proiettori di sopra, ed è $-\tfrac12J(1+4\mathbf s_{1}\cdot\mathbf s_{2})$ con gli spin in unità di $\hbar$: vale $-J$ sul tripletto e $+J$ sul singoletto. Landau stesso, per questo, rinvia al problema sugli autovalori di $\mathbf s_{1}\cdot\mathbf s_{2}$.</p>`},
   {t:'prosa', title:'Che cosa cambia con il segno del singoletto, e che cosa no', tag:'convenzioni', html:R`
   <p>Due vettori che differiscono per un segno globale rappresentano lo stesso stato fisico, e nessuna probabilità calcolata sul singoletto da solo dipende dalla scelta di Picasso o da quella di Sakurai. Il segno conta quando il singoletto compare in una sovrapposizione con il tripletto. Lo stato prodotto $|+-\rangle$, nella convenzione di Condon e Shortley, si scrive</p>
   $$|+-\rangle=\frac{1}{\sqrt2}\big(|1,0\rangle+|0,0\rangle\big),$$
   <p>mentre con il singoletto di Picasso diventa $(|1,0\rangle-|0,0\rangle_{\rm Picasso})/\sqrt2$. Entrambe le scritture sono corrette; l&rsquo;errore è usarne una per decomporre lo stato e l&rsquo;altra per ricomporlo, o prendere i coefficienti da una tavola e il singoletto da Picasso. Nell&rsquo;evoluzione temporale sotto $\mathbf S_{1}\cdot\mathbf S_{2}$ il tripletto e il singoletto acquistano fasi diverse, e il segno relativo decide se all&rsquo;istante iniziale l&rsquo;interferenza dà $|+-\rangle$ o $|-+\rangle$. È il conto del compito del 17-05-2017, nella tappa 09.</p>
-  <p>La regola pratica è usare sempre la convenzione delle tavole, quella di Condon e Shortley, che è anche quella di Sakurai, Ballentine, Shankar e Griffiths. Gli appunti delle lezioni di Martinelli e Testa scrivono i quattro stati con gli operatori a scala, ma nella trascrizione che abbiamo i segni delle combinazioni sono illeggibili, e non si può dire quale convenzione usino.</p>`},
+  <p>La regola pratica è usare sempre la convenzione delle tavole, quella di Condon e Shortley, che è anche quella di Sakurai, Ballentine, Shankar e Griffiths.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`In uno stato prodotto $|+-\rangle$, quanto vale la probabilità di trovare $S=1$ misurando $S^{2}$?`,
     a:R`Un mezzo. I coefficienti di $|+-\rangle$ su $|1,0\rangle$ e $|0,0\rangle$ sono $\pm1/\sqrt2$ in entrambe le convenzioni, e le probabilità sono i loro quadrati. Con il proiettore: $\langle+-|P_{1}|+-\rangle=\tfrac34+\langle\mathbf S_{1}\cdot\mathbf S_{2}\rangle/\hbar^{2}=\tfrac34-\tfrac14=\tfrac12$, perché su uno stato prodotto il valor medio di $\mathbf S_{1}\cdot\mathbf S_{2}$ è il prodotto dei valori medi, e quelli delle componenti $x$ e $y$ sono nulli.`},
@@ -691,7 +722,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 04 · LA COSTRUZIONE GENERALE ---------------- */
-{ num:'04', title:'La costruzione generale: abbassare, ortogonalizzare, fissare un segno', meta:'il procedimento per colonne di Shankar · le relazioni di ricorrenza di Sakurai e Ballentine nel piano m1 m2 · la convenzione di Condon e Shortley · coefficienti reali e matrice ortogonale · le simmetrie · il simbolo 3j di Wigner e la via spinoriale di Landau · il caso uno per uno svolto per intero',
+{ num:'04', title:'La costruzione generale: abbassare, ortogonalizzare, fissare un segno', meta:'il procedimento per colonne di Shankar · le relazioni di ricorrenza di Sakurai e Ballentine nel piano m₁m₂ · la convenzione di Condon e Shortley · coefficienti reali e matrice ortogonale · le simmetrie · il simbolo 3j di Wigner e la via spinoriale di Landau · il caso uno per uno svolto per intero',
   blocchi:[
   {t:'prosa', title:'Il procedimento', tag:'costruzione', html:R`
   <p>Shankar dispone gli stati accoppiati in una tabella a colonne: la prima colonna è il multipletto con $j=j_{1}+j_{2}$, dall&rsquo;alto $m=j$ in giù; la seconda quello con $j=j_{1}+j_{2}-1$, e così via. Il procedimento riempie la tabella in due mosse che si alternano. Lo stato in cima alla prima colonna è l&rsquo;unico stato prodotto con $m=j_{1}+j_{2}$, $|j_{1}j_{1}\rangle|j_{2}j_{2}\rangle$; il resto della colonna si ottiene abbassando con $J_{-}=J_{1-}+J_{2-}$. Lo stato in cima alla seconda colonna ha $m=j_{1}+j_{2}-1$, quindi è una combinazione dei due stati prodotto con quella somma, e la combinazione è fissata da tre richieste: <i>«the combination must be normalized to unity, be orthogonal to the other state formed out of these kets, namely, $|j_{1}+j_{2},j_{1}+j_{2}-1\rangle$ [...], and by convention have real coefficients»</i>. Poi si abbassa anche la seconda colonna, e si passa alla terza: <i>«the three (real) coefficients are determined by these three requirements: orthogonality to the two preceding total-$j$ kets of the same $m$, and unit normalization. It is clear that there are always enough constraints to determine the top states of each column, and once the top states are known, the rest follow by lowering»</i>.</p>
@@ -734,8 +765,8 @@ CONTROLLO*/
    {label:'Il simbolo 3j', body:R`
    <p>Il coefficiente di Clebsch-Gordan tratta i due momenti composti e il risultato in modo asimmetrico. Wigner ha introdotto un coefficiente più simmetrico, il simbolo 3j. Sakurai, nella (3.8.44), scrive $\langle j_{1}j_{2};m_{1}m_{2}|j_{1}j_{2};jm\rangle=(-1)^{j_{1}-j_{2}+m}\sqrt{2j+1}\begin{pmatrix}j_{1}&j_{2}&j\\m_{1}&m_{2}&-m\end{pmatrix}$, e lo definisce <i>«occasionally found in the literature»</i>. Ballentine dà la relazione inversa, la (7.107), con il fattore $(2j_{3}+1)^{-1/2}$. Il simbolo è diverso da zero solo se $m_{1}+m_{2}+m_{3}$ è nullo, se $(j_{1},j_{2},j_{3})$ sono i lati di un triangolo, e se la somma dei tre $j$ è intera.</p>
    <p>Landau, nel §106, ne dà l&rsquo;origine fisica: è il coefficiente della funzione d&rsquo;onda di <i>tre</i> particelle con momento totale nullo. <i>«La condizione che il momento angolare totale sia uguale a zero implica che $m_{1}+m_{2}+m_{3}$ sia nullo e che $j_{1},j_{2},j_{3}$ abbiano valori tali che ciascuno di essi può essere ottenuto componendo vettorialmente gli altri due»</i>. Da qui viene la simmetria che il coefficiente di Clebsch-Gordan nasconde. La permutazione ciclica delle colonne lascia il simbolo immutato; quella di due colonne lo moltiplica per $(-1)^{j_{1}+j_{2}+j_{3}}$. Ballentine commenta: <i>«the three-fold permutation symmetry would not be expected from that point of view»</i>, cioè dal punto di vista della composizione di due momenti.</p>`},
-   {label:'Una discrepanza fra le fonti', body:R`
-   <p>Nella copia di Ballentine che abbiamo, la regola per la <span class="str" data-str="gruppo-delle-permutazioni">permutazione</span> dispari e quella per il cambio di segno degli $m$ portano entrambe il fattore $(-1)^{j_{1}-j_{2}-m_{3}}$, e non $(-1)^{j_{1}+j_{2}+j_{3}}$ come in Landau. Le due regole non coincidono, e il conto le distingue. Per due spin $\tfrac12$ e $j_{3}=0$, la (7.107) dà dal singoletto $\begin{pmatrix}\tfrac12&\tfrac12&0\\\tfrac12&-\tfrac12&0\end{pmatrix}=1/\sqrt2$ e, scambiando le prime due colonne, $\begin{pmatrix}\tfrac12&\tfrac12&0\\-\tfrac12&\tfrac12&0\end{pmatrix}=-1/\sqrt2$. Il rapporto è $-1$, che è $(-1)^{j_{1}+j_{2}+j_{3}}$, mentre $(-1)^{j_{1}-j_{2}-m_{3}}$ varrebbe $+1$. La regola giusta è quella di Landau. Non so dire se nella copia di Ballentine ci sia un refuso del libro o un errore di estrazione del testo: il file è un&rsquo;estrazione, e non ho potuto confrontarla con la pagina stampata.</p>`},
+   {label:'Un controllo della regola di permutazione', body:R`
+   <p>La regola per la <span class="str" data-str="gruppo-delle-permutazioni">permutazione</span> dispari delle colonne si controlla sul caso più piccolo. Per due spin $\tfrac12$ e $j_{3}=0$, la (7.107) dà dal singoletto $\begin{pmatrix}\tfrac12&\tfrac12&0\\\tfrac12&-\tfrac12&0\end{pmatrix}=1/\sqrt2$ e, scambiando le prime due colonne, $\begin{pmatrix}\tfrac12&\tfrac12&0\\-\tfrac12&\tfrac12&0\end{pmatrix}=-1/\sqrt2$. Il rapporto è $-1$, che è proprio $(-1)^{j_{1}+j_{2}+j_{3}}$ con $j_{1}+j_{2}+j_{3}=1$: lo stesso segno che il singoletto prende scambiando le due particelle.</p>`},
    {label:'La via spinoriale di Landau', body:R`
    <p>Landau ricava la regola di composizione anche in un altro modo, che nessun altro testo del corso usa. Le funzioni d&rsquo;onda di particelle con momenti $j_{1}$ e $j_{2}$ sono spinori simmetrici di rango $2j_{1}$ e $2j_{2}$, e la funzione del sistema è il loro prodotto. <i>«Simmetrizzando questo prodotto rispetto a tutti gli indici, otteniamo uno spinore simmetrico di rango $2(j_{1}+j_{2})$ corrispondente a uno stato con momento angolare totale $j_{1}+j_{2}$»</i>; contraendo una coppia di indici, uno per ciascuno spinore, e simmetrizzando il resto si ottiene uno spinore di rango $2(j_{1}+j_{2}-1)$, e così via finché gli indici di uno dei due spinori sono esauriti. La regola di composizione diventa <i>«la scomposizione del prodotto diretto [...] di due rappresentazioni irriducibili del <span class="str" data-str="gruppo">gruppo</span> delle rotazioni»</i>, che Landau scrive come somma di rappresentazioni da $D^{(j_{1}+j_{2})}$ a $D^{(|j_{1}-j_{2}|)}$. Aggiunge la storia: i coefficienti <i>«sono stati originariamente calcolati da Wigner (1931). Le proprietà di simmetria di questi coefficienti e la loro espressione simmetrica [...] sono state determinate da G. Racah (1942)»</i>.</p>`}
   ]},
@@ -747,7 +778,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 05 · L PIU UN MEZZO ---------------- */
-{ num:'05', title:'Un momento orbitale e uno spin un mezzo: la formula chiusa', meta:'due righe nel piano ml ms · la ricorrenza che resta nella riga di sopra · la matrice di rotazione due per due di Sakurai · la tavola di Ballentine · le funzioni spin angolari · gli autovalori di L per S · la regola degli intervalli e i livelli del carbonio di Picasso',
+{ num:'05', title:'Un momento orbitale e uno spin un mezzo: la formula chiusa', meta:'due righe nel piano mₗmₛ · la ricorrenza che resta nella riga di sopra · la matrice di rotazione due per due di Sakurai · la tavola di Ballentine · le funzioni spin-angolari · gli autovalori di L·S · la regola degli intervalli e i livelli del carbonio di Picasso',
   blocchi:[
   {t:'prosa', title:'Perché questo caso ha una formula', tag:'spin-orbita', html:R`
   <p>Il caso più usato negli esercizi è la composizione del momento orbitale $l$ di un elettrone con il suo spin. Sakurai lo chiama <i>«an important practical example»</i>. Per $l\gt0$ i valori di $j$ sono due, $l+\tfrac12$ e $l-\tfrac12$: per $l=1$, scrive Sakurai, <i>«we get, in spectroscopic notation, $p_{3/2}$ and $p_{1/2}$, where the subscript refers to $j$»</i>. Il piano $m_{l}m_{s}$ di questo problema <i>«is particularly simple. The allowed sites form only two rows: the upper row for $m_{s}=\tfrac12$ and the lower row for $m_{s}=-\tfrac12$»</i>. Per ogni $m$ fissato ci sono al più due stati prodotto, $|m-\tfrac12\rangle|{\uparrow}\rangle$ e $|m+\tfrac12\rangle|{\downarrow}\rangle$, e al più due stati accoppiati: la trasformazione fra le due coppie è una matrice $2\times2$ ortogonale, e basta un angolo per scriverla.</p>`},
@@ -767,22 +798,22 @@ CONTROLLO*/
    $$\mathcal Y_{l,\,l\pm\frac12}^{M}=\frac{1}{\sqrt{2l+1}}\begin{pmatrix}\pm\sqrt{l\pm M+\tfrac12}\;Y_{l}^{M-1/2}\\\sqrt{l\mp M+\tfrac12}\;Y_{l}^{M+1/2}\end{pmatrix}.$$
    <p>La componente di sopra è l&rsquo;ampiezza con spin su, quella di sotto con spin giù. Griffiths chiede di ricavare la stessa formula nel problema 4.56, per uno spin $\tfrac12$ composto con un $s_{2}$ qualsiasi, con il metodo della diagonalizzazione di $S^{2}$, e poi di <i>«check this general result against three or four entries in Table 4.8»</i>. Shankar la ricava in un terzo modo, imponendo che lo stato sia autovettore di $J^{2}$ scritto con $\mathbf L\cdot\mathbf S$.</p>`}
   ]},
-  {t:'plot', title:'Quanto spin su c&rsquo;è in uno stato j uguale a l più un mezzo',
+  {t:'plot', title:'Quanto spin su c&rsquo;è in uno stato j = l + ½',
    intro:R`<p>Probabilità di trovare $m_{s}=+\tfrac12$ nello stato $|l,\tfrac12;l+\tfrac12,M\rangle$, cioè $(l+M+\tfrac12)/(2l+1)$, in funzione di $M$, per $l=1$ (blu), $l=2$ (arancio) e $l=3$ (verde). Le curve vanno lette ai valori seminteri di $M$ da $-(l+\tfrac12)$ a $l+\tfrac12$; per $j=l-\tfrac12$ la probabilità è il complemento a uno.</p>`,
    plots:[{kind:'func2d', xr:[-3.5,3.5], yr:[0,1.05], height:250, ticks:true,
-     title:'probabilita di spin su in j = l + 1/2',
+     title:'probabilità di spin su in j = l + ½',
      curves:[{f:'(Math.abs(x)<=1.5) ? (1+x+0.5)/3 : NaN', col:'#5aa9ff', width:2.4, label:'l = 1'},
              {f:'(Math.abs(x)<=2.5) ? (2+x+0.5)/5 : NaN', col:'#ffb86b', width:2.4, label:'l = 2'},
              {f:'(Math.abs(x)<=3.5) ? (3+x+0.5)/7 : NaN', col:'#6bdc9b', width:2.4, label:'l = 3'}],
-     xlabel:'M', ylabel:'P(m_s = +1/2)'}],
+     xlabel:'M', ylabel:'P(mₛ = +½)'}],
    leggi:R`<p><b>Che cosa guardare.</b> Le rette vanno da zero a uno: nello stato più basso, $M=-(l+\tfrac12)$, lo spin è certamente giù, nello stato più alto certamente su. In mezzo la probabilità cresce linearmente con $M$, con pendenza $1/(2l+1)$; a $M=0$, che non è un valore permesso ma è il centro, vale un mezzo per ogni $l$.</p>
    <p><b>Che cosa impararne.</b> È il modello vettoriale di Landau in forma quantitativa: in uno stato con $j$ e $M$ dati, $\mathbf L$ e $\mathbf S$ precedono attorno a $\mathbf J$, e la proiezione media dello spin su $z$ è una frazione fissa di $M$. Il valor medio di $S_{z}$ nello stato $j=l+\tfrac12$ vale $\hbar M/(2l+1)$, proporzionale a $M$: è il teorema di proiezione della tappa 07 in un caso particolare.</p>`},
-  {t:'prosa', title:'L&rsquo;operatore L per S e la struttura fine', tag:'struttura fine', html:R`
+  {t:'prosa', title:'L&rsquo;operatore L·S e la struttura fine', tag:'struttura fine', html:R`
   <p>Gli stati $\mathcal Y$ sono autostati di $\mathbf L\cdot\mathbf S$, che si scrive con i quadrati dei momenti: $\mathbf L\cdot\mathbf S=\tfrac12(J^{2}-L^{2}-S^{2})$, la (7.105) di Ballentine. Shankar avverte che <i>«the total-$j$ basis will come in handy when we study the spin-orbit interaction [which involves the operator $\mathbf L\cdot\mathbf S=\tfrac12(J^{2}-L^{2}-S^{2})$]»</i>. Gli autovalori sono la (3.8.66) di Sakurai e la (7.106) di Ballentine:</p>
   $$\frac{\hbar^{2}}{2}\Big[j(j+1)-l(l+1)-\frac34\Big]=\begin{cases}\dfrac{\hbar^{2}l}{2} & j=l+\tfrac12\\[1.5ex]-\dfrac{\hbar^{2}(l+1)}{2} & j=l-\tfrac12\end{cases}$$
   <p>La differenza fra i due è $\hbar^{2}(2l+1)/2$, e la media pesata con le degenerazioni $2j+1$ è zero: $(2l+2)\cdot l-2l\cdot(l+1)=0$. Un termine $\xi\,\mathbf L\cdot\mathbf S$ non sposta il baricentro del livello, lo apre in due. Landau dà la formula per due momenti qualsiasi: negli stati in cui $\mathbf L_{1}$, $\mathbf L_{2}$ e $\mathbf L$ hanno valori determinati <i>«hanno valori determinati anche i prodotti scalari»</i>, e il calcolo si fa elevando al quadrato la somma, $2\mathbf L_{1}\cdot\mathbf L_{2}=\mathbf L^{2}-\mathbf L_{1}^{2}-\mathbf L_{2}^{2}$.</p>
   <p>Picasso usa lo stesso fatto per i multipletti di struttura fine degli atomi con più elettroni, nel §16.4. La perturbazione relativistica $H'$ commuta con tutte le componenti del momento angolare totale ma non separatamente con $\mathbf L$ e $\mathbf S$; <i>«ciò comporta che la matrice che rappresenta $H'$ è diagonale nella base (16.16) ($L$ e $S$ fissi), mentre non lo è nella base (16.12). Conviene allora senz&rsquo;altro utilizzare per il calcolo perturbativo la base (16.16)»</i>, cioè quella accoppiata. È il criterio della tappa 01 usato per scegliere la base della teoria delle perturbazioni. Gli elementi diagonali dipendono da $J$ ma non da $J_{z}$, perché $H'$ commuta con tutte le componenti di $\mathbf J$ <i>«e quindi non può risolvere la degenerazione su $J_{z}$»</i>.</p>
-  <p>Se $H'$ fosse esattamente proporzionale a $\mathbf L\cdot\mathbf S$, i livelli di un multipletto seguirebbero la regola degli intervalli di Landé: $E(J)-E(J-1)=AJ$, perché la differenza $J(J+1)-(J-1)J$ vale $2J$. Per il tripletto $^{3}P$ del carbonio, con $L=S=1$, gli intervalli dovrebbero stare come $2:1$. Picasso riporta i dati: il livello fondamentale <i>«dà luogo a un tripletto di struttura fine $^{3}P_{0}$, $^{3}P_{1}$, $^{3}P_{2}$: l&rsquo;energia cresce al crescere di $J$ e le separazioni sono di circa $2\times10^{-3}$ eV fra il $^{3}P_{0}$ e il $^{3}P_{1}$ e di circa $5{,}4\times10^{-3}$ eV fra il $^{3}P_{1}$ e il $^{3}P_{2}$»</i>. Il rapporto è $2{,}7$ e non $2$: l&rsquo;interazione nel carbonio non è solo spin-orbita, e Picasso infatti ne parla come di <i>«interazioni spin-orbita, spin-spin, ...»</i>. La regola degli intervalli è l&rsquo;approssimazione, i dati la correggono. Picasso non fa questo confronto; lo si fa con i suoi numeri.</p>`},
+  <p>Se $H'$ fosse esattamente proporzionale a $\mathbf L\cdot\mathbf S$, i livelli di un multipletto seguirebbero la regola degli intervalli di Landé: $E(J)-E(J-1)=AJ$, perché la differenza $J(J+1)-(J-1)J$ vale $2J$. Per il tripletto $^{3}P$ del carbonio, con $L=S=1$, gli intervalli dovrebbero stare come $2:1$. Picasso riporta che il livello fondamentale <i>«dà luogo a un tripletto di struttura fine $^{3}P_{0}$, $^{3}P_{1}$, $^{3}P_{2}$: l&rsquo;energia cresce al crescere di $J$»</i>, e dà due separazioni, di circa $2\times10^{-3}$ eV e di circa $5{,}4\times10^{-3}$ eV. I livelli misurati stanno a $16{,}40$ cm$^{-1}$ ($^{3}P_{1}$) e a $43{,}40$ cm$^{-1}$ ($^{3}P_{2}$) sopra il $^{3}P_{0}$, cioè a $2{,}03$ e $5{,}38$ meV: il secondo numero è la distanza del $^{3}P_{2}$ dal fondamentale, non dal $^{3}P_{1}$. Gli intervalli successivi sono quindi $2{,}03$ e $3{,}35$ meV, e il loro rapporto è circa $1{,}65$ e non $2$: l&rsquo;interazione nel carbonio non è solo spin-orbita, e Picasso infatti ne parla come di <i>«interazioni spin-orbita, spin-spin, ...»</i>. La regola degli intervalli è l&rsquo;approssimazione, i dati la correggono.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Un elettrone è nello stato con $l=1$, $j=\tfrac32$ e $M=\tfrac12$. Con che probabilità una misura di $S_{z}$ dà $+\hbar/2$?`,
     a:R`Due terzi. Dalla tavola, il coefficiente di $m_{s}=+\tfrac12$ in $j=l+\tfrac12$ è $\sqrt{(l+M+\tfrac12)/(2l+1)}=\sqrt{2/3}$. È anche la riga della tavola PDG $1\times\tfrac12$: la colonna $3/2$, $+1/2$ contiene $2/3$ e $1/3$, da leggere sotto radice. Il valor medio di $S_{z}$ è $\hbar(\tfrac23-\tfrac13)/2=\hbar/6$, e con la formula del grafico $\hbar M/(2l+1)=\hbar/6$.`},
@@ -791,11 +822,10 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 06 · COME SI LEGGE UNA TAVOLA ---------------- */
-{ num:'06', title:'Come si legge una tavola, nel verso giusto e in trenta secondi', meta:'la radice sottintesa · le colonne sono gli stati accoppiati e le righe gli stati prodotto · i due versi di lettura di Griffiths · gli m negativi · l ordine dei due momenti e il segno che cambia · le armoniche sferiche e le funzioni d sulla stessa pagina · gli errori tipici',
+{ num:'06', title:'Come si legge una tavola, nel verso giusto e in trenta secondi', meta:'la radice sottintesa · le colonne sono gli stati accoppiati e le righe gli stati prodotto · i due versi di lettura di Griffiths · gli m negativi · l’ordine dei due momenti e il segno che cambia · le armoniche sferiche e le funzioni d sulla stessa pagina · gli errori tipici',
   blocchi:[
   {t:'prosa', title:'Che cosa c&rsquo;è sulla pagina', tag:'tavola', html:R`
   <p>La tavola del corso è la sezione 43 della Review of Particle Physics del Particle Data Group, <i>«Clebsch-Gordan coefficients, spherical harmonics, and d functions»</i>: una pagina sola che contiene tre cose. I coefficienti di Clebsch-Gordan per tutte le composizioni da $\tfrac12\times\tfrac12$ a $2\times2$; le prime <span class="str" data-str="armoniche-sferiche">armoniche sferiche</span>; le funzioni $d^{j}_{m'm}(\theta)$, cioè gli elementi delle matrici di rotazione attorno all&rsquo;asse $y$. In testa porta la nota che decide tutto il resto: <i>«a square-root sign is to be understood over every coefficient, e.g., for $-8/15$ read $-\sqrt{8/15}$»</i>. Griffiths, nella sua tavola 4.8 che riproduce la stessa disposizione, la scrive così: <i>«a square root sign is understood for every entry; the minus sign, if present, goes outside the radical»</i>.</p>
-  <p>La trascrizione del file della tavola che abbiamo contiene la nota, le armoniche, la relazione di scambio, le funzioni $d$ e la didascalia sulla convenzione di segno; la griglia dei numeri, che sulla pagina è grafica, non è stata estratta. Quello che segue sulla disposizione della griglia viene dalla descrizione di Griffiths, che legge la sua tavola con le stesse regole, e i valori sono calcolati con il procedimento della tappa 04 e controllati uno per uno.</p>
   <p>Ogni blocco è intestato $j_{1}\times j_{2}$. Le colonne sono gli stati accoppiati: in cima a ogni colonna stanno $J$ e, sotto, $M$. Le righe sono gli stati prodotto: a sinistra di ogni riga stanno $m_{1}$ e $m_{2}$. Il numero all&rsquo;incrocio, con la radice e il segno davanti, è $\langle j_{1}j_{2}m_{1}m_{2}|j_{1}j_{2}JM\rangle$. La notazione cambia da libro a libro, e Sakurai ne elenca alcune: <i>«instead of $\langle j_{1}j_{2};m_{1}m_{2}|j_{1}j_{2};jm\rangle$ we sometimes see $\langle j_{1}m_{1}j_{2}m_{2}|j_{1}j_{2}jm\rangle$, $C(j_{1}j_{2}j;m_{1}m_{2}m)$, $C_{j_{1}j_{2}}(jm;m_{1}m_{2})$, and so on»</i>. Landau li chiama anche <i>«coefficienti della addizione vettoriale»</i> e li scrive $(m_{1}m_{2}|jm)$, sottintendendo $j_{1}$ e $j_{2}$.</p>`},
   {t:'reveal', title:'I due versi di lettura', tag:'tavola', steps:[
    {label:'Per colonne: da uno stato accoppiato agli stati prodotto', body:R`
@@ -830,14 +860,14 @@ CONTROLLO*/
   {t:'plot', title:'Le funzioni d di spin uno come probabilità',
    intro:R`<p>Quadrati delle funzioni $d^{1}_{m,1}(\theta)$ della tavola, cioè le probabilità di trovare $m=1$ (blu), $m=0$ (arancio), $m=-1$ (verde) lungo $z$ per uno stato con $m=1$ lungo un asse ruotato di $\theta$ attorno a $y$. In grigio la somma.</p>`,
    plots:[{kind:'func2d', xr:[0,3.1416], yr:[0,1.05], height:250, ticks:true,
-     title:'|d1_{m,1}(theta)|^2',
+     title:'|d¹ₘ₁(θ)|²',
      curves:[{f:'Math.pow((1+Math.cos(x))/2,2)', col:'#5aa9ff', width:2.4, label:'m = 1'},
              {f:'Math.pow(Math.sin(x),2)/2', col:'#ffb86b', width:2.4, label:'m = 0'},
-             {f:'Math.pow((1-Math.cos(x))/2,2)', col:'#6bdc9b', width:2.4, label:'m = -1'},
+             {f:'Math.pow((1-Math.cos(x))/2,2)', col:'#6bdc9b', width:2.4, label:'m = −1'},
              {f:'Math.pow((1+Math.cos(x))/2,2)+Math.pow(Math.sin(x),2)/2+Math.pow((1-Math.cos(x))/2,2)', col:'#999999', width:1.2, label:'somma'}],
-     xlabel:'theta (radianti)', ylabel:'probabilita'}],
+     xlabel:'θ (radianti)', ylabel:'probabilità'}],
    leggi:R`<p><b>Che cosa guardare.</b> A $\theta=0$ lo stato è quello di partenza, a $\theta=\pi$ è capovolto. A $\theta=\pi/2$ le probabilità sono $\tfrac14,\tfrac12,\tfrac14$: un momento angolare $1$ con $m=1$ lungo $x$, misurato lungo $z$. La somma è sempre uno, perché la matrice di rotazione è unitaria.</p>
-   <p><b>Che cosa impararne.</b> Le funzioni $d$ sono la versione «per rotazioni» dei coefficienti di Clebsch-Gordan: dicono come uno stato con $m$ dato lungo un asse si decompone lungo un altro. I numeri $\tfrac14,\tfrac12,\tfrac14$ sono i quadrati dei coefficienti binomiali divisi per $4$: uno spin $1$ con $m=1$ si comporta, per le rotazioni, come due spin $\tfrac12$ paralleli, e le probabilità sono quelle di trovare $0$, $1$ o $2$ spin girati.</p>`},
+   <p><b>Che cosa impararne.</b> Le funzioni $d$ sono la versione «per rotazioni» dei coefficienti di Clebsch-Gordan: dicono come uno stato con $m$ dato lungo un asse si decompone lungo un altro. I numeri $\tfrac14,\tfrac12,\tfrac14$ sono i coefficienti binomiali $1,2,1$ divisi per $4$: uno spin $1$ con $m=1$ si comporta, per le rotazioni, come due spin $\tfrac12$ paralleli, e le probabilità sono quelle di trovare $0$, $1$ o $2$ spin girati.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Con la tavola $1\times\tfrac12$: un elettrone con $l=1$, $m_{l}=1$ e $m_{s}=-\tfrac12$. Che valori di $j$ si trovano, e con che probabilità?`,
     a:R`Si legge la riga $m_{1}=+1$, $m_{2}=-\tfrac12$, che sta nelle colonne con $M=\tfrac12$: i numeri sono $1/3$ sotto $J=\tfrac32$ e $2/3$ sotto $J=\tfrac12$. Quindi $j=\tfrac32$ con probabilità $\tfrac13$ e $j=\tfrac12$ con probabilità $\tfrac23$. Con la formula chiusa: il coefficiente di $m_{s}=-\tfrac12$ in $j=l+\tfrac12$ è $\sqrt{(l-M+\tfrac12)/(2l+1)}=\sqrt{1/3}$.`},
@@ -846,7 +876,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 07 · A CHE COSA SERVONO ---------------- */
-{ num:'07', title:'A che cosa servono: geometria separata dalla dinamica', meta:'la serie di Clebsch-Gordan e le matrici di rotazione · l integrale di tre armoniche sferiche · il teorema di Wigner-Eckart in due normalizzazioni · le regole di selezione di dipolo · il teorema di proiezione e il fattore di Lande',
+{ num:'07', title:'A che cosa servono: geometria separata dalla dinamica', meta:'la serie di Clebsch-Gordan e le matrici di rotazione · l’integrale di tre armoniche sferiche · il teorema di Wigner-Eckart in due normalizzazioni · le regole di selezione di dipolo · il teorema di proiezione e il fattore di Landé',
   blocchi:[
   {t:'prosa', title:'Perché i coefficienti escono dagli esercizi', tag:'architettura', html:R`
   <p>Griffiths chiude la sua presentazione con un&rsquo;ammissione: <i>«if you think this is starting to sound like mystical numerology, I don&rsquo;t blame you. We will not be using the Clebsch-Gordan tables much in the rest of the book»</i>. E aggiunge che <i>«in a mathematical sense this is all applied group theory — what we are talking about is the decomposition of the direct product of two irreducible representations of the rotation group into a direct sum of irreducible representations (you can quote that, to impress your friends)»</i>. Sakurai, all&rsquo;inizio del §3.8, è di opinione opposta: la composizione dei momenti angolari <i>«has important applications in all areas of modern physics — from atomic spectroscopy to nuclear and particle collisions»</i>. La differenza si spiega con quello che i due libri fanno dopo. Sakurai usa i coefficienti per dimostrare il teorema di Wigner-Eckart, e da lì per le regole di selezione e il fattore di Landé; Griffiths non tratta gli operatori tensoriali. Questa tappa segue la strada di Sakurai e di Ballentine.</p>`},
@@ -865,7 +895,7 @@ CONTROLLO*/
   <p>e la legge così: <i>«the square root factor times the first Clebsch-Gordan coefficient is independent of orientations — that is, of $m_{1}$ and $m_{2}$. The second Clebsch-Gordan coefficient is the one appropriate for adding $l_{1}$ and $l_{2}$ to obtain total $l$»</i>. È <i>«extremely useful in evaluating multipole matrix elements in atomic and nuclear spectroscopy»</i>. Ballentine la ricava nell&rsquo;esempio (3) del §7.8 dalla sua (7.114).</p>
   <p>Tre casi con $l_{1}=l_{2}=1$ e tutti gli $m$ nulli fanno vedere che cosa contiene la formula. Per $l=2$ il coefficiente $\langle1,1;0,0|2,0\rangle$ vale $\sqrt{2/3}$, e l&rsquo;integrale $1/\sqrt{5\pi}$. Per $l=0$, $\langle1,1;0,0|0,0\rangle$ vale $-1/\sqrt3$, compare due volte, e l&rsquo;integrale è $1/(2\sqrt\pi)$: positivo, come deve essere l&rsquo;integrale di $|Y_{1}^{0}|^{2}$ per la costante $Y_{0}^{0}$. Per $l=1$, $\langle1,1;0,0|1,0\rangle$ è nullo, e l&rsquo;integrale di $(Y_{1}^{0})^{3}$ è zero. Quest&rsquo;ultimo zero si capisce con la parità: il prodotto di tre funzioni dispari è dispari. Il coefficiente $\langle l_{1}l_{2};00|l0\rangle$ si annulla ogni volta che $l_{1}+l_{2}+l$ è dispari, e porta dentro la formula la regola di parità che Landau scrive nel §31 come $P=P_{1}P_{2}$.</p>`},
   {t:'reveal', title:'Il teorema di Wigner-Eckart', tag:'operatori tensoriali', steps:[
-   {label:'L enunciato', body:R`
+   {label:'L’enunciato', body:R`
    <p>Un operatore tensoriale sferico di rango $k$ è un insieme di $2k+1$ operatori $T^{(k)}_{q}$ che per rotazioni si trasformano fra loro come gli stati $|k,q\rangle$; un operatore scalare ha $k=0$, un operatore vettoriale $k=1$, con componenti sferiche
    $$V_{\pm1}=\mp(V_{x}\pm iV_{y})/\sqrt2$$
    e $V_{0}=V_{z}$. Sakurai, nel teorema 3.2: <i>«the matrix elements of tensor operators with respect to angular-momentum eigenstates satisfy»</i></p>
@@ -894,13 +924,13 @@ CONTROLLO*/
    <p>Il valor medio di $\mathbf J\cdot\mathbf S$ si scrive con i quadrati, $\tfrac12(J^{2}+S^{2}-L^{2})$, che è la formula di Landau per il prodotto scalare di due momenti composti. Per lo stato $^{2}P_{3/2}$ si ottiene $g_{J}=\tfrac43$, per $^{2}P_{1/2}$ $g_{J}=\tfrac23$. Il controllo con la formula chiusa della tappa 05 è diretto: nello stato con $l=1$, $j=\tfrac32$, $M=\tfrac12$, il valor medio di $L_{z}+2S_{z}$ vale $\hbar\cdot\tfrac23$, che è $g_{J}M\hbar$ con $g_{J}=\tfrac43$.</p>`}
   ]},
   {t:'plot', title:'Il fattore di Landé di un elettrone',
-   intro:R`<p>Fattore $g_{J}$ di un elettrone con momento orbitale $l$, per $j=l+\tfrac12$ (blu, $1+\tfrac{1}{2l+1}$) e $j=l-\tfrac12$ (arancio, $1-\tfrac{1}{2l+1}$), in funzione di $l$, da leggere agli interi $l\geq1$; per $l=0$ vale $2$. In grigio i due limiti, $g=1$ del solo moto orbitale.</p>`,
+   intro:R`<p>Fattore $g_{J}$ di un elettrone con momento orbitale $l$, per $j=l+\tfrac12$ (blu, $1+\tfrac{1}{2l+1}$) e $j=l-\tfrac12$ (arancio, $1-\tfrac{1}{2l+1}$), in funzione di $l$, da leggere agli interi $l\geq1$; per $l=0$ vale $2$. In grigio il limite $g=1$ del solo moto orbitale.</p>`,
    plots:[{kind:'func2d', xr:[0,6], yr:[0,2.1], height:250, ticks:true,
-     title:'g_J per j = l + 1/2 e j = l - 1/2',
-     curves:[{f:'1+1/(2*x+1)', col:'#5aa9ff', width:2.4, label:'j = l + 1/2'},
-             {f:'x>=0.99 ? 1-1/(2*x+1) : NaN', col:'#ffb86b', width:2.4, label:'j = l - 1/2'},
+     title:'gJ per j = l + ½ e j = l − ½',
+     curves:[{f:'1+1/(2*x+1)', col:'#5aa9ff', width:2.4, label:'j = l + ½'},
+             {f:'x>=0.99 ? 1-1/(2*x+1) : NaN', col:'#ffb86b', width:2.4, label:'j = l − ½'},
              {f:'1', col:'#999999', width:1.2, label:'g = 1'}],
-     xlabel:'l', ylabel:'g_J'}],
+     xlabel:'l', ylabel:'gJ'}],
    leggi:R`<p><b>Che cosa guardare.</b> A $l=0$ lo stato è di solo spin e $g_{J}=2$. Al crescere di $l$ i due valori si avvicinano a uno da sopra e da sotto: il momento orbitale domina, e lo spin conta sempre meno nella proiezione su $\mathbf J$.</p>
    <p><b>Che cosa impararne.</b> I due valori sono simmetrici rispetto a uno, con scarto $1/(2l+1)$. Lo scarto è la frazione di spin proiettata su $\mathbf J$, la stessa pendenza della retta della tappa 05. Nell&rsquo;effetto Zeeman debole i due livelli $j=l\pm\tfrac12$ si separano quindi in modo diverso, ed è questo che rende l&rsquo;effetto «anomalo».</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
@@ -911,7 +941,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 08 · IL COMPITO DEL 30-01-2018 ---------------- */
-{ num:'08', title:'Il compito del 30 gennaio 2018: due particelle con j dati e una hamiltoniana in J quadro', meta:'lo stato iniziale e la tavola da usare · le energie · l evoluzione e la misura di j2z · il tempo di ritorno con e senza fase globale · lo spin della seconda particella con la tavola uno per un mezzo · l errore di mescolare le convenzioni',
+{ num:'08', title:'Il compito del 30 gennaio 2018: due particelle con j dati e una hamiltoniana in J²', meta:'lo stato iniziale e la tavola da usare · le energie · l’evoluzione e la misura di j₂z · il tempo di ritorno con e senza fase globale · lo spin della seconda particella con la tavola 1 × ½ · l’errore di mescolare le convenzioni',
   blocchi:[
   {t:'prosa', title:'Il testo', tag:'compito', html:R`
   <p>L&rsquo;esercizio 2 dello scritto del 30-01-2018: <i>«Si considerino due particelle di spin 1/2, non identiche. Al tempo $t=0$ la prima particella si trova in uno stato di momento angolare orbitale $\ell_{1}=1$ e momento angolare totale $j_{1}=1/2$ e $j_{1z}=1/2$ ($\mathbf j_{1}=\mathbf l_{1}+\mathbf s_{1}$), mentre la seconda si trova in uno stato di momento angolare orbitale $\ell_{2}=1$ e momento angolare totale $j_{2}=3/2$ e $j_{2z}=-1/2$»</i>. I momenti sono in unità di $\hbar$. La hamiltoniana è $H=\mathbf J^{2}/2I+\alpha J_{z}$, con $\mathbf J=\mathbf J_{1}+\mathbf J_{2}$. Le domande: l&rsquo;evoluzione temporale; i valori di $j_{2z}$ al tempo $t$ e le loro probabilità; il tempo minimo $t_{m}$ al quale lo stato coincide con quello iniziale; i valori di $s_{2z}$ al tempo zero e le loro probabilità.</p>
@@ -934,7 +964,7 @@ CONTROLLO*/
   <p>Il termine $\alpha J_{z}$ è una trappola: separa i livelli con $M$ diversi, ma lo stato ha $M=0$ e $J_{z}$ commuta con $H$, quindi $M$ resta zero per sempre. Lo stato al tempo $t$ è</p>
   $$|\psi(t)\rangle=\frac{1}{\sqrt2}\Big(e^{-3i\hbar t/I}|2,0\rangle+e^{-i\hbar t/I}|1,0\rangle\Big),$$
   <p>che si controlla sostituendo nell&rsquo;equazione di Schrödinger: con $\tau=\hbar t/I$, $i\,d|\psi\rangle/d\tau$ è uguale a $\tfrac12\mathbf J^{2}|\psi\rangle$ con $\mathbf J^{2}$ in unità di $\hbar^{2}$, e a $\tau=0$ si ritrova lo stato prodotto.</p>`},
-  {t:'reveal', title:'La misura di j2z', tag:'misura', steps:[
+  {t:'reveal', title:'La misura di j₂z', tag:'misura', steps:[
    {label:'Tornare alla base prodotto', body:R`
    <p>Si chiede $j_{2z}$, che non è diagonale nella base accoppiata: si torna indietro per colonne. Siccome $M=0$, i valori possibili sono $m_{2}=-\tfrac12$ (con $m_{1}=\tfrac12$) e $m_{2}=+\tfrac12$ (con $m_{1}=-\tfrac12$). Sostituendo le colonne,</p>
    $$\langle\tfrac12,-\tfrac12|\psi(t)\rangle=\frac{e^{-3i\tau}+e^{-i\tau}}{2},\qquad\langle-\tfrac12,\tfrac12|\psi(t)\rangle=\frac{e^{-3i\tau}-e^{-i\tau}}{2},$$
@@ -943,22 +973,22 @@ CONTROLLO*/
    {label:'Che cosa succede fisicamente', body:R`
    <p>Le due particelle si scambiano un quanto di momento angolare lungo $z$ con frequenza angolare $(E_{2}-E_{1})/\hbar=2\hbar/I$. Il momento totale lungo $z$ resta zero; le proiezioni dei singoli momenti oscillano. È il modello vettoriale di Landau: $\mathbf j_{1}$ e $\mathbf j_{2}$ precedono attorno a $\mathbf J$, che è conservato, e le loro proiezioni su $z$ cambiano. Qui però lo stato non ha $J$ definito, e la precessione è un battimento fra due multipletti.</p>`}
   ]},
-  {t:'plot', title:'Il battimento fra J uguale a due e J uguale a uno',
+  {t:'plot', title:'Il battimento fra J = 2 e J = 1',
    intro:R`<p>Probabilità di trovare $j_{2z}=-\tfrac12$ (blu) e $j_{2z}=+\tfrac12$ (arancio) in funzione di $\tau=\hbar t/I$. In tratteggio grigio la curva che si otterrebbe prendendo la decomposizione dalla tavola $\tfrac32\times\tfrac12$ e le colonne nell&rsquo;ordine del testo, senza la relazione di scambio.</p>`,
    plots:[{kind:'func2d', xr:[0,6.2832], yr:[0,1.05], height:250, ticks:true,
-     title:'P(j2z) nel compito del 30-01-2018',
-     curves:[{f:'Math.pow(Math.cos(x),2)', col:'#5aa9ff', width:2.4, label:'j2z = -1/2'},
-             {f:'Math.pow(Math.sin(x),2)', col:'#ffb86b', width:2.4, label:'j2z = +1/2'},
-             {f:'Math.pow(Math.sin(x),2)', col:'#999999', width:1.2, dash:true, label:'convenzioni mescolate: j2z = -1/2'}],
-     xlabel:'tau = hbar t / I', ylabel:'probabilita'}],
+     title:'P(j₂z) nel compito del 30-01-2018',
+     curves:[{f:'Math.pow(Math.cos(x),2)', col:'#5aa9ff', width:2.4, label:'j₂z = −½'},
+             {f:'Math.pow(Math.sin(x),2)', col:'#ffb86b', width:2.4, label:'j₂z = +½'},
+             {f:'Math.pow(Math.sin(x),2)', col:'#999999', width:1.2, dash:true, label:'convenzioni mescolate: j₂z = −½'}],
+     xlabel:'τ = ħt/I', ylabel:'probabilità'}],
    leggi:R`<p><b>Che cosa guardare.</b> A $\tau=0$ la probabilità di $j_{2z}=-\tfrac12$ è uno, come deve: è il dato. A $\tau=\pi/2$ i due momenti si sono scambiati le proiezioni, a $\tau=\pi$ lo stato è tornato. La curva tratteggiata parte da zero: se si mescolano le convenzioni, la soluzione dice che al tempo zero la particella 2 ha certamente $j_{2z}=+\tfrac12$, contro il testo.</p>
    <p><b>Che cosa impararne.</b> L&rsquo;errore di convenzione non dà un risultato «un po&rsquo; sbagliato»: scambia seno e coseno. Ed è un errore che si scopre da solo, controllando la condizione iniziale. Il controllo a $t=0$ costa un secondo e va fatto sempre.</p>`},
   {t:'prosa', title:'Il tempo di ritorno', tag:'periodo', html:R`
   <p>La domanda chiede il tempo minimo per cui <i>«lo stato totale del sistema al tempo $t$ coincide con quello al tempo $t=0$»</i>. Due vettori che differiscono per una fase globale rappresentano lo stesso stato; allora basta che la fase relativa $(E_{2}-E_{1})t/\hbar=2\hbar t/I$ sia un multiplo di $2\pi$, e il tempo minimo è</p>
   $$t_{m}=\frac{\pi I}{\hbar} .$$
   <p>A quel tempo $|\psi(t_{m})\rangle=e^{-i\pi}|\psi(0)\rangle=-|\psi(0)\rangle$. Se invece si chiedesse l&rsquo;uguaglianza dei vettori, senza fase, servirebbe che entrambe le fasi $3\hbar t/I$ e $\hbar t/I$ fossero multipli di $2\pi$, e il tempo minimo sarebbe $2\pi I/\hbar$. Il testo parla di «stato», e la risposta fisica è la prima; scriverle entrambe, dicendo quale delle due si intende, toglie ogni ambiguità all&rsquo;orale.</p>`},
-  {t:'reveal', title:'Lo spin della seconda particella al tempo zero', tag:'l per un mezzo', steps:[
-   {label:'L altra composizione', body:R`
+  {t:'reveal', title:'Lo spin della seconda particella al tempo zero', tag:'l ⊗ ½', steps:[
+   {label:'L’altra composizione', body:R`
    <p>L&rsquo;ultima domanda guarda dentro la particella 2: $\mathbf j_{2}=\mathbf l_{2}+\mathbf s_{2}$ con $l_{2}=1$, $j_{2}=\tfrac32$, $m_{j}=-\tfrac12$. Si legge la colonna $J=\tfrac32$, $M=-\tfrac12$ della tavola $1\times\tfrac12$, o la formula chiusa della tappa 05 con $l=1$ e $M=-\tfrac12$:</p>
    $$|\tfrac32,-\tfrac12\rangle=\sqrt{\tfrac13}\,|m_{l}=-1\rangle|{\uparrow}\rangle+\sqrt{\tfrac23}\,|m_{l}=0\rangle|{\downarrow}\rangle .$$
    <p>Quindi $s_{2z}=+\tfrac12$ con probabilità $\tfrac13$ e $s_{2z}=-\tfrac12$ con probabilità $\tfrac23$. Lo stato della particella 1 non c&rsquo;entra: le osservabili della particella 2 commutano con quelle della 1, e lo stato iniziale è un prodotto.</p>`},
@@ -973,7 +1003,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 09 · IL COMPITO DEL 17-05-2017 ---------------- */
-{ num:'09', title:'Il compito del 17 maggio 2017: due misure e poi un accoppiamento S1 per S2', meta:'uno stato iniziale che e gia un prodotto · la misura di S1x e quella di S2z · la decomposizione in tripletto e singoletto · le fasi e la probabilita di S2z · il valor medio dello spin totale che non si muove · lo scambio completo dei due spin · che cosa cambia con il singoletto di Picasso',
+{ num:'09', title:'Il compito del 17 maggio 2017: due misure e poi un accoppiamento S₁·S₂', meta:'uno stato iniziale che è già un prodotto · la misura di S₁x e quella di S₂z · la decomposizione in tripletto e singoletto · le fasi e la probabilità di S₂z · il valor medio dello spin totale che non si muove · lo scambio completo dei due spin · che cosa cambia con il singoletto di Picasso',
   blocchi:[
   {t:'prosa', title:'Il testo', tag:'compito', html:R`
   <p>L&rsquo;esercizio 1 dello scritto del 17-05-2017: <i>«Due particelle di spin 1/2, distinguibili, si trovano inizialmente nello stato $|\psi_{0}\rangle=|\tfrac12,\tfrac12\rangle+2|\tfrac12,-\tfrac12\rangle$ dove $|s_{1z},s_{2z}\rangle$ è l&rsquo;autostato degli operatori di spin $S_{1z}$ e $S_{2z}$ delle due particelle»</i>. All&rsquo;istante zero si misura $S_{1x}$ e si trova $\hbar/2$; al tempo $t_{0}$ si misura $S_{2z}$ e si trova $-\hbar/2$; <i>«nell&rsquo;intervallo di tempo $0\lt t\lt t_{0}$ le due particelle non interagiscono»</i>. Subito dopo <i>«viene accesa un&rsquo;interazione tra le due particelle con Hamiltoniana $H=\alpha\,\mathbf S_{1}\cdot\mathbf S_{2}$»</i>. Si chiedono gli stati dopo le due misure, lo stato al tempo $t\gt t_{0}$ con le probabilità dei valori di $S_{2z}$, e il valor medio di $S_{{\rm tot},x}$.</p>
@@ -981,11 +1011,11 @@ CONTROLLO*/
   {t:'reveal', title:'Le due misure', tag:'misura', steps:[
    {label:'Lo stato iniziale è un prodotto', body:R`
    <p>Lo stato dato non è normalizzato; normalizzato è $(|{\uparrow\uparrow}\rangle+2|{\uparrow\downarrow}\rangle)/\sqrt5$, e si fattorizza: $|{\uparrow}\rangle\otimes(|{\uparrow}\rangle+2|{\downarrow}\rangle)/\sqrt5$. La particella 1 ha spin su lungo $z$, la particella 2 è in uno stato di spin puro con $P(\uparrow)=\tfrac15$. Non c&rsquo;è correlazione fra le due.</p>`},
-   {label:'Dopo la misura di S1x', body:R`
+   {label:'Dopo la misura di $S_{1x}$', body:R`
    <p>La misura di $S_{1x}$ con risultato $+\hbar/2$ proietta la particella 1 su $|x+\rangle=(|{\uparrow}\rangle+|{\downarrow}\rangle)/\sqrt2$, con probabilità $|\langle x+|{\uparrow}\rangle|^{2}=\tfrac12$, e lascia la particella 2 com&rsquo;era, perché lo stato è un prodotto. Lo stato dopo la prima misura, nella base $|s_{1z},s_{2z}\rangle$, è</p>
    $$|\psi_{1}\rangle=\frac{1}{\sqrt{10}}\big(|{\uparrow\uparrow}\rangle+2|{\uparrow\downarrow}\rangle+|{\downarrow\uparrow}\rangle+2|{\downarrow\downarrow}\rangle\big).$$
    <p>Fra zero e $t_{0}$ il testo non dà una hamiltoniana: le particelle non interagiscono, e senza campi esterni lo stato di spin non cambia. È un&rsquo;ipotesi che va dichiarata nello svolgimento.</p>`},
-   {label:'Dopo la misura di S2z', body:R`
+   {label:'Dopo la misura di $S_{2z}$', body:R`
    <p>La misura di $S_{2z}$ con risultato $-\hbar/2$ ha probabilità $\tfrac45$ e proietta la particella 2 su $|{\downarrow}\rangle$:</p>
    $$|\psi(t_{0})\rangle=|x+\rangle|{\downarrow}\rangle=\frac{1}{\sqrt2}\big(|{\uparrow\downarrow}\rangle+|{\downarrow\downarrow}\rangle\big).$$
    <p>Lo stato è ancora un prodotto, e i coefficienti dello stato iniziale sono spariti del tutto: dopo due misure su due particelle diverse, che non interagiscono, lo stato è fissato dai risultati.</p>`}
@@ -999,7 +1029,7 @@ CONTROLLO*/
   $$P\big(S_{2z}=+\tfrac\hbar2\big)=\frac{1-\cos\varphi}{4},\qquad P\big(S_{2z}=-\tfrac\hbar2\big)=\frac{3+\cos\varphi}{4} .$$
   <p>La probabilità di spin su per la particella 2 oscilla fra zero e un mezzo. Non arriva a uno perché metà dello stato è $|1,-1\rangle$, che è un autostato dell&rsquo;energia e non partecipa all&rsquo;oscillazione: in quella metà entrambi gli spin restano giù.</p>`},
   {t:'reveal', title:'Lo spin totale e lo scambio', tag:'conservazione', steps:[
-   {label:'Il valor medio di S tot x', body:R`
+   {label:'Il valor medio di $S_{{\\rm tot},x}$', body:R`
    <p>La terza domanda ha una risposta senza conti: $\mathbf S_{\rm tot}$ commuta con $S^{2}$, quindi con $H$, e il suo valor medio è costante. Al tempo $t_{0}$ la particella 1 è in $|x+\rangle$ e dà $\hbar/2$, la particella 2 è in $|{\downarrow}\rangle$ e dà zero. Dunque $\langle S_{{\rm tot},x}\rangle=\hbar/2\quad\forall\,t\gt t_{0}$. Il conto lo conferma e dice di più: i valori medi delle due componenti separate oscillano, $\langle S_{1x}\rangle=\hbar(1+\cos\varphi)/4$ e $\langle S_{2x}\rangle=\hbar(1-\cos\varphi)/4$, e la somma è costante. È di nuovo il modello vettoriale: i due spin precedono attorno al totale e si scambiano la componente $x$.</p>`},
    {label:'Lo scambio completo', body:R`
    <p>A $\varphi=\pi$ la particella 1 ha $\langle S_{1x}\rangle=0$ e la particella 2 ha $\langle S_{2x}\rangle=\hbar/2$. Di più: lo stato è $|{\downarrow}\rangle|x+\rangle$ a meno di una fase, i due spin si sono scambiati lo stato. La ragione è l&rsquo;operatore di scambio della tappa 03: $\mathbf S_{1}\cdot\mathbf S_{2}=\hbar^{2}(P_{12}/2-1/4)$, quindi l&rsquo;evoluzione è $e^{i\varphi/4}e^{-i\varphi P_{12}/2}$; poiché $P_{12}^{2}=1$, l&rsquo;esponenziale vale $\cos\tfrac\varphi2-i\sin\tfrac\varphi2\,P_{12}$, e a $\varphi=\pi$ è $-iP_{12}$. L&rsquo;operatore di evoluzione dopo un tempo $\pi/\alpha\hbar$ è lo scambio dei due spin per una fase, $e^{-i\pi/4}P_{12}$, qualunque sia lo stato iniziale.</p>`}
@@ -1008,13 +1038,13 @@ CONTROLLO*/
    intro:R`<p>In funzione di $\varphi=\alpha\hbar(t-t_{0})$: probabilità di $S_{2z}=+\hbar/2$ (blu), valori medi $\langle S_{1x}\rangle$ (arancio) e $\langle S_{2x}\rangle$ (verde) in unità di $\hbar$, e la loro somma (grigio).</p>`,
    plots:[{kind:'func2d', xr:[0,12.566], yr:[0,0.6], height:250, ticks:true,
      title:'compito del 17-05-2017',
-     curves:[{f:'(1-Math.cos(x))/4', col:'#5aa9ff', width:2.4, label:'P(S2z = +hbar/2)'},
-             {f:'(1+Math.cos(x))/4', col:'#ffb86b', width:2.4, label:'<S1x> / hbar'},
-             {f:'(1-Math.cos(x))/4', col:'#6bdc9b', width:1.6, dash:true, label:'<S2x> / hbar'},
-             {f:'0.5', col:'#999999', width:1.2, label:'<Stot,x> / hbar'}],
-     xlabel:'phi', ylabel:''}],
+     curves:[{f:'(1-Math.cos(x))/4', col:'#5aa9ff', width:2.4, label:'P(S₂z = +ħ/2)'},
+             {f:'(1+Math.cos(x))/4', col:'#ffb86b', width:2.4, label:'⟨S₁x⟩ / ħ'},
+             {f:'(1-Math.cos(x))/4', col:'#6bdc9b', width:1.6, dash:true, label:'⟨S₂x⟩ / ħ'},
+             {f:'0.5', col:'#999999', width:1.2, label:'⟨Stot,x⟩ / ħ'}],
+     xlabel:'φ', ylabel:''}],
    leggi:R`<p><b>Che cosa guardare.</b> La curva arancio parte da un mezzo e quella verde da zero, e a $\varphi=\pi$ si sono scambiate; la somma resta un mezzo. La probabilità di spin su della particella 2 coincide, numericamente, con $\langle S_{2x}\rangle/\hbar$: entrambe vengono dalla stessa fase relativa fra tripletto e singoletto.</p>
-   <p><b>Che cosa impararne.</b> Il periodo è $2\pi$ in $\varphi$, cioè $2\pi/\alpha\hbar$ in $t-t_{0}$: è la separazione fra tripletto e singoletto, $\alpha\hbar^{2}$, divisa per $\hbar$. La stessa interazione di scambio, nell&rsquo;atomo di elio e nella molecola di idrogeno, separa i livelli di para e orto; qui, a livelli fissati, produce un&rsquo;oscillazione nel tempo.</p>`},
+   <p><b>Che cosa impararne.</b> Il periodo è $2\pi$ in $\varphi$, cioè $2\pi/\alpha\hbar$ in $t-t_{0}$, perché la frequenza angolare è la separazione fra tripletto e singoletto, $\alpha\hbar^{2}$, divisa per $\hbar$. La stessa interazione di scambio, nell&rsquo;atomo di elio e nella molecola di idrogeno, separa i livelli di para e orto; qui, a livelli fissati, produce un&rsquo;oscillazione nel tempo.</p>`},
   {t:'prosa', title:'Con il singoletto di Picasso', tag:'convenzioni', html:R`
   <p>Se si usa il singoletto di Picasso, $(|{\downarrow\uparrow}\rangle-|{\uparrow\downarrow}\rangle)/\sqrt2$, la riga cambia: $|{\uparrow\downarrow}\rangle=(|1,0\rangle-|0,0\rangle_{\rm Picasso})/\sqrt2$, e lo stato al tempo $t_{0}$ si scrive $\tfrac12(|1,0\rangle-|0,0\rangle_{\rm Picasso})+|1,-1\rangle/\sqrt2$. L&rsquo;ampiezza di $|{\downarrow\uparrow}\rangle$ diventa $\tfrac12\big(\tfrac{1}{\sqrt2}-e^{i\varphi}\cdot\tfrac{1}{\sqrt2}\big)$, perché nel singoletto di Picasso $|{\downarrow\uparrow}\rangle$ ha coefficiente $+1/\sqrt2$: lo stesso numero di prima. Le due convenzioni danno lo stesso stato, scritto con un vettore di base diverso, e le probabilità coincidono. L&rsquo;errore sarebbe scrivere $|{\uparrow\downarrow}\rangle=(|1,0\rangle+|0,0\rangle)/\sqrt2$, che è la riga della tavola, e poi tornare indietro con il singoletto di Picasso: si troverebbe $P(S_{2z}=+\hbar/2)=(1+\cos\varphi)/4$, che a $t=t_{0}$ vale un mezzo, contro il risultato della misura appena fatta.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
@@ -1025,11 +1055,11 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 10 · DOVE LE FONTI DIVERGONO ---------------- */
-{ num:'10', title:'Dove le fonti divergono, e le domande d orale', meta:'che cosa ciascuna fonte dimostra e che cosa assume · tre modi di dire perche le basi non si mescolano · il segno del singoletto fonte per fonte · due normalizzazioni dell elemento ridotto · una regola di simmetria da correggere · che cosa non si e potuto aprire · domande d orale',
+{ num:'10', title:'Dove le fonti divergono, e le domande d’orale', meta:'che cosa ciascuna fonte dimostra e che cosa assume · tre modi di dire perché le basi non si mescolano · il segno del singoletto fonte per fonte · due normalizzazioni dell’elemento ridotto · domande d’orale',
   blocchi:[
   {t:'prosa', title:'Che cosa ciascuna fonte mette al centro', tag:'fonti', html:R`
   <p>Le fonti trattano lo stesso problema con cinque idee guida diverse, e la scelta decide che cosa dimostrano e che cosa lasciano come dato. <b>Picasso</b> parte dagli atomi e dalla classificazione degli stati con insiemi completi di osservabili compatibili: dimostra i valori di $L$ contando, con il lemma sugli autovalori non degeneri, e dichiara di non affrontare il calcolo dei coefficienti; l&rsquo;unico caso che svolge, i due spin, lo risolve per simmetria, che è la strada che gli serve subito dopo per il principio di Pauli. <b>Sakurai</b> parte dal cambio di base: le opzioni A e B sono due insiemi massimali di osservabili compatibili, i coefficienti sono gli elementi di una matrice unitaria, e la sua attenzione va alle ricorrenze nel piano $m_{1}m_{2}$ e alle matrici di rotazione, che portano dritte al teorema di Wigner-Eckart. Della condizione triangolare dà una verifica di coerenza e rinvia la dimostrazione completa. <b>Ballentine</b> parte dai sottospazi invarianti irriducibili del gruppo delle rotazioni: il conteggio con $n(M)$ e $N(J)$ dimostra anche che ogni $J$ compare una volta sola, e la terza condizione viene dalla rotazione di $2\pi$, legata alla regola di superselezione che ha discusso poco prima. <b>Shankar</b> parte dal problema pratico: diagonalizzare $S^{2}$ nel caso più piccolo, poi un procedimento per colonne, con le proprietà dei coefficienti etichettate come fatti o come convenzioni. <b>Griffiths</b> parte dalla misura: le tavole servono a dire che cosa si trova misurando, le dimostrazioni sono rinviate ad altri testi, e la teoria dei gruppi è una frase da citare. <b>Landau</b> mette insieme il modello vettoriale, per l&rsquo;intuizione, e gli spinori, per la derivazione, ed è l&rsquo;unico a dare il simbolo 3j come stato di tre particelle con momento totale nullo.</p>
-  <p>Gli appunti degli studenti stanno vicino a Sakurai. Quelli di Pompili, dalle lezioni di Martinelli e Testa, usano le parole <i>«disaccoppiata»</i> e <i>«accoppiata»</i>, scrivono che il conto dei valori possibili di $J$ si fa <i>«con opportune considerazioni che non verranno qui riportate»</i>, e passano all&rsquo;esempio dei due spin. Quelli di Iannelli chiamano le due basi $B_{1}$ e $B_{2}$, verificano la dimensione con le somme di Gauss distinguendo i casi $j_{1}\gt j_{2}$, $j_{1}\lt j_{2}$ e $j_{1}=j_{2}$, e ricavano i primi due stati in forma generale. La sintesi dei postulati preparata dall&rsquo;amico di Giuseppe, che per gli altri movimenti ha guidato il confronto fra formalismi, non tratta la composizione dei momenti angolari: qui non c&rsquo;è un&rsquo;affermazione sugli appunti del professore da attribuirle.</p>`},
+  <p>Gli appunti degli studenti stanno vicino a Sakurai. Quelli di Pompili, dalle lezioni di Martinelli e Testa, usano le parole <i>«disaccoppiata»</i> e <i>«accoppiata»</i>, scrivono che il conto dei valori possibili di $J$ si fa <i>«con opportune considerazioni che non verranno qui riportate»</i>, e passano all&rsquo;esempio dei due spin. Quelli di Iannelli chiamano le due basi $B_{1}$ e $B_{2}$, verificano la dimensione con le somme di Gauss distinguendo i casi $j_{1}\gt j_{2}$, $j_{1}\lt j_{2}$ e $j_{1}=j_{2}$, e ricavano i primi due stati in forma generale.</p>`},
   {t:'reveal', title:'Tre modi di dire perché le due basi non si mescolano', tag:'commutatori', steps:[
    {label:'Con le componenti', body:R`
    <p>Picasso: $J_{1z}$ <i>«commuta con $L_{1}^{2}$, con $L_{2}^{2}$ ma non commuta con i termini contenenti $L_{1x}$ e $L_{1y}$»</i>. Gli appunti di Pompili lo dicono dal lato opposto: nel termine misto $\mathbf M_{1}\cdot\mathbf M_{2}$ <i>«non so come agiscono le componenti in x e y (visto che conosco solo la componente z)»</i>, e quindi $M^{2}$ non è una funzione dei soli operatori della base disaccoppiata.</p>`},
@@ -1050,17 +1080,14 @@ CONTROLLO*/
   <tr><td>Landau §106</td><td>segni alterni nella (106,2)</td><td>coefficienti reali; segno globale dall&rsquo;ordine della composizione</td><td>non usato qui</td></tr>
   <tr><td>tavola PDG</td><td>$+\sqrt{1/2}$ su $(+\tfrac12,-\tfrac12)$</td><td>Wigner, Condon e Shortley</td><td>non pertinente</td></tr>
   </table>
-  <p>Landau aggiunge un&rsquo;osservazione che le altre fonti non fanno: nella composizione di due momenti uguali con somma nulla <i>«sono univoci solo i segni relativi dei termini della somma (106,2), mentre il segno generale può risultare dipendente dall&rsquo;ordine della composizione»</i>. È la relazione di scambio della tavola, $(-1)^{J-j_{1}-j_{2}}$, vista dal lato della funzione d&rsquo;onda: per $J=0$ e $j_{1}=j_{2}$ il fattore è $(-1)^{2j}$, che è $-1$ per $j$ semintero, e infatti il singoletto di due spin cambia segno scambiando le particelle.</p>
-  <p>C&rsquo;è poi la discrepanza della tappa 04: la copia di Ballentine che abbiamo stampa la regola di permutazione dispari del simbolo 3j con il fattore $(-1)^{j_{1}-j_{2}-m_{3}}$, e il conto con i coefficienti dei due spin dà $(-1)^{j_{1}+j_{2}+j_{3}}$, come in Landau. Va segnalata all&rsquo;orale come una cosa verificata, non come un&rsquo;opinione.</p>`},
-  {t:'prosa', title:'Che cosa non si è potuto aprire', tag:'fonti', html:R`
-  <p>Il Sakurai italiano (Zanichelli 1994), dove la composizione è il §3.7, è una scansione senza testo: tutte le citazioni di Sakurai vengono dalla seconda edizione inglese con Napolitano. Il Cohen-Tannoudji, a cui Griffiths rinvia per la dimostrazione della regola di composizione (vol. 2, cap. X), è anch&rsquo;esso una scansione illeggibile, come i testi di Messiah, Bransden e Joachain, e Schiff. Gli appunti di lezione intitolati alla composizione dei momenti angolari, nel materiale del corso, sono tre pagine di scansione senza testo estraibile. Della tavola PDG si legge tutto tranne la griglia dei numeri, che è grafica: i coefficienti che la tappa 06 attribuisce alla tavola sono stati ricalcolati e controllati, e la disposizione è descritta come la descrive Griffiths per la sua. Negli appunti di Pompili i segni delle combinazioni dei due spin non si leggono nella trascrizione. Del Landau, infine, la formula dell&rsquo;operatore di scambio di spin è illeggibile nell&rsquo;OCR, e la tappa 03 ne dà la forma ricostruita dagli autovalori, dichiarandolo.</p>`},
-  {t:'collaudo', title:'Domande d orale', items:[
+  <p>Landau aggiunge un&rsquo;osservazione che le altre fonti non fanno: nella composizione di due momenti uguali con somma nulla <i>«sono univoci solo i segni relativi dei termini della somma (106,2), mentre il segno generale può risultare dipendente dall&rsquo;ordine della composizione»</i>. È la relazione di scambio della tavola, $(-1)^{J-j_{1}-j_{2}}$, vista dal lato della funzione d&rsquo;onda: per $J=0$ e $j_{1}=j_{2}$ il fattore è $(-1)^{2j}$, che è $-1$ per $j$ semintero, e infatti il singoletto di due spin cambia segno scambiando le particelle.</p>`},
+  {t:'collaudo', title:'Domande d’orale', items:[
    {q:R`Perché i coefficienti di Clebsch-Gordan si possono prendere reali, e che cosa si perderebbe se non lo fossero?`,
     a:R`Le fasi degli stati accoppiati sono arbitrarie: una per multipletto, dopo aver fissato quelle dentro il multipletto con gli operatori di salita e discesa. La convenzione di Condon e Shortley sceglie reale e positivo il coefficiente con $m_{1}=j_{1}$ nello stato più alto; da lì le ricorrenze, che hanno coefficienti reali, danno solo numeri reali. Ballentine avverte che il fatto che risultino tutti reali <i>«is not obvious»</i>. Se non lo fossero non si perderebbe nulla di fisico, ma la matrice sarebbe unitaria e non ortogonale, e la tavola non si potrebbe leggere nei due versi con gli stessi numeri: per righe servirebbero i complessi coniugati.`},
    {q:R`Che cosa dice esattamente il teorema di Wigner-Eckart, e perché si dice che separa la geometria dalla dinamica?`,
     a:R`Che gli elementi di matrice di una componente $T^{(k)}_{q}$ di un operatore tensoriale fra stati di momento angolare sono il prodotto di un coefficiente di Clebsch-Gordan, $\langle jk;mq|j'm'\rangle$, per un elemento ridotto che non dipende da $m$, $m'$, $q$. Il coefficiente dipende solo da come il sistema è orientato rispetto all&rsquo;asse $z$, la geometria; l&rsquo;elemento ridotto contiene integrali radiali e la natura dell&rsquo;operatore, la dinamica. Conseguenza pratica: basta calcolare un elemento per conoscerli tutti, e le regole di selezione si leggono dai coefficienti. Avvertenza sulle fonti: Sakurai divide per $\sqrt{2j+1}$, Ballentine no, e gli elementi ridotti delle due fonti differiscono per quel fattore.`},
    {q:R`Due elettroni in un atomo: perché nell&rsquo;approssimazione di Russell-Saunders la base buona è quella con $L$, $S$, $J$, $M$?`,
-    a:R`Perché la hamiltoniana completa, con le interazioni relativistiche, commuta con tutte le componenti del momento angolare totale $\mathbf J$ ma non separatamente con $\mathbf L$ e $\mathbf S$. Picasso lo dice per la perturbazione $H'$: è diagonale nella base con $L$ e $S$ fissi e $J$, $J_{z}$ definiti, mentre non lo è nella base con $L_{z}$ e $S_{z}$. Gli elementi diagonali dipendono da $J$ e non da $J_{z}$, e il livello con $L$ e $S$ dati si apre nei multipletti di struttura fine, come conta Landau. Se la perturbazione fosse esattamente proporzionale a $\mathbf L\cdot\mathbf S$ varrebbe la regola degli intervalli, e per il carbonio i dati di Picasso danno $2{,}7$ invece di $2$.`},
+    a:R`Perché la hamiltoniana completa, con le interazioni relativistiche, commuta con tutte le componenti del momento angolare totale $\mathbf J$ ma non separatamente con $\mathbf L$ e $\mathbf S$. Picasso lo dice per la perturbazione $H'$: è diagonale nella base con $L$ e $S$ fissi e $J$, $J_{z}$ definiti, mentre non lo è nella base con $L_{z}$ e $S_{z}$. Gli elementi diagonali dipendono da $J$ e non da $J_{z}$, e il livello con $L$ e $S$ dati si apre nei multipletti di struttura fine, come conta Landau. Se la perturbazione fosse esattamente proporzionale a $\mathbf L\cdot\mathbf S$ varrebbe la regola degli intervalli, e per il carbonio i livelli misurati danno circa $1{,}65$ invece di $2$.`},
    {q:R`Che cosa c&rsquo;entra la rotazione di $2\pi$ con la composizione dei momenti angolari?`,
     a:R`Una rotazione di $2\pi$ moltiplica uno stato con momento $J$ per $(-1)^{2J}$. Applicata alla relazione fra le due basi, deve dare lo stesso fattore ai due membri: $(-1)^{2J}$ a sinistra, $(-1)^{2(j_{1}+j_{2})}$ a destra. Quindi $j_{1}+j_{2}+J$ è intero, la condizione (7.96) di Ballentine: comporre un intero e un semintero dà solo seminteri. È la stessa ragione per cui stati di $J$ intero e semintero non si sovrappongono mai, la regola di superselezione generata da $R(2\pi)$.`},
    {q:R`Come si riconosce in un compito che serve la composizione dei momenti angolari, se il testo non lo dice?`,
@@ -1090,7 +1117,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1099,13 +1126,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1115,7 +1142,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1132,7 +1159,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1151,7 +1178,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1161,12 +1188,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1177,8 +1204,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1187,13 +1214,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1204,7 +1231,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1213,12 +1240,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1259,7 +1286,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

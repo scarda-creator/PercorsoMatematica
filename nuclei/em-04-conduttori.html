@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -268,7 +297,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -781,7 +810,7 @@ CONTROLLO*/
    $$C=\frac{\varepsilon_0A}{d}.$$
    Il campo è uniforme solo se $d\ll\sqrt A$: gli <b>effetti di bordo</b> si trascurano, ed è l&rsquo;unica approssimazione di tutta la tappa.</p>`},
    {label:'Cilindrico', body:R`
-   <p>Due cilindri coassiali di raggi $R_1<R_2$ e lunghezza $L\gg R_2$. Gauss con una superficie cilindrica dà $E(r)=\frac{Q}{2\pi\varepsilon_0Lr}$, e integrando da $R_1$ a $R_2$:
+   <p>Due cilindri coassiali di raggi $R_1\lt R_2$ e lunghezza $L\gg R_2$. Gauss con una superficie cilindrica dà $E(r)=\frac{Q}{2\pi\varepsilon_0Lr}$, e integrando da $R_1$ a $R_2$:
    $$\Delta V=\frac{Q}{2\pi\varepsilon_0L}\ln\frac{R_2}{R_1}\quad\Longrightarrow\quad C=\frac{2\pi\varepsilon_0L}{\ln(R_2/R_1)}.$$
    <b>Il logaritmo è la firma della simmetria cilindrica</b> e torna in ogni esercizio con fili e cavi coassiali.</p>
    <p>Bettini lascia come esercizio (§2.7) il controllo che vale la pena fare una volta: per armature vicine, $h=R_2-R_1\ll R_1$, si sviluppa il logaritmo,
@@ -829,7 +858,7 @@ CONTROLLO*/
   $$U_{\text{est}}=\frac{q^{2}}{8\pi\varepsilon_0R_3},$$
   che è $q^{2}/2C_3$ con $C_3=4\pi\varepsilon_0R_3$ la capacità del conduttore sferico isolato di raggio $R_3$. <b>Ogni regione in cui il campo è diverso da zero porta la sua quota</b>, e l&rsquo;energia totale è la somma: è la ragione per cui la domanda «il guscio è a terra o isolato?» cambia l&rsquo;energia e non solo le cariche.</p>`},
   {t:'prosa', title:'La lastra conduttrice infilata nel condensatore: il risultato che non dipende da dove la metti', tag:'esame', html:R`
-  <p>Questo esperimento <b>Mazzoldi</b> lo usa a p. 127 come introduzione ai dielettrici, ma è un risultato di soli conduttori e cade negli scritti con il dielettrico sostituito dal metallo. Un condensatore piano di armature $\Sigma$ e distanza $h$ è caricato con carica $q_0$ e poi <b>isolato</b>, così che $q_0$ e quindi $E_0=\sigma_0/\varepsilon_0$ restino fissi. Si infila fra le armature, parallelamente a esse e <b>senza toccarle</b>, una lastra conduttrice neutra di spessore $s<h$.</p>
+  <p>Questo esperimento <b>Mazzoldi</b> lo usa a p. 127 come introduzione ai dielettrici, ma è un risultato di soli conduttori e cade negli scritti con il dielettrico sostituito dal metallo. Un condensatore piano di armature $\Sigma$ e distanza $h$ è caricato con carica $q_0$ e poi <b>isolato</b>, così che $q_0$ e quindi $E_0=\sigma_0/\varepsilon_0$ restino fissi. Si infila fra le armature, parallelamente a esse e <b>senza toccarle</b>, una lastra conduttrice neutra di spessore $s\lt h$.</p>
   <p>Sulle due facce della lastra compaiono per induzione completa due densità $\pm\sigma_0$, di segno tale da annullare il campo al suo interno — è l&rsquo;unica cosa che la lastra può fare, perché è un conduttore in equilibrio. Fuori dalla lastra invece il campo resta <b>identico</b>: le cariche indotte sono uguali e opposte a quelle delle armature affacciate, e il loro contributo esterno si cancella. Quindi la differenza di potenziale è l&rsquo;integrale di $E_0$ sul solo spessore <i>non occupato</i>:
   $$\Delta V=E_0\,(h-s),$$
   e la capacità sale a
@@ -1004,7 +1033,7 @@ CONTROLLO*/
   <p>Questo è anche il punto in cui i quattro libri si separano. <b>Lacava</b> dedica alla sfera i §§3.3-3.4 e li svolge per intero, con tutte e quattro le varianti (sfera a terra, isolata e scarica, isolata e carica, a potenziale fissato) e poi con la sfera immersa in un campo uniforme. <b>Griffiths</b> la tratta come Esempio 3.2 e aggiunge l&rsquo;osservazione epistemologica che vale la pena citare. <b>Mazzoldi</b> la nomina e la lascia agli esercizi. <b>Bettini</b> la cita nell&rsquo;elenco delle cose da sapere e non la svolge. Qui si cuce la trattazione di Lacava con il commento di Griffiths.</p>`},
   {t:'reveal', title:'La carica puntiforme davanti a una sfera a terra', tag:'costruzione', steps:[
    {label:'Il conto diretto, e cosa lo fa chiudere', body:R`
-   <p>Una carica $q$ sta a distanza $a$ dal centro di una sfera conduttrice di raggio $R<a$, <b>messa a terra</b>. Per simmetria l&rsquo;immagine va cercata sulla retta che unisce $q$ al centro, a distanza $b$ dal centro, con carica $q'$ da determinare. La condizione è che il potenziale dei due punti si annulli <i>su tutta</i> la superficie sferica.</p>
+   <p>Una carica $q$ sta a distanza $a$ dal centro di una sfera conduttrice di raggio $R\lt a$, <b>messa a terra</b>. Per simmetria l&rsquo;immagine va cercata sulla retta che unisce $q$ al centro, a distanza $b$ dal centro, con carica $q'$ da determinare. La condizione è che il potenziale dei due punti si annulli <i>su tutta</i> la superficie sferica.</p>
    <p>Lacava imposta il conto con il teorema del coseno. Detto $\theta$ l&rsquo;angolo fra la direzione di $q$ e il punto considerato sulla sfera, le due distanze sono $R_1=\sqrt{a^{2}+R^{2}-2aR\cos\theta}$ e $R_2=\sqrt{R^{2}+b^{2}-2bR\cos\theta}$. Imponendo $V=0$ e ponendo $q'=-yq$, cioè $yR_1=R_2$, si eleva al quadrato e si raccoglie: resta un&rsquo;espressione costante da una parte e un multiplo di $\cos\theta$ dall&rsquo;altra.</p>
    <p><b>Qui sta il momento in cui il metodo funziona o non funziona</b>, e vale la pena fermarsi: la relazione deve valere <i>per ogni</i> valore di $\cos\theta$, perché il potenziale deve annullarsi su tutta la sfera e non in qualche punto. Due espressioni che dipendono da $\cos\theta$ in modo diverso possono coincidere per ogni $\cos\theta$ solo se <b>entrambi i coefficienti sono nulli separatamente</b>. Si ottengono così <i>due</i> equazioni per le <i>due</i> incognite $y$ e $b$:
    $$y^{2}a^{2}+y^{2}R^{2}-R^{2}-b^{2}=0,\qquad y^{2}a-b=0.$$
@@ -1070,7 +1099,7 @@ CONTROLLO*/
    leggi:R`<b>Nella figura di sinistra ci sono tre cose da vedere.</b> Primo: la circonferenza rossa è la superficie del conduttore, dove $V$ vale zero, e <b>le equipotenziali vicine le si avvolgono attorno</b> invece di attraversarla — è questo che significa «condizione al contorno soddisfatta». Il livello zero stesso non è tracciato: coincide con la sfera e con il piano equatoriale, dove il disegno è già marcato in rosso. Secondo: lontano dalla sfera le equipotenziali tornano <b>rette parallele equispaziate</b>, perché il termine $R^{3}/r^{2}$ muore come $1/r^{2}$ e resta solo $-E_0z$: la perturbazione prodotta da un conduttore è locale, e già a due o tre raggi è quasi invisibile. Terzo: <b>le equipotenziali si infittiscono ai poli</b> e si allargano all&rsquo;equatore, e l&rsquo;infittirsi delle equipotenziali <i>è</i> il campo più intenso — il fattore $3$ si vede, non si ricorda.<br><br>
    <b>Nella figura di destra si legge il teorema di Coulomb.</b> Le frecce hanno tutte la stessa lunghezza — il motore le normalizza — e l&rsquo;intensità è nel <b>colore</b>: le frecce vicino ai poli passano alla tinta chiara perché lì il modulo supera il valore di soglia, mentre nel campo lontano restano scure a $E_0$. Quello che si legge nella direzione, invece, è il risultato: le frecce arrivano sulla sfera <b>ad angolo retto</b>, in ogni punto, che è la conseguenza (3) della tappa 01 disegnata. All&rsquo;equatore la freccia <b>sparisce</b>, perché il campo è esattamente nullo e il motore non disegna vettori nulli — e lì, dove il campo superficiale è nullo, è nulla anche la densità di carica, coerentemente con $\sigma\propto\cos\theta$. Si vede anche <i>come</i> le linee si riorganizzano: venendo da sinistra si piegano verso la sfera, la toccano perpendicolarmente, ed escono dall&rsquo;altra parte raddrizzandosi. <b>Il controllo che la figura rende immediato</b>: se in un tuo disegno una linea di campo tocca il conduttore obliquamente, la soluzione è sbagliata — e nessun conto serve per accorgersene.`},
   {t:'prosa', title:'Il filo e il cilindro: la stessa legge in due dimensioni', tag:'estensione', html:R`
-  <p>Lacava chiude il capitolo (§3.5) con il caso bidimensionale, e vale la pena vederlo perché mostra che l&rsquo;inversione non era una proprietà della sfera. Un filo indefinito con densità lineare $\lambda$ è parallelo, a distanza $d$ dall&rsquo;asse, a un cilindro conduttore indefinito di raggio $R<d$ che porta densità $-\lambda$. Si cerca un <b>filo immagine</b> di densità $-\lambda$ a distanza $x$ dall&rsquo;asse, dentro il cilindro.</p>
+  <p>Lacava chiude il capitolo (§3.5) con il caso bidimensionale, e vale la pena vederlo perché mostra che l&rsquo;inversione non era una proprietà della sfera. Un filo indefinito con densità lineare $\lambda$ è parallelo, a distanza $d$ dall&rsquo;asse, a un cilindro conduttore indefinito di raggio $R\lt d$ che porta densità $-\lambda$. Si cerca un <b>filo immagine</b> di densità $-\lambda$ a distanza $x$ dall&rsquo;asse, dentro il cilindro.</p>
   <p>Il potenziale di due fili opposti, misurato rispetto al piano mediano dove si annulla, è
   $$V(r,\theta)=-\frac{\lambda}{2\pi\varepsilon_0}\ln\frac{r_1}{r_2},$$
   con $r_1$ e $r_2$ le distanze dai due fili. La condizione da imporre è che la superficie laterale del cilindro sia equipotenziale, cioè che la componente tangente $E_\theta$ si annulli per $r=R$ a ogni $\theta$; il conto dà l&rsquo;equazione $[R^{2}+x^{2}]d-[R^{2}+d^{2}]x=0$, con la soluzione banale $x=d$ e quella vera
@@ -1087,7 +1116,7 @@ CONTROLLO*/
    testo:R`Una sfera conduttrice di raggio $R_1$ porta carica $Q$. È circondata da un guscio conduttore fra $R_2$ e $R_3$, <b>messo a terra</b>. Determinare: le cariche su tutte le superfici, il campo in ogni regione, il potenziale della sfera interna, e la capacità del sistema.`,
    steps:[
     {label:'Le cariche', body:R`<p>Faccia interna del guscio ($R_2$): per induzione completa, $-Q$. Faccia esterna ($R_3$): il guscio è <b>a terra</b>, quindi non deve conservare la carica — e poiché per $r>R_3$ il campo deve essere nullo (altrimenti il potenziale non potrebbe valere zero sia su $R_3$ sia all&rsquo;infinito), la carica racchiusa totale è nulla: sulla faccia esterna resta <b>zero</b>.</p>`},
-    {label:'Il campo', body:R`<p>$E=0$ per $r<R_1$ (dentro il metallo); $E=\frac{Q}{4\pi\varepsilon_0r^2}$ per $R_1<r<R_2$; $E=0$ nel guscio e <b>anche per $r>R_3$</b>. Il sistema, visto da fuori, è invisibile: è la messa a terra che lo rende tale.</p>`},
+    {label:'Il campo', body:R`<p>$E=0$ per $r\lt R_1$ (dentro il metallo); $E=\frac{Q}{4\pi\varepsilon_0r^2}$ per $R_1\lt r\lt R_2$; $E=0$ nel guscio e <b>anche per $r>R_3$</b>. Il sistema, visto da fuori, è invisibile: è la messa a terra che lo rende tale.</p>`},
     {label:'Potenziale e capacita', body:R`<p>Partendo da $V(R_2)=0$: $V(R_1)=\frac{Q}{4\pi\varepsilon_0}\left(\frac1{R_1}-\frac1{R_2}\right)$. Quindi $C=Q/V(R_1)=\frac{4\pi\varepsilon_0R_1R_2}{R_2-R_1}$: <b>è il condensatore sferico</b>, e $R_3$ non compare. Il guscio esterno a terra ha reso il sistema un condensatore fra $R_1$ e $R_2$, punto.</p>`}
    ]},
   {t:'esercizio', title:'Il condensatore che cambia: isolato o collegato',
@@ -1127,7 +1156,7 @@ CONTROLLO*/
    ]},
   {t:'esercizio', title:'Carica davanti a una sfera a terra: carica indotta e lavoro di estrazione',
    src:'forma composita da Lacava §3.3 e Griffiths es. 3.2 / prob. 3.7',
-   testo:R`Una carica $q$ è posta a distanza $a$ dal centro di una sfera conduttrice di raggio $R<a$ messa a terra. Determinare: la carica totale indotta sulla sfera, la forza fra carica e sfera, e il lavoro che serve per portare la carica all'infinito.`,
+   testo:R`Una carica $q$ è posta a distanza $a$ dal centro di una sfera conduttrice di raggio $R\lt a$ messa a terra. Determinare: la carica totale indotta sulla sfera, la forza fra carica e sfera, e il lavoro che serve per portare la carica all'infinito.`,
    steps:[
     {label:'Carica indotta e forza', body:R`<p>L&rsquo;immagine è $q'=-qR/a$ a distanza $R^{2}/a$ dal centro, e la <b>carica totale indotta sulla sfera è esattamente $q'$</b>: la sfera a terra assume la carica che serve a mantenere nullo il potenziale, e quella carica è, per il teorema di unicità, la stessa dell&rsquo;immagine che riproduce il campo esterno. <b>Nota che non è $-q$</b>: l&rsquo;induzione non è completa, e la frazione intercettata è $R/a$. La forza è attrattiva e vale $\dfrac{q^{2}Ra}{4\pi\varepsilon_0(a^{2}-R^{2})^{2}}$.</p>`},
     {label:'Il lavoro, e il fattore un mezzo che ritorna', body:R`<p>Si integra la forza da $a$ all&rsquo;infinito, opponendosi all&rsquo;attrazione:
@@ -1173,7 +1202,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1182,13 +1211,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1198,7 +1227,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1215,7 +1244,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1234,7 +1263,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1244,12 +1273,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1260,8 +1289,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1270,13 +1299,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1287,7 +1316,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1296,12 +1325,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1342,7 +1371,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

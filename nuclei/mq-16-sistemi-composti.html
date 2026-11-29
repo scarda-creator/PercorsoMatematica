@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -277,7 +306,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -376,1402 +405,189 @@ MOVIMENTO*/
 
 /*CONTROLLO
 [
- {
-  "tipo": "uguale",
-  "sinistra": "kronecker_product(Matrix([1,I]),Matrix([1,1]))",
-  "vale": "Matrix([1,1,I,I])",
-  "dove": "01",
-  "appare": "u\\otimes w=(1,1,i,i)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "kronecker_product(Matrix([2,1]),Matrix([3,-1]))",
-  "vale": "Matrix([6,-2,3,-1])",
-  "dove": "01",
-  "appare": "v\\otimes z=(6,-2,3,-1)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(kronecker_product(Matrix([1,I]),Matrix([1,1])).H*kronecker_product(Matrix([2,1]),Matrix([3,-1])))[0,0]",
-  "vale": "4-2*I",
-  "dove": "01",
-  "appare": "=6-2-3i+i=4-2i"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(Matrix([1,I]).H*Matrix([2,1]))[0,0]*(Matrix([1,1]).H*Matrix([3,-1]))[0,0]",
-  "vale": "4-2*I",
-  "dove": "01",
-  "appare": "(2-i)\\cdot2"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(kronecker_product(a*Matrix([u1,u2])+b*Matrix([v1,v2]),Matrix([w1,w2]))-a*kronecker_product(Matrix([u1,u2]),Matrix([w1,w2]))-b*kronecker_product(Matrix([v1,v2]),Matrix([w1,w2])))",
-  "vale": "Matrix([0,0,0,0])",
-  "dove": "01",
-  "appare": "=\\alpha\\,|u\\rangle\\otimes|w\\rangle+\\beta\\,|v\\rangle\\otimes|w\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "2**10-2*10",
-  "vale": "1004",
-  "dove": "01",
-  "appare": "a $N=10$ vale $1024$ contro $20$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(kronecker_product(Matrix([[o1,o2],[o3,o4]]),Matrix([[g1,g2],[g3,g4]]))*kronecker_product(Matrix([[t1,t2],[t3,t4]]),Matrix([[l1,l2],[l3,l4]]))-kronecker_product(Matrix([[o1,o2],[o3,o4]])*Matrix([[t1,t2],[t3,t4]]),Matrix([[g1,g2],[g3,g4]])*Matrix([[l1,l2],[l3,l4]])))",
-  "vale": "zeros(4,4)",
-  "dove": "02",
-  "appare": "=(\\Omega\\theta)\\otimes(\\Gamma\\Lambda)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(kronecker_product(Matrix([[o1,o2],[o3,o4]]),eye(2))*kronecker_product(eye(2),Matrix([[l1,l2],[l3,l4]]))-kronecker_product(eye(2),Matrix([[l1,l2],[l3,l4]]))*kronecker_product(Matrix([[o1,o2],[o3,o4]]),eye(2)))",
-  "vale": "zeros(4,4)",
-  "dove": "02",
-  "appare": "\\mathbb 1\\otimes\\Lambda\\,]=0"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2,b5],[b3,b4,b6],[b7,b8,b9]])).trace()",
-  "vale": "(a1+a4)*(b1+b4+b9)",
-  "dove": "02",
-  "appare": "\\mathrm{Tr}(A\\otimes B)=\\mathrm{Tr}A\\,\\mathrm{Tr}B"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(((kronecker_product(-I*a*Matrix([[1,0],[0,-1]]),eye(2))+kronecker_product(eye(2),-I*b*Matrix([[0,1],[1,0]]))).exp()-kronecker_product((-I*a*Matrix([[1,0],[0,-1]])).exp(),(-I*b*Matrix([[0,1],[1,0]])).exp())).rewrite(cos))",
-  "vale": "zeros(4,4)",
-  "ipotesi": {
-   "a": "real",
-   "b": "real"
-  },
-  "dove": "02",
-  "appare": "e^{A\\otimes\\mathbb 1+\\mathbb 1\\otimes B}=e^{A}\\otimes e^{B}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((P1+P2)**2/(2*M))",
-  "vale": "(P1**2+P2**2+2*P1*P2)/(2*M)",
-  "dove": "02",
-  "appare": "=\\frac{P_{1}^{2}+P_{2}^{2}+2P_{1}P_{2}}{2M}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))+kronecker_product(eye(2),Matrix([[1,0],[0,-1]]))",
-  "vale": "diag(2,0,0,-2)",
-  "dove": "02",
-  "appare": "=\\mathrm{diag}(2,0,0,-2)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "kronecker_product(Matrix([[0,1],[1,0]]),Matrix([[0,1],[1,0]]))+kronecker_product(Matrix([[0,-I],[I,0]]),Matrix([[0,-I],[I,0]]))+kronecker_product(Matrix([[1,0],[0,-1]]),Matrix([[1,0],[0,-1]]))",
-  "vale": "Matrix([[1,0,0,0],[0,-1,2,0],[0,2,-1,0],[0,0,0,1]])",
-  "dove": "02",
-  "appare": "\\begin{pmatrix}1&0&0&0\\\\0&-1&2&0\\\\0&2&-1&0\\\\0&0&0&1\\end{pmatrix}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[1,0,0,0],[0,-1,2,0],[0,2,-1,0],[0,0,0,1]]).eigenvals()=={1:3,-3:1}",
-  "vale": "True",
-  "dove": "02",
-  "appare": "I suoi autovalori sono $1$ tre volte e $-3$ una volta"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[1,0,0,0],[0,-1,2,0],[0,2,-1,0],[0,0,0,1]])*Matrix([0,1,-1,0])",
-  "vale": "-3*Matrix([0,1,-1,0])",
-  "dove": "02",
-  "appare": "(|{+}{-}\\rangle\\pm|{-}{+}\\rangle)/\\sqrt2"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*(0*(0+1)-2*Rational(1,2)*Rational(3,2))",
-  "vale": "-Rational(3,4)",
-  "dove": "02",
-  "appare": "-\\tfrac34\\hbar^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(kronecker_product(Matrix([[0,1],[1,0]])/2,Matrix([[0,1],[1,0]])/2)+kronecker_product(Matrix([[0,-I],[I,0]])/2,Matrix([[0,-I],[I,0]])/2)+kronecker_product(Matrix([[1,0],[0,-1]])/2,Matrix([[1,0],[0,-1]])/2))-(kronecker_product(Matrix([[0,1],[1,0]]),Matrix([[0,1],[1,0]]))+kronecker_product(Matrix([[0,-I],[I,0]]),Matrix([[0,-I],[I,0]]))+kronecker_product(Matrix([[1,0],[0,-1]]),Matrix([[1,0],[0,-1]])))/4",
-  "vale": "zeros(4,4)",
-  "dove": "02",
-  "appare": "\\tfrac{\\hbar^{2}}{4}\\sum_{k}\\sigma_{k}\\otimes\\sigma_{k}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(((kronecker_product(Matrix([[0,1],[1,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,1],[1,0]])/2))**2+(kronecker_product(Matrix([[0,-I],[I,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,-I],[I,0]])/2))**2+(kronecker_product(Matrix([[1,0],[0,-1]])/2,eye(2))+kronecker_product(eye(2),Matrix([[1,0],[0,-1]])/2))**2-Rational(3,2)*eye(4))/2-(kronecker_product(Matrix([[0,1],[1,0]])/2,Matrix([[0,1],[1,0]])/2)+kronecker_product(Matrix([[0,-I],[I,0]])/2,Matrix([[0,-I],[I,0]])/2)+kronecker_product(Matrix([[1,0],[0,-1]])/2,Matrix([[1,0],[0,-1]])/2)))",
-  "vale": "zeros(4,4)",
-  "dove": "02",
-  "appare": "\\tfrac12(S^{2}-S_{1}^{2}-S_{2}^{2})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(a1*b1*a2*b2-a1*b2*a2*b1)",
-  "vale": "0",
-  "dove": "03",
-  "appare": "a_{1}b_{1}a_{2}b_{2}-a_{1}b_{2}a_{2}b_{1}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[1,1],[1,1]])/2-(Matrix([1,1])/sqrt(2))*(Matrix([[1,1]])/sqrt(2))",
-  "vale": "zeros(2,2)",
-  "dove": "03",
-  "appare": "\\tfrac{1}{\\sqrt2}(|+\\rangle+|-\\rangle)\\otimes\\tfrac{1}{\\sqrt2}(|+\\rangle+|-\\rangle)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[0,1/sqrt(2)],[-1/sqrt(2),0]]).det()",
-  "vale": "Rational(1,2)",
-  "dove": "03",
-  "appare": "=\\tfrac12\\ne0"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,3]],[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,3]]])",
-  "vale": "eye(2)/2",
-  "dove": "03",
-  "appare": "=\\tfrac12\\mathbb 1"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(Matrix([[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,3]],[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,3]]])**2).trace()",
-  "vale": "Rational(1,2)",
-  "dove": "03",
-  "appare": "\\mathrm{Tr}\\,(\\rho^{(1)})^{2}=\\tfrac12"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[((diag(1,0,0,0)+diag(0,0,0,1))/2)[0,0]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[1,1],((diag(1,0,0,0)+diag(0,0,0,1))/2)[0,2]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[1,3]],[((diag(1,0,0,0)+diag(0,0,0,1))/2)[2,0]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[3,1],((diag(1,0,0,0)+diag(0,0,0,1))/2)[2,2]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[3,3]]])",
-  "vale": "eye(2)/2",
-  "dove": "03",
-  "appare": "ha anch&rsquo;essa le parti non polarizzate"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((pi**Rational(-1,4)*exp(-x1**2/2)*pi**Rational(-1,4)*sqrt(2)*x2*exp(-x2**2/2)+pi**Rational(-1,4)*sqrt(2)*x1*exp(-x1**2/2)*pi**Rational(-1,4)*exp(-x2**2/2))/sqrt(2)-pi**Rational(-1,2)*(x1+x2)*exp(-(x1**2+x2**2)/2))",
-  "vale": "0",
-  "ipotesi": {
-   "x1": "real",
-   "x2": "real"
-  },
-  "dove": "03",
-  "appare": "\\pi^{-1/2}(x_{1}+x_{2})\\,e^{-(x_{1}^{2}+x_{2}^{2})/2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate((x1+x2)**2*exp(-x2**2),(x2,-oo,oo))",
-  "vale": "sqrt(pi)*(x1**2+Rational(1,2))",
-  "ipotesi": {
-   "x1": "real",
-   "x2": "real"
-  },
-  "dove": "03",
-  "appare": "\\sqrt\\pi\\,(x_{1}^{2}+\\tfrac12)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(integrate(cos(p+q*y),(y,-w/2,w/2))/w-cos(p)*sin(q*w/2)/(q*w/2))",
-  "vale": "0",
-  "ipotesi": {
-   "p": "real",
-   "q": "positive",
-   "w": "positive",
-   "y": "real"
-  },
-  "dove": "03",
-  "appare": "=\\cos\\phi\\,\\frac{\\sin(qw/2)}{qw/2}"
- },
- {
-  "tipo": "numero",
-  "espr": "sin(pi/2)/(pi/2)",
-  "vale": "0.64",
-  "dove": "03",
-  "appare": "2/\\pi\\approx0{,}64"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(expand((exp(I*(ka*x1+kb*x2))+exp(I*(kc*x1+kd*x2)))*(exp(-I*(ka*x1+kb*x2))+exp(-I*(kc*x1+kd*x2)))).rewrite(cos))",
-  "vale": "2+2*cos((ka-kc)*x1+(kb-kd)*x2)",
-  "ipotesi": {
-   "ka": "real",
-   "kb": "real",
-   "kc": "real",
-   "kd": "real",
-   "x1": "real",
-   "x2": "real"
-  },
-  "dove": "03",
-  "appare": "\\propto1+\\cos\\big[(k_{a}-k_{a'})\\cdot x_{1}+(k_{b}-k_{b'})\\cdot x_{2}\\big]"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "kronecker_product(Matrix([a1,a2]),Matrix([b1,b2]))",
-  "vale": "Matrix([a1*b1,a1*b2,a2*b1,a2*b2])",
-  "dove": "03",
-  "appare": "=|A\\rangle|B\\rangle,"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(((Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))*kronecker_product(Matrix([[s1,s2],[s3,s4]]),eye(2))).trace()-(Matrix([[(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[0,0]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[1,1],(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[0,2]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[1,3]],[(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[2,0]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[3,1],(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[2,2]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[3,3]]])*Matrix([[s1,s2],[s3,s4]])).trace())",
-  "vale": "0",
-  "dove": "03",
-  "appare": "=\\mathrm{Tr}^{(1)}\\big(\\rho^{(1)}R^{(1)}\\big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(Matrix([[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[0,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[1,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[0,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[1,3]],[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[2,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[3,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[2,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[3,3]]])-Matrix([[a1,a2],[a3,a4]])*(b1+b4))",
-  "vale": "zeros(2,2)",
-  "dove": "03",
-  "appare": "=\\mathrm{Tr}^{(2)}\\rho"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))*kronecker_product(Matrix([[s1,s2],[s3,s4]]),Matrix([[t1,t2],[t3,t4]]))).trace()-(Matrix([[a1,a2],[a3,a4]])*Matrix([[s1,s2],[s3,s4]])).trace()*(Matrix([[b1,b2],[b3,b4]])*Matrix([[t1,t2],[t3,t4]])).trace())",
-  "vale": "0",
-  "dove": "03",
-  "appare": "=\\langle R^{(1)}\\rangle\\langle R^{(2)}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "kronecker_product(diag(e1,e2),eye(2))+kronecker_product(eye(2),diag(f1,f2))",
-  "vale": "diag(e1+f1,e1+f2,e2+f1,e2+f2)",
-  "dove": "04",
-  "appare": "=(E_{1}+E_{2})\\,|E_{1}\\rangle\\otimes|E_{2}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(-hbar**2/(2*m1)*diff(sin(k1*x1)*sin(k2*x2),x1,2)-hbar**2/(2*m2)*diff(sin(k1*x1)*sin(k2*x2),x2,2)-(hbar**2*k1**2/(2*m1)+hbar**2*k2**2/(2*m2))*sin(k1*x1)*sin(k2*x2))",
-  "vale": "0",
-  "dove": "04",
-  "appare": "\\psi=E\\,\\psi,"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((Matrix([[u1,u2],[u3,u4]])*Matrix([[c1,c2],[c3,c4]])*Matrix([[v1,v2],[v3,v4]]).T).det()-Matrix([[u1,u2],[u3,u4]]).det()*Matrix([[v1,v2],[v3,v4]]).det()*Matrix([[c1,c2],[c3,c4]]).det())",
-  "vale": "0",
-  "dove": "04",
-  "appare": "\\det c\\to\\det u_{1}\\det u_{2}\\det c"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(kronecker_product(Matrix([[0,1],[1,0]])*a,eye(2))*kronecker_product(eye(2),Matrix([[1,0],[0,-1]])*b)-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])*b)*kronecker_product(Matrix([[0,1],[1,0]])*a,eye(2)))",
-  "vale": "zeros(4,4)",
-  "dove": "04",
-  "appare": "=e^{-iH_{1}t/\\hbar}\\otimes e^{-iH_{2}t/\\hbar}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*sin(3*pi*x/L)**2,(x,0,L))",
-  "vale": "1",
-  "ipotesi": {
-   "L": "positive"
-  },
-  "dove": "04",
-  "appare": "ciascuno uguale a uno"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(-hbar**2/(2*m)*(diff(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L),x,2)+diff(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L),y,2)+diff(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L),z,2))/(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L)))",
-  "vale": "hbar**2*pi**2/(2*m*L**2)*(n1**2+n2**2+n3**2)",
-  "dove": "04",
-  "appare": "=\\frac{\\hbar^{2}\\pi^{2}}{2mL^{2}}\\big(n_{1}^{2}+n_{2}^{2}+n_{3}^{2}\\big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(3**2+3**2+3**2)-(5**2+1**2+1**2)",
-  "vale": "0",
-  "dove": "04",
-  "appare": "$3^{2}+3^{2}+3^{2}$ e $5^{2}+1^{2}+1^{2}$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Sum(Sum(floor(sqrt(Max(0,100-a**2-b**2))),(a,1,10)),(b,1,10)).doit()",
-  "vale": "410",
-  "ipotesi": {
-   "a": "integer",
-   "b": "integer"
-  },
-  "dove": "04",
-  "appare": "dà $410$ stati"
- },
- {
-  "tipo": "numero",
-  "espr": "pi/6*100**Rational(3,2)",
-  "vale": "524",
-  "dove": "04",
-  "appare": "circa $524$"
- },
- {
-  "tipo": "numero",
-  "espr": "pi/6*100**Rational(3,2)-3*pi/8*100",
-  "vale": "406",
-  "dove": "04",
-  "appare": "circa $406$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Sum(Sum(floor(sqrt(Max(0,900-a**2-b**2))),(a,1,30)),(b,1,30)).doit()",
-  "vale": "13100",
-  "ipotesi": {
-   "a": "integer",
-   "b": "integer"
-  },
-  "dove": "04",
-  "appare": "dà $13100$"
- },
- {
-  "tipo": "numero",
-  "espr": "pi/6*900**Rational(3,2)-3*pi/8*900",
-  "vale": "13077",
-  "dove": "04",
-  "appare": "circa $13077$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(n1+Rational(1,2))+(n2+Rational(1,2))+(n3+Rational(1,2))",
-  "vale": "n1+n2+n3+Rational(3,2)",
-  "dove": "05",
-  "appare": "=\\big(n+\\tfrac32\\big)\\hbar\\omega,"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((-(diff((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)),x,2)+diff((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)),y,2)+diff((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)),z,2))/2+(x**2+y**2+z**2)/2*(pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))/((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))))",
-  "vale": "Rational(7,2)",
-  "dove": "05",
-  "appare": "\\psi_{n_{1}n_{2}n_{3}}(\\boldsymbol\\xi)=\\psi_{n_{1}}(\\xi_{x})\\,\\psi_{n_{2}}(\\xi_{y})\\,\\psi_{n_{3}}(\\xi_{z})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(Sum(n+1-k,(k,0,n)).doit())",
-  "vale": "(n+1)*(n+2)/2",
-  "ipotesi": {
-   "n": "integer",
-   "k": "integer"
-  },
-  "dove": "05",
-  "appare": "=\\frac{(n+1)(n+2)}{2}."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((-1)**n1*(-1)**n2*(-1)**n3-(-1)**(n1+n2+n3))",
-  "vale": "0",
-  "ipotesi": {
-   "n1": "integer",
-   "n2": "integer",
-   "n3": "integer"
-  },
-  "dove": "05",
-  "appare": "=(-1)^{n_{x}}\\times(-1)^{n_{y}}\\times(-1)^{n_{z}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((x*y*z*exp(-(x**2+y**2+z**2)/2)).subs({x:-x,y:-y,z:-z},simultaneous=True)/(x*y*z*exp(-(x**2+y**2+z**2)/2)))",
-  "vale": "-1",
-  "dove": "05",
-  "appare": "(-1)^{n_{1}+n_{2}+n_{3}}=(-1)^{n}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((-((pi**Rational(-1,4)*sqrt(2)*x*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))-I*((pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)*sqrt(2)*y*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))))/sqrt(2)/((x+I*y)*exp(-(x**2+y**2+z**2)/2)))",
-  "vale": "-pi**Rational(-3,4)",
-  "ipotesi": {
-   "x": "real",
-   "y": "real",
-   "z": "real"
-  },
-  "dove": "05",
-  "appare": "\\propto\\xi\\sin\\theta\\,e^{\\pm i\\varphi}e^{-\\xi^{2}/2},"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(-I*(x*diff((x+I*y)*exp(-(x**2+y**2)/2),y)-y*diff((x+I*y)*exp(-(x**2+y**2)/2),x))/((x+I*y)*exp(-(x**2+y**2)/2)))",
-  "vale": "1",
-  "dove": "05",
-  "appare": "dà $+\\hbar$ volte la stessa funzione"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))+(pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)/sqrt(8)*(4*y**2-2)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))+(pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)/sqrt(8)*(4*z**2-2)*exp(-z**2/2)))/sqrt(3)/((4*(x**2+y**2+z**2)-6)*exp(-(x**2+y**2+z**2)/2)))",
-  "vale": "pi**Rational(-3,4)/sqrt(24)",
-  "dove": "05",
-  "appare": "\\sim(4\\xi^{2}-6)\\,e^{-\\xi^{2}/2},"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(-(4*x**2-2)-(4*y**2-2)+2*(4*z**2-2))",
-  "vale": "4*(2*z**2-x**2-y**2)",
-  "dove": "05",
-  "appare": "2z^{2}-x^{2}-y^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((2*z**2-x**2-y**2).subs({x:r*sin(t)*cos(f),y:r*sin(t)*sin(f),z:r*cos(t)})-r**2*(3*cos(t)**2-1))",
-  "vale": "0",
-  "dove": "05",
-  "appare": "r^{2}(3\\cos^{2}\\theta-1)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))-((pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)/sqrt(8)*(4*y**2-2)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))))/2+I*((pi**Rational(-1,4)*sqrt(2)*x*exp(-x**2/2))*(pi**Rational(-1,4)*sqrt(2)*y*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))/sqrt(2)-pi**Rational(-3,4)/sqrt(2)*(x+I*y)**2*exp(-(x**2+y**2+z**2)/2))",
-  "vale": "0",
-  "dove": "05",
-  "appare": "=\\frac{|200\\rangle-|020\\rangle}{2}\\pm\\frac{i\\,|110\\rangle}{\\sqrt2},"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "factor(Sum(4*j+1,(j,0,k)).doit())",
-  "vale": "(2*k+1)*(k+1)",
-  "ipotesi": {
-   "j": "integer",
-   "k": "integer"
-  },
-  "dove": "05",
-  "appare": "=(2k+1)(k+1)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((2*k+1)*(k+1)-(2*k+1)*(2*k+2)/2)",
-  "vale": "0",
-  "dove": "05",
-  "appare": "che è proprio $(n+1)(n+2)/2$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(2*4+1)+(2*2+1)+(2*0+1)",
-  "vale": "15",
-  "dove": "05",
-  "appare": "$9+5+1=15$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(4+1)*(4+2)/2",
-  "vale": "15",
-  "dove": "05",
-  "appare": "$5\\cdot6/2=15$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**2*(2*x**2-3)**2*exp(-x**2),(x,0,oo))",
-  "vale": "Rational(3,2)*sqrt(pi)",
-  "dove": "05",
-  "appare": "=\\tfrac32\\sqrt\\pi"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(4/sqrt(pi)*x**2*exp(-x**2),(x,0,oo))+integrate(8/(3*sqrt(pi))*x**4*exp(-x**2),(x,0,oo))+integrate(16/(15*sqrt(pi))*x**6*exp(-x**2),(x,0,oo))",
-  "vale": "3",
-  "dove": "05",
-  "appare": "normalizzata a uno"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(2*x**2-3,x)==[-sqrt(6)/2,sqrt(6)/2]",
-  "vale": "True",
-  "dove": "05",
-  "appare": "un nodo in $\\xi=\\sqrt{3/2}$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "1*(m2/(m1+m2))+(-1)*(-m1/(m1+m2))",
-  "vale": "1",
-  "dove": "06",
-  "appare": "=\\frac{m_{2}+m_{1}}{m_{1}+m_{2}}\\,i\\hbar=i\\hbar,"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m1/(m1+m2))*(m2/(m1+m2))+(m2/(m1+m2))*(-m1/(m1+m2)))",
-  "vale": "0",
-  "dove": "06",
-  "appare": "=\\frac{m_{1}m_{2}-m_{2}m_{1}}{(m_{1}+m_{2})^{2}}\\,i\\hbar=0"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "1*1+(-1)*1",
-  "vale": "0",
-  "dove": "06",
-  "appare": "=(1-1)\\,i\\hbar=0"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(m1/(m1+m2)*1+m2/(m1+m2)*1)",
-  "vale": "1",
-  "dove": "06",
-  "appare": "[Q_{i},P_{j}]=i\\hbar\\delta_{ij}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(((m1/(m1+m2))*P+p)**2/(2*m1)+((m2/(m1+m2))*P-p)**2/(2*m2)-P**2/(2*(m1+m2))-p**2/(2*(m1*m2/(m1+m2))))",
-  "vale": "0",
-  "dove": "06",
-  "appare": "=\\frac{\\mathbf P^{2}}{2M}+\\frac{\\mathbf p^{2}}{2\\mu}."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m1/(m1+m2))*(p1+p2)+(m2*p1-m1*p2)/(m1+m2)-p1)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\mathbf p_{1}=\\tfrac{m_{1}}{M}\\mathbf P+\\mathbf p"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m2/(m1+m2))*(p1+p2)-(m2*p1-m1*p2)/(m1+m2)-p2)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\mathbf p_{2}=\\tfrac{m_{2}}{M}\\mathbf P-\\mathbf p"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m2*p1-m1*p2)/(m1+m2)/(m1*m2/(m1+m2))-(p1/m1-p2/m2))",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\mathbf p/\\mu=\\mathbf p_{1}/m_{1}-\\mathbf p_{2}/m_{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m1*x1+m2*x2)/(m1+m2)+(m1*m2/(m1+m2))/m1*(x1-x2)-x1)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\mathbf r_{1}=\\mathbf R+\\tfrac{\\mu}{m_{1}}\\mathbf r"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m1*x1+m2*x2)/(m1+m2)-(m1*m2/(m1+m2))/m2*(x1-x2)-x2)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\mathbf r_{2}=\\mathbf R-\\tfrac{\\mu}{m_{2}}\\mathbf r"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(m1/(m1+m2)-(m1*m2/(m1+m2))/m2)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\nabla_{1}=\\frac{\\mu}{m_{2}}\\nabla_{R}+\\nabla_{r}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(-m2/(m1+m2)+(m1*m2/(m1+m2))/m1)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\nabla_{2}=\\frac{\\mu}{m_{1}}\\nabla_{R}-\\nabla_{r}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(expand(((m1*m2/(m1+m2))/m2*dR+dr)**2/m1+((m1*m2/(m1+m2))/m1*dR-dr)**2/m2).coeff(dR).coeff(dr))",
-  "vale": "0",
-  "dove": "06",
-  "appare": "-\\tfrac{2\\mu}{m_{1}m_{2}}=0"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(((m1*m2/(m1+m2))/m2*dR+dr)**2/m1+((m1*m2/(m1+m2))/m1*dR-dr)**2/m2-dR**2/(m1+m2)-dr**2/(m1*m2/(m1+m2)))",
-  "vale": "0",
-  "dove": "06",
-  "appare": "=\\frac{1}{M}\\nabla_{R}^{2}+\\frac{1}{\\mu}\\nabla_{r}^{2}."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(Matrix([[m1/(m1+m2),m2/(m1+m2)],[1,-1]]).det())",
-  "vale": "-1",
-  "dove": "06",
-  "appare": "con determinante $-1$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m1*x*m1/(m1+x*m1))/m1-x/(1+x))",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\mu/m_{1}=x/(1+x)"
- },
- {
-  "tipo": "numero",
-  "espr": "1836.15/1837.15",
-  "vale": "0.99946",
-  "dove": "06",
-  "appare": "\\mu/m_{e}=0{,}99946"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(me/(me*mp/(me+mp))-1-me/mp)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "=m_{e}/m_{p}"
- },
- {
-  "tipo": "numero",
-  "espr": "100/1836.15",
-  "vale": "0.054",
-  "dove": "06",
-  "appare": "lo $0{,}054\\%$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((1/muH)/(1/muD)-muD/muH)",
-  "vale": "0",
-  "dove": "06",
-  "appare": "\\lambda_{H}/\\lambda_{D}=\\mu_{D}/\\mu_{H}"
- },
- {
-  "tipo": "numero",
-  "espr": "656.5*(1-(1836.15/1837.15)/(3670.48/3671.48))",
-  "vale": "0.18",
-  "dove": "06",
-  "appare": "circa $0{,}18\\ \\mathrm{nm}$"
- },
- {
-  "tipo": "numero",
-  "espr": "13.6/2",
-  "vale": "6.8",
-  "dove": "06",
-  "appare": "13{,}6/2=6{,}8\\ \\mathrm{eV}"
- },
- {
-  "tipo": "numero",
-  "espr": "206.77/(1+206.77/1836.15)",
-  "vale": "185.8",
-  "dove": "06",
-  "appare": "\\approx185{,}8"
- },
- {
-  "tipo": "numero",
-  "espr": "4/(3*10973731.57)*10**9",
-  "vale": "121.5",
-  "dove": "06",
-  "appare": "sta a $121{,}5\\ \\mathrm{nm}$"
- },
- {
-  "tipo": "numero",
-  "espr": "121.5/(206.77/(1+206.77/1836.15))",
-  "vale": "0.654",
-  "dove": "06",
-  "appare": "\\approx0{,}654\\ \\mathrm{nm}"
- },
- {
-  "tipo": "disuguaglianza",
-  "sinistra": "1-(206.77/(1+206.77/1836.15))/206.77",
-  "relazione": ">",
-  "destra": "0.1",
-  "dove": "06",
-  "appare": "è più del dieci per cento"
- },
- {
-  "tipo": "numero",
-  "espr": "1-sqrt((35/36)/(37/38))",
-  "vale": "0.000751",
-  "dove": "06",
-  "appare": "\\approx7{,}51\\times10^{-4},"
- },
- {
-  "tipo": "numero",
-  "espr": "pi**2*197.327**2/(8*469.5*4)",
-  "vale": "25.6",
-  "dove": "06",
-  "appare": "circa $25{,}6\\ \\mathrm{MeV}$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(Matrix([a1,a2,a3]).cross(Matrix([c1,c2,c3]))+Matrix([b1,b2,b3]).cross(Matrix([d1,d2,d3]))-((m1*Matrix([a1,a2,a3])+m2*Matrix([b1,b2,b3]))/(m1+m2)).cross((Matrix([c1,c2,c3])+Matrix([d1,d2,d3])))-(Matrix([a1,a2,a3])-Matrix([b1,b2,b3])).cross(((m2*Matrix([c1,c2,c3])-m1*Matrix([d1,d2,d3]))/(m1+m2))))",
-  "vale": "zeros(3,1)",
-  "dove": "07",
-  "appare": "=\\mathbf R\\times\\mathbf P+\\mathbf r\\times\\mathbf p ."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(s1*(X+x/2)+s2*(X-x/2)-((s1+s2)*X+(s1-s2)*x/2))",
-  "vale": "0",
-  "dove": "07",
-  "appare": "+(S_{1z}-S_{2z})\\,\\frac{x}{2}."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])))/2*Matrix([0,1,-1,0])/sqrt(2)",
-  "vale": "Matrix([0,1,1,0])/sqrt(2)",
-  "dove": "07",
-  "appare": "collega il singoletto al tripletto con $S_{z}=0$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(Ynm(3,2,pi-t,f+pi).expand(func=True)+Ynm(3,2,t,f).expand(func=True))",
-  "vale": "0",
-  "ipotesi": {
-   "t": "real",
-   "f": "real"
-  },
-  "dove": "07",
-  "appare": "Y_{lm}(\\pi-\\theta,\\varphi+\\pi)=(-1)^{l}Y_{lm}(\\theta,\\varphi)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(eye(4)+kronecker_product(Matrix([[0,1],[1,0]]),Matrix([[0,1],[1,0]]))+kronecker_product(Matrix([[0,-I],[I,0]]),Matrix([[0,-I],[I,0]]))+kronecker_product(Matrix([[1,0],[0,-1]]),Matrix([[1,0],[0,-1]])))/2-Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]])",
-  "vale": "zeros(4,4)",
-  "dove": "07",
-  "appare": "P_{\\rm spin}=\\tfrac12\\big(\\mathbb 1+\\boldsymbol\\sigma_{1}\\cdot\\boldsymbol\\sigma_{2}\\big),"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*(1+1)",
-  "vale": "1",
-  "dove": "07",
-  "appare": "\\tfrac12(1+1)=1"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*(1-3)",
-  "vale": "-1",
-  "dove": "07",
-  "appare": "\\tfrac12(1-3)=-1"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(-eye(9)+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1)))+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1)))**2-Matrix(9,9,[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]))",
-  "vale": "zeros(9,9)",
-  "dove": "07",
-  "appare": "P_{\\rm spin}=-\\mathbb 1+\\mathbf S_{1}\\cdot\\mathbf S_{2}+(\\mathbf S_{1}\\cdot\\mathbf S_{2})^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((-1)**l*(-1)**(t-S)/(-1)**t-(-1)**(l+S))",
-  "vale": "0",
-  "ipotesi": {
-   "l": "integer",
-   "t": "integer",
-   "S": "integer"
-  },
-  "dove": "07",
-  "appare": "\\quad\\Longleftrightarrow\\quad l+S\\ \\text{pari}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([(-1)**1*(-1)**(1-1),(-1)**0*(-1)**(1-0),(-1)**2*(-1)**(2-2),(-1)**1*(-1)**(2-1)])",
-  "vale": "Matrix([(-1)**1,(-1)**1,(-1)**2,(-1)**2])",
-  "dove": "07",
-  "appare": "=(-1)^{2s}\\quad"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([(2-cos(0))*1,(2-cos(pi))*3,(2-cos(2*pi))*6,(2-cos(3*pi))*10,(2-cos(4*pi))*15,(2-cos(5*pi))*21])",
-  "vale": "Matrix([1,9,6,30,15,63])",
-  "dove": "07",
-  "appare": "$1,9,6,30,15,63,\\dots$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([2*1*2,2*2*3,2*3*4,2*4*5,2*5*6,2*6*7])",
-  "vale": "Matrix([4,12,24,40,60,84])",
-  "dove": "07",
-  "appare": "$4,12,24,40,60,84,\\dots$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(1+9)-(4+12)",
-  "vale": "-6",
-  "dove": "07",
-  "appare": "$1+9=10$ contro $16$"
- },
- {
-  "tipo": "limite",
-  "espr": "(n**2/2+3*(n+1)**2/2)/(4*(n**2/2+(n+1)**2/2))",
-  "var": "n",
-  "a": "oo",
-  "vale": "Rational(1,2)",
-  "ipotesi": {
-   "n": "positive"
-  },
-  "dove": "07",
-  "appare": "tende a un mezzo"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "0+Rational(3,2)+2*(2+1)",
-  "vale": "Rational(15,2)",
-  "dove": "07",
-  "appare": "$\\tfrac{15}{2}\\hbar\\omega$ per $J=2$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([2+Rational(3,2)+0,1+Rational(3,2)+1*2,3+Rational(3,2)+0])",
-  "vale": "Matrix([Rational(7,2),Rational(9,2),Rational(9,2)])",
-  "dove": "07",
-  "appare": "Il quarto valore, $\\tfrac92\\hbar\\omega$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-4*Rational(1,4)",
-  "vale": "-1",
-  "dove": "08",
-  "appare": "=-\\hbar\\omega\\ \\ (S=1)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-4*(-Rational(3,4))",
-  "vale": "3",
-  "dove": "08",
-  "appare": "=3\\hbar\\omega\\ \\ (S=0)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(n+Rational(3,2))-1",
-  "vale": "n+Rational(1,2)",
-  "dove": "08",
-  "appare": "=\\Big(n+\\frac12\\Big)\\hbar\\omega\\ \\ (n\\ \\text{dispari})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(n+Rational(3,2))+3",
-  "vale": "n+Rational(9,2)",
-  "dove": "08",
-  "appare": "=\\Big(n+\\frac92\\Big)\\hbar\\omega\\ \\ (n\\ \\text{pari}),"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[1+Rational(1,2),3*2*3/2],[3+Rational(1,2),3*4*5/2],[0+Rational(9,2),1*2/2],[5+Rational(1,2),3*6*7/2],[2+Rational(9,2),3*4/2]])",
-  "vale": "Matrix([[Rational(3,2),9],[Rational(7,2),30],[Rational(9,2),1],[Rational(11,2),63],[Rational(13,2),6]])",
-  "dove": "08",
-  "appare": "poi $n=2$ con il singoletto a $\\tfrac{13}{2}\\hbar\\omega$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "3*3",
-  "vale": "9",
-  "dove": "08",
-  "appare": "$3\\cdot3=9$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "3*10",
-  "vale": "30",
-  "dove": "08",
-  "appare": "$3\\cdot10=30$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "3-(-1)",
-  "vale": "4",
-  "dove": "08",
-  "appare": "favorisce il tripletto di $4\\hbar\\omega$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([0*1+0,1*2-1,1*2+0,1*2+1,2*3-2,2*3-1,2*3+0,2*3+1,2*3+2])",
-  "vale": "Matrix([0,1,2,3,4,5,6,7,8])",
-  "dove": "08",
-  "appare": "Sono nove numeri diversi"
- },
- {
-  "tipo": "disuguaglianza",
-  "sinistra": "expand(J*(J+1)-J)",
-  "relazione": ">=",
-  "destra": "0",
-  "ipotesi": {
-   "J": "real"
-  },
-  "dove": "08",
-  "appare": "J(J+1)+M\\ge0"
- },
- {
-  "tipo": "disuguaglianza",
-  "sinistra": "Rational(3,2)+8*Rational(1,20)",
-  "relazione": "<",
-  "destra": "2",
-  "dove": "08",
-  "appare": "purché $8\\lambda\\lt\\tfrac12$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(Matrix([0,0,1,0,-1,0,1,0,0])/sqrt(3)))",
-  "vale": "zeros(9,1)",
-  "dove": "08",
-  "appare": "=\\frac{1}{\\sqrt3}\\big(|1\\rangle|-1\\rangle-|0\\rangle|0\\rangle+|-1\\rangle|1\\rangle\\big)."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))*(Matrix([0,0,1,0,-1,0,1,0,0])/sqrt(3)))",
-  "vale": "zeros(9,1)",
-  "dove": "08",
-  "appare": "la combinazione con $m_{l}+m_{s}=0$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(1/sqrt(3))**2",
-  "vale": "Rational(1,3)",
-  "dove": "08",
-  "appare": "$\\tfrac13$ ciascuna"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(integrate(integrate((x**2+y**2+z**2)*(pi**Rational(-3,4)*sqrt(2)*z*exp(-(x**2+y**2+z**2)/2))**2,(x,-oo,oo)),(y,-oo,oo)),(z,-oo,oo))",
-  "vale": "Rational(5,2)",
-  "dove": "08",
-  "appare": "=\\frac52\\,\\frac{\\hbar}{\\mu\\omega}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(5,2)/(m/2)",
-  "vale": "5/m",
-  "dove": "08",
-  "appare": "=\\frac{5\\hbar}{m\\omega}\\qquad"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "mu*w**2*((n+Rational(3,2))*hbar/(mu*w))/2",
-  "vale": "(n+Rational(3,2))*hbar*w/2",
-  "dove": "08",
-  "appare": "=\\tfrac12(n+\\tfrac32)\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(1+2*Rational(1,4))**2",
-  "vale": "Rational(9,4)",
-  "dove": "09",
-  "appare": "=\\frac94\\ \\ (S=1),"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(1+2*(-Rational(3,4)))**2",
-  "vale": "Rational(1,4)",
-  "dove": "09",
-  "appare": "=\\frac14\\ \\ (S=0)."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([2*Rational(1,4),2*(-Rational(3,4))])",
-  "vale": "Matrix([Rational(1,2),-Rational(3,2)])",
-  "dove": "09",
-  "appare": "sul singoletto $-\\tfrac32$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "2*Rational(9,4)",
-  "vale": "Rational(1,2)*3**2",
-  "dove": "09",
-  "appare": "=\\tfrac12m(3\\omega)^{2}x^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "2*Rational(1,4)",
-  "vale": "Rational(1,2)",
-  "dove": "09",
-  "appare": "=\\tfrac12m\\omega^{2}x^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((-diff((((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2)),x,2)/2+(1)**2*x**2/2*(((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2)))/(((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2)))",
-  "vale": "Rational(9,2)",
-  "dove": "09",
-  "appare": "=\\Big(n+\\frac12\\Big)\\hbar\\omega\\ \\ (n\\ \\text{pari}),"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((-diff((((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)),x,2)/2+(3)**2*x**2/2*(((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)))/(((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)))",
-  "vale": "3*(1+Rational(1,2))",
-  "dove": "09",
-  "appare": "=3\\Big(n+\\frac12\\Big)\\hbar\\omega\\ \\ (n\\ \\text{dispari}),"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(3*(2*j+Rational(3,2)))",
-  "vale": "6*j+Rational(9,2)",
-  "dove": "09",
-  "appare": "=(6j+\\tfrac92)\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(2*(3*j+2)+Rational(1,2))",
-  "vale": "6*j+Rational(9,2)",
-  "dove": "09",
-  "appare": "=6j+\\frac92 ."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(2*B-Rational(2,3),B)==[Rational(1,3)]",
-  "vale": "True",
-  "dove": "09",
-  "appare": "|b|^{2}=\\tfrac13"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "((kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])))/2)*(Matrix([0,1,-1,0])/sqrt(2))-(Matrix([0,1,1,0])/sqrt(2))",
-  "vale": "zeros(4,1)",
-  "dove": "09",
-  "appare": "=\\hbar\\,\\chi_{1,0},\\qquad"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "((kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])))/2)*(Matrix([0,1,1,0])/sqrt(2))-(Matrix([0,1,-1,0])/sqrt(2))",
-  "vale": "zeros(4,1)",
-  "dove": "09",
-  "appare": "(S_{1z}-S_{2z})\\,\\chi_{1,0}=\\hbar\\,\\chi_{0,0}."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(m*m/(m+m))/m",
-  "vale": "Rational(1,2)",
-  "ipotesi": {
-   "m": "positive"
-  },
-  "dove": "09",
-  "appare": "$x_{1}=x/2$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((Matrix([[conjugate(a),conjugate(b)]])*Matrix([[0,h*K/2],[h*K/2,0]])*Matrix([a,b]))[0,0]-h*K*re(conjugate(a)*b))",
-  "vale": "0",
-  "ipotesi": {
-   "h": "real",
-   "K": "real"
-  },
-  "dove": "09",
-  "appare": "\\langle\\hat O\\rangle=\\hbar\\,I\\,\\mathrm{Re}(a^{*}b),\\qquad"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(integrate((((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2))*x*(((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)),(x,-oo,oo)))",
-  "vale": "-9*sqrt(2)*3**Rational(1,4)/64",
-  "dove": "09",
-  "appare": "I=-\\frac{9\\sqrt2\\;3^{1/4}}{64}\\,\\ell"
- },
- {
-  "tipo": "numero",
-  "espr": "-9*sqrt(2)*3**Rational(1,4)/64",
-  "vale": "-0.2617",
-  "dove": "09",
-  "appare": "\\approx-0{,}2617\\,\\ell"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(re(sqrt(Rational(2,3))*exp(I*d)/sqrt(3))-sqrt(2)/3*cos(d))",
-  "vale": "0",
-  "ipotesi": {
-   "d": "real"
-  },
-  "dove": "09",
-  "appare": "\\mathrm{Re}(a^{*}b)=\\tfrac{\\sqrt2}{3}\\cos\\delta"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(sqrt(2)/3*(-9*sqrt(2)*3**Rational(1,4)/64))",
-  "vale": "-3*3**Rational(1,4)/32",
-  "dove": "09",
-  "appare": "=-\\frac{3\\cdot3^{1/4}}{32}\\,\\hbar\\ell"
- },
- {
-  "tipo": "numero",
-  "espr": "-3*3**Rational(1,4)/32",
-  "vale": "-0.1234",
-  "dove": "09",
-  "appare": "\\approx-0{,}1234\\,\\hbar\\sqrt{\\frac{\\hbar}{m\\omega}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "2*Rational(1,3)",
-  "vale": "Rational(2,3)",
-  "dove": "09",
-  "appare": "=\\tfrac23\\hbar^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(((kronecker_product(Matrix([[0,1],[1,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,1],[1,0]])/2))**2+(kronecker_product(Matrix([[0,-I],[I,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,-I],[I,0]])/2))**2+(kronecker_product(Matrix([[1,0],[0,-1]])/2,eye(2))+kronecker_product(eye(2),Matrix([[1,0],[0,-1]])/2))**2)*(Matrix([0,1,1,0])/sqrt(2))-2*(Matrix([0,1,1,0])/sqrt(2)))",
-  "vale": "zeros(4,1)",
-  "dove": "10",
-  "appare": "=2\\hbar^{2}\\chi ."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(integrate(sin(t)**2*sin(f)**2*sin(t),(t,0,pi)),(f,0,2*pi))",
-  "vale": "4*pi/3",
-  "dove": "10",
-  "appare": "=|A|^{2}\\cdot1\\cdot\\frac{4\\pi}{3}."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(1/sqrt(4*pi/3)-sqrt(3/(4*pi)))",
-  "vale": "0",
-  "dove": "10",
-  "appare": "A=\\sqrt{3/4\\pi}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((I*sqrt(2*pi/3)*(Ynm(1,1,t,f)+Ynm(1,-1,t,f)).expand(func=True)-sin(t)*sin(f)).rewrite(cos))",
-  "vale": "0",
-  "ipotesi": {
-   "t": "real",
-   "f": "real"
-  },
-  "dove": "10",
-  "appare": "=i\\sqrt{\\frac{2\\pi}{3}}\\,\\big(Y_{1,1}+Y_{1,-1}\\big)."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])).H*(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))*kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])))[0,0])",
-  "vale": "0",
-  "dove": "10",
-  "appare": "probabilità $\\tfrac12$ ciascuno."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])))[0,0])",
-  "vale": "4",
-  "dove": "10",
-  "appare": "è $4\\hbar^{2}$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(6*p+2*(1-p)-4,p)==[Rational(1,2)]",
-  "vale": "True",
-  "dove": "10",
-  "appare": "quindi $p=\\tfrac12$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)-2*eye(9))*kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])))[0,0]/24)",
-  "vale": "Rational(1,2)",
-  "dove": "10",
-  "appare": "il suo valor medio è $\\tfrac12$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product(Matrix([1,0,0]),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)-2*eye(9))*kronecker_product(Matrix([1,0,0]),Matrix([0,1,0])))[0,0]/24)",
-  "vale": "Rational(1,2)",
-  "dove": "10",
-  "appare": "|1\\rangle|0\\rangle=(|2,1\\rangle+|1,1\\rangle)/\\sqrt2"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*(6-2-2)",
-  "vale": "1",
-  "dove": "10",
-  "appare": "\\tfrac12(6-2-2)\\hbar^{2}=\\hbar^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*(2-2-2)",
-  "vale": "-1",
-  "dove": "10",
-  "appare": "\\tfrac12(2-2-2)\\hbar^{2}=-\\hbar^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*sqrt(2)*sqrt(2)",
-  "vale": "1",
-  "dove": "10",
-  "appare": "\\tfrac12\\cdot\\sqrt2\\hbar\\cdot\\sqrt2\\hbar=\\hbar^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1))).extract([1,3],[1,3]))",
-  "vale": "Matrix([[0,1],[1,0]])",
-  "dove": "10",
-  "appare": "\\mathbf L\\cdot\\mathbf S=\\hbar^{2}\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix},"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1))).extract([7,5],[7,5]))",
-  "vale": "Matrix([[0,1],[1,0]])",
-  "dove": "10",
-  "appare": "la stessa matrice vale nel blocco con $J_{z}=-\\hbar$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(Matrix([[0,-I*a*t],[-I*a*t,0]]).exp()*Matrix([1,0]))",
-  "vale": "Matrix([cos(a*t),-I*sin(a*t)])",
-  "ipotesi": {
-   "a": "real",
-   "t": "real"
-  },
-  "dove": "10",
-  "appare": "=\\cos(\\alpha t)\\,|1,0\\rangle-i\\sin(\\alpha t)\\,|0,1\\rangle ."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(2*Abs(-I*sin(x)/sqrt(2))**2)",
-  "vale": "sin(x)**2",
-  "ipotesi": {
-   "x": "real"
-  },
-  "dove": "10",
-  "appare": "P(L_{z}=0)=\\sin^{2}(\\alpha t),"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(Abs(cos(x)/sqrt(2))**2)",
-  "vale": "cos(x)**2/2",
-  "ipotesi": {
-   "x": "real"
-  },
-  "dove": "10",
-  "appare": "P(L_{z}=\\pm\\hbar)=\\frac{\\cos^{2}(\\alpha t)}{2},"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "sin((2*3+1)*pi/2)**2",
-  "vale": "1",
-  "dove": "10",
-  "appare": "t=(2k+1)\\pi/2\\alpha"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(sin(x+pi)**2-sin(x)**2)",
-  "vale": "0",
-  "dove": "10",
-  "appare": "Il periodo dell&rsquo;oscillazione è $\\pi/\\alpha$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(sin(x)**2+2*cos(x)**2/2)",
-  "vale": "1",
-  "dove": "10",
-  "appare": "fa uno in ogni istante"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((x**2).subs({x:r*sin(t)*sin(f)})-r**2*sin(t)**2*sin(f)**2)",
-  "vale": "0",
-  "dove": "10",
-  "appare": "y^{2}=r^{2}\\sin^{2}\\theta\\sin^{2}\\varphi"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((kronecker_product(Matrix([0,0,1]),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)-2*eye(9))*kronecker_product(Matrix([0,0,1]),Matrix([0,1,0])))[0,0]/24)",
-  "vale": "Rational(1,2)",
-  "dove": "10",
-  "appare": "(|2,-1\\rangle-|1,-1\\rangle)/\\sqrt2"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "a/h*h**2",
-  "vale": "a*h",
-  "dove": "10",
-  "appare": "=\\alpha\\hbar\\,\\sigma_{x}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((m*w**2/2*(x1**2+x2**2)+k/2*(x1-x2)**2).subs({x1:(a+b)/sqrt(2),x2:(a-b)/sqrt(2)},simultaneous=True)-(m*w**2/2*a**2+(m*w**2+2*k)/2*b**2))",
-  "vale": "0",
-  "dove": "11",
-  "appare": "+\\frac12\\big(m\\omega^{2}+2k\\big)x_{\\rm II}^{2},"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(((c+d)/sqrt(2))**2+((c-d)/sqrt(2))**2)",
-  "vale": "c**2+d**2",
-  "dove": "11",
-  "appare": "conserva la somma dei quadrati"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([(1*1+1*1)/2,(1*1+1*(-1))/2,(1*1+(-1)*(-1))/2])",
-  "vale": "Matrix([1,0,1])",
-  "dove": "11",
-  "appare": "e quindi le regole di commutazione"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m*W**2-(m*w**2+2*k)).subs(W,sqrt(w**2+2*k/m)))",
-  "vale": "0",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "k": "positive"
-  },
-  "dove": "11",
-  "appare": "\\omega_{\\rm II}=\\sqrt{\\omega^{2}+2k/m}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "sqrt(1+2*4)",
-  "vale": "3",
-  "dove": "11",
-  "appare": "A $\\kappa=4$ il rapporto è $3$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((p1+p2)**2/(2*M))",
-  "vale": "(p1**2+p2**2)/(2*M)+p1*p2/M",
-  "dove": "11",
-  "appare": "+\\frac{\\mathbf p_{1}\\cdot\\mathbf p_{2}}{M}."
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(1/(2*m)+1/(2*M)-1/(2*(m*M/(m+M))))",
-  "vale": "0",
-  "dove": "11",
-  "appare": "la trasforma in quella con la massa ridotta"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(SP-Z*(SP+SN)/(Z+NN)-(NN*SP/(Z+NN)-Z*SN/(Z+NN)))",
-  "vale": "0",
-  "dove": "11",
-  "appare": "=\\frac{eN}{A}\\sum_{p}\\mathbf r_{p}-\\frac{eZ}{A}\\sum_{n}\\mathbf r_{n},"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(sqrt(w**2+2*k/m)/w-sqrt(1+2*k/(m*w**2)))",
-  "vale": "0",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "k": "positive"
-  },
-  "dove": "11",
-  "appare": "\\omega_{\\rm II}/\\omega=\\sqrt{1+2\\kappa}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify((m1+m2)/(m1+m2))",
-  "vale": "1",
-  "dove": "12",
-  "appare": "[Q_{x},P_{x}]=\\tfrac{m_{1}+m_{2}}{M}i\\hbar=i\\hbar"
- },
- {
-  "tipo": "disuguaglianza",
-  "sinistra": "(Matrix([[Rational(1,2),0],[0,Rational(1,2)]])**2).trace()",
-  "relazione": "<",
-  "destra": "1",
-  "dove": "12",
-  "appare": "\\mathrm{Tr}(\\rho^{(1)})^{2}=\\tfrac12\\lt1"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([1*(0+1)*(0+2)/2,3*(1+1)*(1+2)/2,1*(2+1)*(2+2)/2])",
-  "vale": "Matrix([1,9,6])",
-  "dove": "12",
-  "appare": "$n=2$ solo singoletto, $6$ stati"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([4*1,4*3,4*6])",
-  "vale": "Matrix([4,12,24])",
-  "dove": "12",
-  "appare": "sarebbero $4$, $12$, $24$"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[1,1],[1,1]]).det()/4",
-  "vale": "0",
-  "dove": "12",
-  "appare": "quattro termini ma determinante nullo"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(Matrix([[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[0,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[1,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[0,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[1,3]],[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[2,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[3,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[2,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[3,3]]]))",
-  "vale": "Matrix([[a1,a2],[a3,a4]])",
-  "dove": "12",
-  "appare": "\\rho^{(1)}=\\mathrm{Tr}^{(2)}\\rho"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(sqrt(h/((m/2)*w))-sqrt(2*h/(m*w)))",
-  "vale": "0",
-  "ipotesi": {
-   "h": "positive",
-   "m": "positive",
-   "w": "positive"
-  },
-  "dove": "12",
-  "appare": "=\\sqrt{2\\hbar/m\\omega}"
- }
+ {"tipo": "uguale", "sinistra": "kronecker_product(Matrix([1,I]),Matrix([1,1]))", "vale": "Matrix([1,1,I,I])", "dove": "01", "appare": "u\\otimes w=(1,1,i,i)"},
+ {"tipo": "uguale", "sinistra": "kronecker_product(Matrix([2,1]),Matrix([3,-1]))", "vale": "Matrix([6,-2,3,-1])", "dove": "01", "appare": "v\\otimes z=(6,-2,3,-1)"},
+ {"tipo": "uguale", "sinistra": "(kronecker_product(Matrix([1,I]),Matrix([1,1])).H*kronecker_product(Matrix([2,1]),Matrix([3,-1])))[0,0]", "vale": "4-2*I", "dove": "01", "appare": "=6-2-3i+i=4-2i"},
+ {"tipo": "uguale", "sinistra": "(Matrix([1,I]).H*Matrix([2,1]))[0,0]*(Matrix([1,1]).H*Matrix([3,-1]))[0,0]", "vale": "4-2*I", "dove": "01", "appare": "(2-i)\\cdot2"},
+ {"tipo": "uguale", "sinistra": "expand(kronecker_product(a*Matrix([u1,u2])+b*Matrix([v1,v2]),Matrix([w1,w2]))-a*kronecker_product(Matrix([u1,u2]),Matrix([w1,w2]))-b*kronecker_product(Matrix([v1,v2]),Matrix([w1,w2])))", "vale": "Matrix([0,0,0,0])", "dove": "01", "appare": "=\\alpha\\,|u\\rangle\\otimes|w\\rangle+\\beta\\,|v\\rangle\\otimes|w\\rangle"},
+ {"tipo": "uguale", "sinistra": "2**10-2*10", "vale": "1004", "dove": "01", "appare": "a $N=10$ vale $1024$ contro $20$"},
+ {"tipo": "uguale", "sinistra": "expand(kronecker_product(Matrix([[o1,o2],[o3,o4]]),Matrix([[g1,g2],[g3,g4]]))*kronecker_product(Matrix([[t1,t2],[t3,t4]]),Matrix([[l1,l2],[l3,l4]]))-kronecker_product(Matrix([[o1,o2],[o3,o4]])*Matrix([[t1,t2],[t3,t4]]),Matrix([[g1,g2],[g3,g4]])*Matrix([[l1,l2],[l3,l4]])))", "vale": "zeros(4,4)", "dove": "02", "appare": "=(\\Omega\\theta)\\otimes(\\Gamma\\Lambda)"},
+ {"tipo": "uguale", "sinistra": "expand(kronecker_product(Matrix([[o1,o2],[o3,o4]]),eye(2))*kronecker_product(eye(2),Matrix([[l1,l2],[l3,l4]]))-kronecker_product(eye(2),Matrix([[l1,l2],[l3,l4]]))*kronecker_product(Matrix([[o1,o2],[o3,o4]]),eye(2)))", "vale": "zeros(4,4)", "dove": "02", "appare": "\\mathbb 1\\otimes\\Lambda\\,]=0"},
+ {"tipo": "uguale", "sinistra": "kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2,b5],[b3,b4,b6],[b7,b8,b9]])).trace()", "vale": "(a1+a4)*(b1+b4+b9)", "dove": "02", "appare": "\\mathrm{Tr}(A\\otimes B)=\\mathrm{Tr}A\\,\\mathrm{Tr}B"},
+ {"tipo": "uguale", "sinistra": "simplify(((kronecker_product(-I*a*Matrix([[1,0],[0,-1]]),eye(2))+kronecker_product(eye(2),-I*b*Matrix([[0,1],[1,0]]))).exp()-kronecker_product((-I*a*Matrix([[1,0],[0,-1]])).exp(),(-I*b*Matrix([[0,1],[1,0]])).exp())).rewrite(cos))", "vale": "zeros(4,4)", "ipotesi": {"a": "real", "b": "real"}, "dove": "02", "appare": "e^{A\\otimes\\mathbb 1+\\mathbb 1\\otimes B}=e^{A}\\otimes e^{B}"},
+ {"tipo": "uguale", "sinistra": "expand((P1+P2)**2/(2*M))", "vale": "(P1**2+P2**2+2*P1*P2)/(2*M)", "dove": "02", "appare": "=\\frac{P_{1}^{2}+P_{2}^{2}+2P_{1}P_{2}}{2M}"},
+ {"tipo": "uguale", "sinistra": "kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))+kronecker_product(eye(2),Matrix([[1,0],[0,-1]]))", "vale": "diag(2,0,0,-2)", "dove": "02", "appare": "=\\mathrm{diag}(2,0,0,-2)"},
+ {"tipo": "uguale", "sinistra": "kronecker_product(Matrix([[0,1],[1,0]]),Matrix([[0,1],[1,0]]))+kronecker_product(Matrix([[0,-I],[I,0]]),Matrix([[0,-I],[I,0]]))+kronecker_product(Matrix([[1,0],[0,-1]]),Matrix([[1,0],[0,-1]]))", "vale": "Matrix([[1,0,0,0],[0,-1,2,0],[0,2,-1,0],[0,0,0,1]])", "dove": "02", "appare": "\\begin{pmatrix}1&0&0&0\\\\0&-1&2&0\\\\0&2&-1&0\\\\0&0&0&1\\end{pmatrix}"},
+ {"tipo": "uguale", "sinistra": "Matrix([[1,0,0,0],[0,-1,2,0],[0,2,-1,0],[0,0,0,1]]).eigenvals()=={1:3,-3:1}", "vale": "True", "dove": "02", "appare": "I suoi autovalori sono $1$ tre volte e $-3$ una volta"},
+ {"tipo": "uguale", "sinistra": "Matrix([[1,0,0,0],[0,-1,2,0],[0,2,-1,0],[0,0,0,1]])*Matrix([0,1,-1,0])", "vale": "-3*Matrix([0,1,-1,0])", "dove": "02", "appare": "(|{+}{-}\\rangle\\pm|{-}{+}\\rangle)/\\sqrt2"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*(0*(0+1)-2*Rational(1,2)*Rational(3,2))", "vale": "-Rational(3,4)", "dove": "02", "appare": "-\\tfrac34\\hbar^{2}"},
+ {"tipo": "uguale", "sinistra": "(kronecker_product(Matrix([[0,1],[1,0]])/2,Matrix([[0,1],[1,0]])/2)+kronecker_product(Matrix([[0,-I],[I,0]])/2,Matrix([[0,-I],[I,0]])/2)+kronecker_product(Matrix([[1,0],[0,-1]])/2,Matrix([[1,0],[0,-1]])/2))-(kronecker_product(Matrix([[0,1],[1,0]]),Matrix([[0,1],[1,0]]))+kronecker_product(Matrix([[0,-I],[I,0]]),Matrix([[0,-I],[I,0]]))+kronecker_product(Matrix([[1,0],[0,-1]]),Matrix([[1,0],[0,-1]])))/4", "vale": "zeros(4,4)", "dove": "02", "appare": "\\tfrac{\\hbar^{2}}{4}\\sum_{k}\\sigma_{k}\\otimes\\sigma_{k}"},
+ {"tipo": "uguale", "sinistra": "expand(((kronecker_product(Matrix([[0,1],[1,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,1],[1,0]])/2))**2+(kronecker_product(Matrix([[0,-I],[I,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,-I],[I,0]])/2))**2+(kronecker_product(Matrix([[1,0],[0,-1]])/2,eye(2))+kronecker_product(eye(2),Matrix([[1,0],[0,-1]])/2))**2-Rational(3,2)*eye(4))/2-(kronecker_product(Matrix([[0,1],[1,0]])/2,Matrix([[0,1],[1,0]])/2)+kronecker_product(Matrix([[0,-I],[I,0]])/2,Matrix([[0,-I],[I,0]])/2)+kronecker_product(Matrix([[1,0],[0,-1]])/2,Matrix([[1,0],[0,-1]])/2)))", "vale": "zeros(4,4)", "dove": "02", "appare": "\\tfrac12(S^{2}-S_{1}^{2}-S_{2}^{2})"},
+ {"tipo": "uguale", "sinistra": "expand(a1*b1*a2*b2-a1*b2*a2*b1)", "vale": "0", "dove": "03", "appare": "a_{1}b_{1}a_{2}b_{2}-a_{1}b_{2}a_{2}b_{1}"},
+ {"tipo": "uguale", "sinistra": "Matrix([[1,1],[1,1]])/2-(Matrix([1,1])/sqrt(2))*(Matrix([[1,1]])/sqrt(2))", "vale": "zeros(2,2)", "dove": "03", "appare": "\\tfrac{1}{\\sqrt2}(|+\\rangle+|-\\rangle)\\otimes\\tfrac{1}{\\sqrt2}(|+\\rangle+|-\\rangle)"},
+ {"tipo": "uguale", "sinistra": "Matrix([[0,1/sqrt(2)],[-1/sqrt(2),0]]).det()", "vale": "Rational(1,2)", "dove": "03", "appare": "=\\tfrac12\\ne0"},
+ {"tipo": "uguale", "sinistra": "Matrix([[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,3]],[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,3]]])", "vale": "eye(2)/2", "dove": "03", "appare": "=\\tfrac12\\mathbb 1"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[0,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[1,3]],[((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,0]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,1],((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[2,2]+((Matrix([0,1,-1,0])/sqrt(2))*(Matrix([0,1,-1,0])/sqrt(2)).T)[3,3]]])**2).trace()", "vale": "Rational(1,2)", "dove": "03", "appare": "\\mathrm{Tr}\\,(\\rho^{(1)})^{2}=\\tfrac12"},
+ {"tipo": "uguale", "sinistra": "Matrix([[((diag(1,0,0,0)+diag(0,0,0,1))/2)[0,0]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[1,1],((diag(1,0,0,0)+diag(0,0,0,1))/2)[0,2]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[1,3]],[((diag(1,0,0,0)+diag(0,0,0,1))/2)[2,0]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[3,1],((diag(1,0,0,0)+diag(0,0,0,1))/2)[2,2]+((diag(1,0,0,0)+diag(0,0,0,1))/2)[3,3]]])", "vale": "eye(2)/2", "dove": "03", "appare": "ha anch&rsquo;essa le parti non polarizzate"},
+ {"tipo": "uguale", "sinistra": "simplify((pi**Rational(-1,4)*exp(-x1**2/2)*pi**Rational(-1,4)*sqrt(2)*x2*exp(-x2**2/2)+pi**Rational(-1,4)*sqrt(2)*x1*exp(-x1**2/2)*pi**Rational(-1,4)*exp(-x2**2/2))/sqrt(2)-pi**Rational(-1,2)*(x1+x2)*exp(-(x1**2+x2**2)/2))", "vale": "0", "ipotesi": {"x1": "real", "x2": "real"}, "dove": "03", "appare": "\\pi^{-1/2}(x_{1}+x_{2})\\,e^{-(x_{1}^{2}+x_{2}^{2})/2}"},
+ {"tipo": "uguale", "sinistra": "integrate((x1+x2)**2*exp(-x2**2),(x2,-oo,oo))", "vale": "sqrt(pi)*(x1**2+Rational(1,2))", "ipotesi": {"x1": "real", "x2": "real"}, "dove": "03", "appare": "\\sqrt\\pi\\,(x_{1}^{2}+\\tfrac12)"},
+ {"tipo": "uguale", "sinistra": "simplify(integrate(cos(p+q*y),(y,-w/2,w/2))/w-cos(p)*sin(q*w/2)/(q*w/2))", "vale": "0", "ipotesi": {"p": "real", "q": "positive", "w": "positive", "y": "real"}, "dove": "03", "appare": "=\\cos\\phi\\,\\frac{\\sin(qw/2)}{qw/2}"},
+ {"tipo": "numero", "espr": "sin(pi/2)/(pi/2)", "vale": "0.64", "dove": "03", "appare": "2/\\pi\\approx0{,}64"},
+ {"tipo": "uguale", "sinistra": "simplify(expand((exp(I*(ka*x1+kb*x2))+exp(I*(kc*x1+kd*x2)))*(exp(-I*(ka*x1+kb*x2))+exp(-I*(kc*x1+kd*x2)))).rewrite(cos))", "vale": "2+2*cos((ka-kc)*x1+(kb-kd)*x2)", "ipotesi": {"ka": "real", "kb": "real", "kc": "real", "kd": "real", "x1": "real", "x2": "real"}, "dove": "03", "appare": "\\propto1+\\cos\\big[(k_{a}-k_{a'})\\cdot x_{1}+(k_{b}-k_{b'})\\cdot x_{2}\\big]"},
+ {"tipo": "uguale", "sinistra": "kronecker_product(Matrix([a1,a2]),Matrix([b1,b2]))", "vale": "Matrix([a1*b1,a1*b2,a2*b1,a2*b2])", "dove": "03", "appare": "=|A\\rangle|B\\rangle,"},
+ {"tipo": "uguale", "sinistra": "expand(((Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))*kronecker_product(Matrix([[s1,s2],[s3,s4]]),eye(2))).trace()-(Matrix([[(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[0,0]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[1,1],(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[0,2]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[1,3]],[(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[2,0]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[3,1],(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[2,2]+(Matrix(4,4,[r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15]))[3,3]]])*Matrix([[s1,s2],[s3,s4]])).trace())", "vale": "0", "dove": "03", "appare": "=\\mathrm{Tr}^{(1)}\\big(\\rho^{(1)}R^{(1)}\\big)"},
+ {"tipo": "uguale", "sinistra": "expand(Matrix([[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[0,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[1,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[0,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[1,3]],[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[2,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[3,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[2,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))[3,3]]])-Matrix([[a1,a2],[a3,a4]])*(b1+b4))", "vale": "zeros(2,2)", "dove": "03", "appare": "=\\mathrm{Tr}^{(2)}\\rho"},
+ {"tipo": "uguale", "sinistra": "expand((kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,b2],[b3,b4]]))*kronecker_product(Matrix([[s1,s2],[s3,s4]]),Matrix([[t1,t2],[t3,t4]]))).trace()-(Matrix([[a1,a2],[a3,a4]])*Matrix([[s1,s2],[s3,s4]])).trace()*(Matrix([[b1,b2],[b3,b4]])*Matrix([[t1,t2],[t3,t4]])).trace())", "vale": "0", "dove": "03", "appare": "=\\langle R^{(1)}\\rangle\\langle R^{(2)}\\rangle"},
+ {"tipo": "uguale", "sinistra": "kronecker_product(diag(e1,e2),eye(2))+kronecker_product(eye(2),diag(f1,f2))", "vale": "diag(e1+f1,e1+f2,e2+f1,e2+f2)", "dove": "04", "appare": "=(E_{1}+E_{2})\\,|E_{1}\\rangle\\otimes|E_{2}\\rangle"},
+ {"tipo": "uguale", "sinistra": "simplify(-hbar**2/(2*m1)*diff(sin(k1*x1)*sin(k2*x2),x1,2)-hbar**2/(2*m2)*diff(sin(k1*x1)*sin(k2*x2),x2,2)-(hbar**2*k1**2/(2*m1)+hbar**2*k2**2/(2*m2))*sin(k1*x1)*sin(k2*x2))", "vale": "0", "dove": "04", "appare": "\\psi=E\\,\\psi,"},
+ {"tipo": "uguale", "sinistra": "expand((Matrix([[u1,u2],[u3,u4]])*Matrix([[c1,c2],[c3,c4]])*Matrix([[v1,v2],[v3,v4]]).T).det()-Matrix([[u1,u2],[u3,u4]]).det()*Matrix([[v1,v2],[v3,v4]]).det()*Matrix([[c1,c2],[c3,c4]]).det())", "vale": "0", "dove": "04", "appare": "\\det c\\to\\det u_{1}\\det u_{2}\\det c"},
+ {"tipo": "uguale", "sinistra": "simplify(kronecker_product(Matrix([[0,1],[1,0]])*a,eye(2))*kronecker_product(eye(2),Matrix([[1,0],[0,-1]])*b)-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])*b)*kronecker_product(Matrix([[0,1],[1,0]])*a,eye(2)))", "vale": "zeros(4,4)", "dove": "04", "appare": "=e^{-iH_{1}t/\\hbar}\\otimes e^{-iH_{2}t/\\hbar}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*sin(3*pi*x/L)**2,(x,0,L))", "vale": "1", "ipotesi": {"L": "positive"}, "dove": "04", "appare": "ciascuno uguale a uno"},
+ {"tipo": "uguale", "sinistra": "simplify(-hbar**2/(2*m)*(diff(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L),x,2)+diff(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L),y,2)+diff(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L),z,2))/(sin(n1*pi*x/L)*sin(n2*pi*y/L)*sin(n3*pi*z/L)))", "vale": "hbar**2*pi**2/(2*m*L**2)*(n1**2+n2**2+n3**2)", "dove": "04", "appare": "=\\frac{\\hbar^{2}\\pi^{2}}{2mL^{2}}\\big(n_{1}^{2}+n_{2}^{2}+n_{3}^{2}\\big)"},
+ {"tipo": "uguale", "sinistra": "(3**2+3**2+3**2)-(5**2+1**2+1**2)", "vale": "0", "dove": "04", "appare": "$3^{2}+3^{2}+3^{2}$ e $5^{2}+1^{2}+1^{2}$"},
+ {"tipo": "uguale", "sinistra": "Sum(Sum(floor(sqrt(Max(0,100-a**2-b**2))),(a,1,10)),(b,1,10)).doit()", "vale": "410", "ipotesi": {"a": "integer", "b": "integer"}, "dove": "04", "appare": "dà $410$ stati"},
+ {"tipo": "numero", "espr": "pi/6*100**Rational(3,2)", "vale": "524", "dove": "04", "appare": "circa $524$"},
+ {"tipo": "numero", "espr": "pi/6*100**Rational(3,2)-3*pi/8*100", "vale": "406", "dove": "04", "appare": "circa $406$"},
+ {"tipo": "uguale", "sinistra": "Sum(Sum(floor(sqrt(Max(0,900-a**2-b**2))),(a,1,30)),(b,1,30)).doit()", "vale": "13100", "ipotesi": {"a": "integer", "b": "integer"}, "dove": "04", "appare": "dà $13100$"},
+ {"tipo": "numero", "espr": "pi/6*900**Rational(3,2)-3*pi/8*900", "vale": "13077", "dove": "04", "appare": "circa $13077$"},
+ {"tipo": "uguale", "sinistra": "(n1+Rational(1,2))+(n2+Rational(1,2))+(n3+Rational(1,2))", "vale": "n1+n2+n3+Rational(3,2)", "dove": "05", "appare": "=\\big(n+\\tfrac32\\big)\\hbar\\omega,"},
+ {"tipo": "uguale", "sinistra": "simplify((-(diff((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)),x,2)+diff((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)),y,2)+diff((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)),z,2))/2+(x**2+y**2+z**2)/2*(pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))/((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))))", "vale": "Rational(7,2)", "dove": "05", "appare": "\\psi_{n_{1}n_{2}n_{3}}(\\boldsymbol\\xi)=\\psi_{n_{1}}(\\xi_{x})\\,\\psi_{n_{2}}(\\xi_{y})\\,\\psi_{n_{3}}(\\xi_{z})"},
+ {"tipo": "uguale", "sinistra": "simplify(Sum(n+1-k,(k,0,n)).doit())", "vale": "(n+1)*(n+2)/2", "ipotesi": {"n": "integer", "k": "integer"}, "dove": "05", "appare": "=\\frac{(n+1)(n+2)}{2}."},
+ {"tipo": "uguale", "sinistra": "simplify((-1)**n1*(-1)**n2*(-1)**n3-(-1)**(n1+n2+n3))", "vale": "0", "ipotesi": {"n1": "integer", "n2": "integer", "n3": "integer"}, "dove": "05", "appare": "=(-1)^{n_{x}}\\times(-1)^{n_{y}}\\times(-1)^{n_{z}}"},
+ {"tipo": "uguale", "sinistra": "simplify((x*y*z*exp(-(x**2+y**2+z**2)/2)).subs({x:-x,y:-y,z:-z},simultaneous=True)/(x*y*z*exp(-(x**2+y**2+z**2)/2)))", "vale": "-1", "dove": "05", "appare": "(-1)^{n_{1}+n_{2}+n_{3}}=(-1)^{n}"},
+ {"tipo": "uguale", "sinistra": "simplify((-((pi**Rational(-1,4)*sqrt(2)*x*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))-I*((pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)*sqrt(2)*y*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))))/sqrt(2)/((x+I*y)*exp(-(x**2+y**2+z**2)/2)))", "vale": "-pi**Rational(-3,4)", "ipotesi": {"x": "real", "y": "real", "z": "real"}, "dove": "05", "appare": "\\propto\\xi\\sin\\theta\\,e^{\\pm i\\varphi}e^{-\\xi^{2}/2},"},
+ {"tipo": "uguale", "sinistra": "simplify(-I*(x*diff((x+I*y)*exp(-(x**2+y**2)/2),y)-y*diff((x+I*y)*exp(-(x**2+y**2)/2),x))/((x+I*y)*exp(-(x**2+y**2)/2)))", "vale": "1", "dove": "05", "appare": "dà $+\\hbar$ volte la stessa funzione"},
+ {"tipo": "uguale", "sinistra": "simplify(((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))+(pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)/sqrt(8)*(4*y**2-2)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))+(pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)/sqrt(8)*(4*z**2-2)*exp(-z**2/2)))/sqrt(3)/((4*(x**2+y**2+z**2)-6)*exp(-(x**2+y**2+z**2)/2)))", "vale": "pi**Rational(-3,4)/sqrt(24)", "dove": "05", "appare": "\\sim(4\\xi^{2}-6)\\,e^{-\\xi^{2}/2},"},
+ {"tipo": "uguale", "sinistra": "expand(-(4*x**2-2)-(4*y**2-2)+2*(4*z**2-2))", "vale": "4*(2*z**2-x**2-y**2)", "dove": "05", "appare": "2z^{2}-x^{2}-y^{2}"},
+ {"tipo": "uguale", "sinistra": "simplify((2*z**2-x**2-y**2).subs({x:r*sin(t)*cos(f),y:r*sin(t)*sin(f),z:r*cos(t)})-r**2*(3*cos(t)**2-1))", "vale": "0", "dove": "05", "appare": "r^{2}(3\\cos^{2}\\theta-1)"},
+ {"tipo": "uguale", "sinistra": "simplify((((pi**Rational(-1,4)/sqrt(8)*(4*x**2-2)*exp(-x**2/2))*(pi**Rational(-1,4)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))-((pi**Rational(-1,4)*exp(-x**2/2))*(pi**Rational(-1,4)/sqrt(8)*(4*y**2-2)*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2))))/2+I*((pi**Rational(-1,4)*sqrt(2)*x*exp(-x**2/2))*(pi**Rational(-1,4)*sqrt(2)*y*exp(-y**2/2))*(pi**Rational(-1,4)*exp(-z**2/2)))/sqrt(2)-pi**Rational(-3,4)/sqrt(2)*(x+I*y)**2*exp(-(x**2+y**2+z**2)/2))", "vale": "0", "dove": "05", "appare": "=\\frac{|200\\rangle-|020\\rangle}{2}\\pm\\frac{i\\,|110\\rangle}{\\sqrt2},"},
+ {"tipo": "uguale", "sinistra": "factor(Sum(4*j+1,(j,0,k)).doit())", "vale": "(2*k+1)*(k+1)", "ipotesi": {"j": "integer", "k": "integer"}, "dove": "05", "appare": "=(2k+1)(k+1)"},
+ {"tipo": "uguale", "sinistra": "expand((2*k+1)*(k+1)-(2*k+1)*(2*k+2)/2)", "vale": "0", "dove": "05", "appare": "che è proprio $(n+1)(n+2)/2$"},
+ {"tipo": "uguale", "sinistra": "(2*4+1)+(2*2+1)+(2*0+1)", "vale": "15", "dove": "05", "appare": "$9+5+1=15$"},
+ {"tipo": "uguale", "sinistra": "(4+1)*(4+2)/2", "vale": "15", "dove": "05", "appare": "$5\\cdot6/2=15$"},
+ {"tipo": "uguale", "sinistra": "integrate(x**2*(2*x**2-3)**2*exp(-x**2),(x,0,oo))", "vale": "Rational(3,2)*sqrt(pi)", "dove": "05", "appare": "=\\tfrac32\\sqrt\\pi"},
+ {"tipo": "uguale", "sinistra": "integrate(4/sqrt(pi)*x**2*exp(-x**2),(x,0,oo))+integrate(8/(3*sqrt(pi))*x**4*exp(-x**2),(x,0,oo))+integrate(16/(15*sqrt(pi))*x**6*exp(-x**2),(x,0,oo))", "vale": "3", "dove": "05", "appare": "normalizzata a uno"},
+ {"tipo": "uguale", "sinistra": "solve(2*x**2-3,x)==[-sqrt(6)/2,sqrt(6)/2]", "vale": "True", "dove": "05", "appare": "un nodo in $\\xi=\\sqrt{3/2}$"},
+ {"tipo": "uguale", "sinistra": "1*(m2/(m1+m2))+(-1)*(-m1/(m1+m2))", "vale": "1", "dove": "06", "appare": "=\\frac{m_{2}+m_{1}}{m_{1}+m_{2}}\\,i\\hbar=i\\hbar,"},
+ {"tipo": "uguale", "sinistra": "simplify((m1/(m1+m2))*(m2/(m1+m2))+(m2/(m1+m2))*(-m1/(m1+m2)))", "vale": "0", "dove": "06", "appare": "=\\frac{m_{1}m_{2}-m_{2}m_{1}}{(m_{1}+m_{2})^{2}}\\,i\\hbar=0"},
+ {"tipo": "uguale", "sinistra": "1*1+(-1)*1", "vale": "0", "dove": "06", "appare": "=(1-1)\\,i\\hbar=0"},
+ {"tipo": "uguale", "sinistra": "simplify(m1/(m1+m2)*1+m2/(m1+m2)*1)", "vale": "1", "dove": "06", "appare": "[Q_{i},P_{j}]=i\\hbar\\delta_{ij}"},
+ {"tipo": "uguale", "sinistra": "simplify(((m1/(m1+m2))*P+p)**2/(2*m1)+((m2/(m1+m2))*P-p)**2/(2*m2)-P**2/(2*(m1+m2))-p**2/(2*(m1*m2/(m1+m2))))", "vale": "0", "dove": "06", "appare": "=\\frac{\\mathbf P^{2}}{2M}+\\frac{\\mathbf p^{2}}{2\\mu}."},
+ {"tipo": "uguale", "sinistra": "simplify((m1/(m1+m2))*(p1+p2)+(m2*p1-m1*p2)/(m1+m2)-p1)", "vale": "0", "dove": "06", "appare": "\\mathbf p_{1}=\\tfrac{m_{1}}{M}\\mathbf P+\\mathbf p"},
+ {"tipo": "uguale", "sinistra": "simplify((m2/(m1+m2))*(p1+p2)-(m2*p1-m1*p2)/(m1+m2)-p2)", "vale": "0", "dove": "06", "appare": "\\mathbf p_{2}=\\tfrac{m_{2}}{M}\\mathbf P-\\mathbf p"},
+ {"tipo": "uguale", "sinistra": "simplify((m2*p1-m1*p2)/(m1+m2)/(m1*m2/(m1+m2))-(p1/m1-p2/m2))", "vale": "0", "dove": "06", "appare": "\\mathbf p/\\mu=\\mathbf p_{1}/m_{1}-\\mathbf p_{2}/m_{2}"},
+ {"tipo": "uguale", "sinistra": "simplify((m1*x1+m2*x2)/(m1+m2)+(m1*m2/(m1+m2))/m1*(x1-x2)-x1)", "vale": "0", "dove": "06", "appare": "\\mathbf r_{1}=\\mathbf R+\\tfrac{\\mu}{m_{1}}\\mathbf r"},
+ {"tipo": "uguale", "sinistra": "simplify((m1*x1+m2*x2)/(m1+m2)-(m1*m2/(m1+m2))/m2*(x1-x2)-x2)", "vale": "0", "dove": "06", "appare": "\\mathbf r_{2}=\\mathbf R-\\tfrac{\\mu}{m_{2}}\\mathbf r"},
+ {"tipo": "uguale", "sinistra": "simplify(m1/(m1+m2)-(m1*m2/(m1+m2))/m2)", "vale": "0", "dove": "06", "appare": "\\nabla_{1}=\\frac{\\mu}{m_{2}}\\nabla_{R}+\\nabla_{r}"},
+ {"tipo": "uguale", "sinistra": "simplify(-m2/(m1+m2)+(m1*m2/(m1+m2))/m1)", "vale": "0", "dove": "06", "appare": "\\nabla_{2}=\\frac{\\mu}{m_{1}}\\nabla_{R}-\\nabla_{r}"},
+ {"tipo": "uguale", "sinistra": "simplify(expand(((m1*m2/(m1+m2))/m2*dR+dr)**2/m1+((m1*m2/(m1+m2))/m1*dR-dr)**2/m2).coeff(dR).coeff(dr))", "vale": "0", "dove": "06", "appare": "-\\tfrac{2\\mu}{m_{1}m_{2}}=0"},
+ {"tipo": "uguale", "sinistra": "simplify(((m1*m2/(m1+m2))/m2*dR+dr)**2/m1+((m1*m2/(m1+m2))/m1*dR-dr)**2/m2-dR**2/(m1+m2)-dr**2/(m1*m2/(m1+m2)))", "vale": "0", "dove": "06", "appare": "=\\frac{1}{M}\\nabla_{R}^{2}+\\frac{1}{\\mu}\\nabla_{r}^{2}."},
+ {"tipo": "uguale", "sinistra": "simplify(Matrix([[m1/(m1+m2),m2/(m1+m2)],[1,-1]]).det())", "vale": "-1", "dove": "06", "appare": "con determinante $-1$"},
+ {"tipo": "uguale", "sinistra": "simplify((m1*x*m1/(m1+x*m1))/m1-x/(1+x))", "vale": "0", "dove": "06", "appare": "\\mu/m_{1}=x/(1+x)"},
+ {"tipo": "numero", "espr": "1836.15/1837.15", "vale": "0.99946", "dove": "06", "appare": "\\mu/m_{e}=0{,}99946"},
+ {"tipo": "uguale", "sinistra": "simplify(me/(me*mp/(me+mp))-1-me/mp)", "vale": "0", "dove": "06", "appare": "=m_{e}/m_{p}"},
+ {"tipo": "numero", "espr": "100/1836.15", "vale": "0.054", "dove": "06", "appare": "lo $0{,}054\\%$"},
+ {"tipo": "uguale", "sinistra": "simplify((1/muH)/(1/muD)-muD/muH)", "vale": "0", "dove": "06", "appare": "\\lambda_{H}/\\lambda_{D}=\\mu_{D}/\\mu_{H}"},
+ {"tipo": "numero", "espr": "656.5*(1-(1836.15/1837.15)/(3670.48/3671.48))", "vale": "0.18", "dove": "06", "appare": "circa $0{,}18\\ \\mathrm{nm}$"},
+ {"tipo": "numero", "espr": "13.6/2", "vale": "6.8", "dove": "06", "appare": "13{,}6/2=6{,}8\\ \\mathrm{eV}"},
+ {"tipo": "numero", "espr": "206.77/(1+206.77/1836.15)", "vale": "185.8", "dove": "06", "appare": "\\approx185{,}8"},
+ {"tipo": "numero", "espr": "4/(3*10973731.57)*10**9", "vale": "121.5", "dove": "06", "appare": "sta a $121{,}5\\ \\mathrm{nm}$"},
+ {"tipo": "numero", "espr": "121.5/(206.77/(1+206.77/1836.15))", "vale": "0.654", "dove": "06", "appare": "\\approx0{,}654\\ \\mathrm{nm}"},
+ {"tipo": "disuguaglianza", "sinistra": "1-(206.77/(1+206.77/1836.15))/206.77", "relazione": ">", "destra": "0.1", "dove": "06", "appare": "è più del dieci per cento"},
+ {"tipo": "numero", "espr": "1-sqrt((35/36)/(37/38))", "vale": "0.000751", "dove": "06", "appare": "\\approx7{,}51\\times10^{-4},"},
+ {"tipo": "numero", "espr": "pi**2*197.327**2/(8*469.5*4)", "vale": "25.6", "dove": "06", "appare": "circa $25{,}6\\ \\mathrm{MeV}$"},
+ {"tipo": "uguale", "sinistra": "simplify(Matrix([a1,a2,a3]).cross(Matrix([c1,c2,c3]))+Matrix([b1,b2,b3]).cross(Matrix([d1,d2,d3]))-((m1*Matrix([a1,a2,a3])+m2*Matrix([b1,b2,b3]))/(m1+m2)).cross((Matrix([c1,c2,c3])+Matrix([d1,d2,d3])))-(Matrix([a1,a2,a3])-Matrix([b1,b2,b3])).cross(((m2*Matrix([c1,c2,c3])-m1*Matrix([d1,d2,d3]))/(m1+m2))))", "vale": "zeros(3,1)", "dove": "07", "appare": "=\\mathbf R\\times\\mathbf P+\\mathbf r\\times\\mathbf p ."},
+ {"tipo": "uguale", "sinistra": "expand(s1*(X+x/2)+s2*(X-x/2)-((s1+s2)*X+(s1-s2)*x/2))", "vale": "0", "dove": "07", "appare": "+(S_{1z}-S_{2z})\\,\\frac{x}{2}."},
+ {"tipo": "uguale", "sinistra": "(kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])))/2*Matrix([0,1,-1,0])/sqrt(2)", "vale": "Matrix([0,1,1,0])/sqrt(2)", "dove": "07", "appare": "collega il singoletto al tripletto con $S_{z}=0$"},
+ {"tipo": "uguale", "sinistra": "simplify(Ynm(3,2,pi-t,f+pi).expand(func=True)+Ynm(3,2,t,f).expand(func=True))", "vale": "0", "ipotesi": {"t": "real", "f": "real"}, "dove": "07", "appare": "Y_{lm}(\\pi-\\theta,\\varphi+\\pi)=(-1)^{l}Y_{lm}(\\theta,\\varphi)"},
+ {"tipo": "uguale", "sinistra": "(eye(4)+kronecker_product(Matrix([[0,1],[1,0]]),Matrix([[0,1],[1,0]]))+kronecker_product(Matrix([[0,-I],[I,0]]),Matrix([[0,-I],[I,0]]))+kronecker_product(Matrix([[1,0],[0,-1]]),Matrix([[1,0],[0,-1]])))/2-Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]])", "vale": "zeros(4,4)", "dove": "07", "appare": "P_{\\rm spin}=\\tfrac12\\big(\\mathbb 1+\\boldsymbol\\sigma_{1}\\cdot\\boldsymbol\\sigma_{2}\\big),"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*(1+1)", "vale": "1", "dove": "07", "appare": "\\tfrac12(1+1)=1"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*(1-3)", "vale": "-1", "dove": "07", "appare": "\\tfrac12(1-3)=-1"},
+ {"tipo": "uguale", "sinistra": "expand(-eye(9)+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1)))+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1)))**2-Matrix(9,9,[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]))", "vale": "zeros(9,9)", "dove": "07", "appare": "P_{\\rm spin}=-\\mathbb 1+\\mathbf S_{1}\\cdot\\mathbf S_{2}+(\\mathbf S_{1}\\cdot\\mathbf S_{2})^{2}"},
+ {"tipo": "uguale", "sinistra": "simplify((-1)**l*(-1)**(t-S)/(-1)**t-(-1)**(l+S))", "vale": "0", "ipotesi": {"l": "integer", "t": "integer", "S": "integer"}, "dove": "07", "appare": "\\quad\\Longleftrightarrow\\quad l+S\\ \\text{pari}"},
+ {"tipo": "uguale", "sinistra": "Matrix([(-1)**1*(-1)**(1-1),(-1)**0*(-1)**(1-0),(-1)**2*(-1)**(2-2),(-1)**1*(-1)**(2-1)])", "vale": "Matrix([(-1)**1,(-1)**1,(-1)**2,(-1)**2])", "dove": "07", "appare": "=(-1)^{2s}\\quad"},
+ {"tipo": "uguale", "sinistra": "Matrix([(2-cos(0))*1,(2-cos(pi))*3,(2-cos(2*pi))*6,(2-cos(3*pi))*10,(2-cos(4*pi))*15,(2-cos(5*pi))*21])", "vale": "Matrix([1,9,6,30,15,63])", "dove": "07", "appare": "$1,9,6,30,15,63,\\dots$"},
+ {"tipo": "uguale", "sinistra": "Matrix([2*1*2,2*2*3,2*3*4,2*4*5,2*5*6,2*6*7])", "vale": "Matrix([4,12,24,40,60,84])", "dove": "07", "appare": "$4,12,24,40,60,84,\\dots$"},
+ {"tipo": "uguale", "sinistra": "(1+9)-(4+12)", "vale": "-6", "dove": "07", "appare": "$1+9=10$ contro $16$"},
+ {"tipo": "limite", "espr": "(n**2/2+3*(n+1)**2/2)/(4*(n**2/2+(n+1)**2/2))", "var": "n", "a": "oo", "vale": "Rational(1,2)", "ipotesi": {"n": "positive"}, "dove": "07", "appare": "tende a un mezzo"},
+ {"tipo": "uguale", "sinistra": "0+Rational(3,2)+2*(2+1)", "vale": "Rational(15,2)", "dove": "07", "appare": "$\\tfrac{15}{2}\\hbar\\omega$ per $J=2$"},
+ {"tipo": "uguale", "sinistra": "Matrix([2+Rational(3,2)+0,1+Rational(3,2)+1*2,3+Rational(3,2)+0])", "vale": "Matrix([Rational(7,2),Rational(9,2),Rational(9,2)])", "dove": "07", "appare": "Il quarto valore, $\\tfrac92\\hbar\\omega$"},
+ {"tipo": "uguale", "sinistra": "-4*Rational(1,4)", "vale": "-1", "dove": "08", "appare": "=-\\hbar\\omega\\ \\ (S=1)"},
+ {"tipo": "uguale", "sinistra": "-4*(-Rational(3,4))", "vale": "3", "dove": "08", "appare": "=3\\hbar\\omega\\ \\ (S=0)"},
+ {"tipo": "uguale", "sinistra": "(n+Rational(3,2))-1", "vale": "n+Rational(1,2)", "dove": "08", "appare": "=\\Big(n+\\frac12\\Big)\\hbar\\omega\\ \\ (n\\ \\text{dispari})"},
+ {"tipo": "uguale", "sinistra": "(n+Rational(3,2))+3", "vale": "n+Rational(9,2)", "dove": "08", "appare": "=\\Big(n+\\frac92\\Big)\\hbar\\omega\\ \\ (n\\ \\text{pari}),"},
+ {"tipo": "uguale", "sinistra": "Matrix([[1+Rational(1,2),3*2*3/2],[3+Rational(1,2),3*4*5/2],[0+Rational(9,2),1*2/2],[5+Rational(1,2),3*6*7/2],[2+Rational(9,2),3*4/2]])", "vale": "Matrix([[Rational(3,2),9],[Rational(7,2),30],[Rational(9,2),1],[Rational(11,2),63],[Rational(13,2),6]])", "dove": "08", "appare": "poi $n=2$ con il singoletto a $\\tfrac{13}{2}\\hbar\\omega$"},
+ {"tipo": "uguale", "sinistra": "3*3", "vale": "9", "dove": "08", "appare": "$3\\cdot3=9$"},
+ {"tipo": "uguale", "sinistra": "3*10", "vale": "30", "dove": "08", "appare": "$3\\cdot10=30$"},
+ {"tipo": "uguale", "sinistra": "3-(-1)", "vale": "4", "dove": "08", "appare": "favorisce il tripletto di $4\\hbar\\omega$"},
+ {"tipo": "uguale", "sinistra": "Matrix([0*1+0,1*2-1,1*2+0,1*2+1,2*3-2,2*3-1,2*3+0,2*3+1,2*3+2])", "vale": "Matrix([0,1,2,3,4,5,6,7,8])", "dove": "08", "appare": "Sono nove numeri diversi"},
+ {"tipo": "disuguaglianza", "sinistra": "expand(J*(J+1)-J)", "relazione": ">=", "destra": "0", "ipotesi": {"J": "real"}, "dove": "08", "appare": "J(J+1)+M\\ge0"},
+ {"tipo": "disuguaglianza", "sinistra": "Rational(3,2)+8*Rational(1,20)", "relazione": "<", "destra": "2", "dove": "08", "appare": "purché $8\\lambda\\lt\\tfrac12$"},
+ {"tipo": "uguale", "sinistra": "simplify(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(Matrix([0,0,1,0,-1,0,1,0,0])/sqrt(3)))", "vale": "zeros(9,1)", "dove": "08", "appare": "=\\frac{1}{\\sqrt3}\\big(|1\\rangle|-1\\rangle-|0\\rangle|0\\rangle+|-1\\rangle|1\\rangle\\big)."},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))*(Matrix([0,0,1,0,-1,0,1,0,0])/sqrt(3)))", "vale": "zeros(9,1)", "dove": "08", "appare": "la combinazione con $m_{l}+m_{s}=0$"},
+ {"tipo": "uguale", "sinistra": "(1/sqrt(3))**2", "vale": "Rational(1,3)", "dove": "08", "appare": "$\\tfrac13$ ciascuna"},
+ {"tipo": "uguale", "sinistra": "integrate(integrate(integrate((x**2+y**2+z**2)*(pi**Rational(-3,4)*sqrt(2)*z*exp(-(x**2+y**2+z**2)/2))**2,(x,-oo,oo)),(y,-oo,oo)),(z,-oo,oo))", "vale": "Rational(5,2)", "dove": "08", "appare": "=\\frac52\\,\\frac{\\hbar}{\\mu\\omega}"},
+ {"tipo": "uguale", "sinistra": "Rational(5,2)/(m/2)", "vale": "5/m", "dove": "08", "appare": "=\\frac{5\\hbar}{m\\omega}\\qquad"},
+ {"tipo": "uguale", "sinistra": "mu*w**2*((n+Rational(3,2))*hbar/(mu*w))/2", "vale": "(n+Rational(3,2))*hbar*w/2", "dove": "08", "appare": "=\\tfrac12(n+\\tfrac32)\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "(1+2*Rational(1,4))**2", "vale": "Rational(9,4)", "dove": "09", "appare": "=\\frac94\\ \\ (S=1),"},
+ {"tipo": "uguale", "sinistra": "(1+2*(-Rational(3,4)))**2", "vale": "Rational(1,4)", "dove": "09", "appare": "=\\frac14\\ \\ (S=0)."},
+ {"tipo": "uguale", "sinistra": "Matrix([2*Rational(1,4),2*(-Rational(3,4))])", "vale": "Matrix([Rational(1,2),-Rational(3,2)])", "dove": "09", "appare": "sul singoletto $-\\tfrac32$"},
+ {"tipo": "uguale", "sinistra": "2*Rational(9,4)", "vale": "Rational(1,2)*3**2", "dove": "09", "appare": "=\\tfrac12m(3\\omega)^{2}x^{2}"},
+ {"tipo": "uguale", "sinistra": "2*Rational(1,4)", "vale": "Rational(1,2)", "dove": "09", "appare": "=\\tfrac12m\\omega^{2}x^{2}"},
+ {"tipo": "uguale", "sinistra": "simplify((-diff((((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2)),x,2)/2+(1)**2*x**2/2*(((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2)))/(((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2)))", "vale": "Rational(9,2)", "dove": "09", "appare": "=\\Big(n+\\frac12\\Big)\\hbar\\omega\\ \\ (n\\ \\text{pari}),"},
+ {"tipo": "uguale", "sinistra": "simplify((-diff((((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)),x,2)/2+(3)**2*x**2/2*(((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)))/(((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)))", "vale": "3*(1+Rational(1,2))", "dove": "09", "appare": "=3\\Big(n+\\frac12\\Big)\\hbar\\omega\\ \\ (n\\ \\text{dispari}),"},
+ {"tipo": "uguale", "sinistra": "expand(3*(2*j+Rational(3,2)))", "vale": "6*j+Rational(9,2)", "dove": "09", "appare": "=(6j+\\tfrac92)\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "expand(2*(3*j+2)+Rational(1,2))", "vale": "6*j+Rational(9,2)", "dove": "09", "appare": "=6j+\\frac92 ."},
+ {"tipo": "uguale", "sinistra": "solve(2*B-Rational(2,3),B)==[Rational(1,3)]", "vale": "True", "dove": "09", "appare": "|b|^{2}=\\tfrac13"},
+ {"tipo": "uguale", "sinistra": "((kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])))/2)*(Matrix([0,1,-1,0])/sqrt(2))-(Matrix([0,1,1,0])/sqrt(2))", "vale": "zeros(4,1)", "dove": "09", "appare": "=\\hbar\\,\\chi_{1,0},\\qquad"},
+ {"tipo": "uguale", "sinistra": "((kronecker_product(Matrix([[1,0],[0,-1]]),eye(2))-kronecker_product(eye(2),Matrix([[1,0],[0,-1]])))/2)*(Matrix([0,1,1,0])/sqrt(2))-(Matrix([0,1,-1,0])/sqrt(2))", "vale": "zeros(4,1)", "dove": "09", "appare": "(S_{1z}-S_{2z})\\,\\chi_{1,0}=\\hbar\\,\\chi_{0,0}."},
+ {"tipo": "uguale", "sinistra": "(m*m/(m+m))/m", "vale": "Rational(1,2)", "ipotesi": {"m": "positive"}, "dove": "09", "appare": "$x_{1}=x/2$"},
+ {"tipo": "uguale", "sinistra": "simplify((Matrix([[conjugate(a),conjugate(b)]])*Matrix([[0,h*K/2],[h*K/2,0]])*Matrix([a,b]))[0,0]-h*K*re(conjugate(a)*b))", "vale": "0", "ipotesi": {"h": "real", "K": "real"}, "dove": "09", "appare": "\\langle\\hat O\\rangle=\\hbar\\,I\\,\\mathrm{Re}(a^{*}b),\\qquad"},
+ {"tipo": "uguale", "sinistra": "simplify(integrate((((1)/pi)**Rational(1,4)/sqrt(2**4*factorial(4))*hermite(4,sqrt(1)*x)*exp(-(1)*x**2/2))*x*(((3)/pi)**Rational(1,4)/sqrt(2**1*factorial(1))*hermite(1,sqrt(3)*x)*exp(-(3)*x**2/2)),(x,-oo,oo)))", "vale": "-9*sqrt(2)*3**Rational(1,4)/64", "dove": "09", "appare": "I=-\\frac{9\\sqrt2\\;3^{1/4}}{64}\\,\\ell"},
+ {"tipo": "numero", "espr": "-9*sqrt(2)*3**Rational(1,4)/64", "vale": "-0.2617", "dove": "09", "appare": "\\approx-0{,}2617\\,\\ell"},
+ {"tipo": "uguale", "sinistra": "simplify(re(sqrt(Rational(2,3))*exp(I*d)/sqrt(3))-sqrt(2)/3*cos(d))", "vale": "0", "ipotesi": {"d": "real"}, "dove": "09", "appare": "\\mathrm{Re}(a^{*}b)=\\tfrac{\\sqrt2}{3}\\cos\\delta"},
+ {"tipo": "uguale", "sinistra": "simplify(sqrt(2)/3*(-9*sqrt(2)*3**Rational(1,4)/64))", "vale": "-3*3**Rational(1,4)/32", "dove": "09", "appare": "=-\\frac{3\\cdot3^{1/4}}{32}\\,\\hbar\\ell"},
+ {"tipo": "numero", "espr": "-3*3**Rational(1,4)/32", "vale": "-0.1234", "dove": "09", "appare": "\\approx-0{,}1234\\,\\hbar\\sqrt{\\frac{\\hbar}{m\\omega}}"},
+ {"tipo": "uguale", "sinistra": "2*Rational(1,3)", "vale": "Rational(2,3)", "dove": "09", "appare": "=\\tfrac23\\hbar^{2}"},
+ {"tipo": "uguale", "sinistra": "simplify(((kronecker_product(Matrix([[0,1],[1,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,1],[1,0]])/2))**2+(kronecker_product(Matrix([[0,-I],[I,0]])/2,eye(2))+kronecker_product(eye(2),Matrix([[0,-I],[I,0]])/2))**2+(kronecker_product(Matrix([[1,0],[0,-1]])/2,eye(2))+kronecker_product(eye(2),Matrix([[1,0],[0,-1]])/2))**2)*(Matrix([0,1,1,0])/sqrt(2))-2*(Matrix([0,1,1,0])/sqrt(2)))", "vale": "zeros(4,1)", "dove": "10", "appare": "=2\\hbar^{2}\\chi ."},
+ {"tipo": "uguale", "sinistra": "integrate(integrate(sin(t)**2*sin(f)**2*sin(t),(t,0,pi)),(f,0,2*pi))", "vale": "4*pi/3", "dove": "10", "appare": "=|A|^{2}\\cdot1\\cdot\\frac{4\\pi}{3}."},
+ {"tipo": "uguale", "sinistra": "simplify(1/sqrt(4*pi/3)-sqrt(3/(4*pi)))", "vale": "0", "dove": "10", "appare": "A=\\sqrt{3/4\\pi}"},
+ {"tipo": "uguale", "sinistra": "simplify((I*sqrt(2*pi/3)*(Ynm(1,1,t,f)+Ynm(1,-1,t,f)).expand(func=True)-sin(t)*sin(f)).rewrite(cos))", "vale": "0", "ipotesi": {"t": "real", "f": "real"}, "dove": "10", "appare": "=i\\sqrt{\\frac{2\\pi}{3}}\\,\\big(Y_{1,1}+Y_{1,-1}\\big)."},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])).H*(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))*kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])))[0,0])", "vale": "0", "dove": "10", "appare": "probabilità $\\tfrac12$ ciascuno."},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])))[0,0])", "vale": "4", "dove": "10", "appare": "è $4\\hbar^{2}$"},
+ {"tipo": "uguale", "sinistra": "solve(6*p+2*(1-p)-4,p)==[Rational(1,2)]", "vale": "True", "dove": "10", "appare": "quindi $p=\\tfrac12$"},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)-2*eye(9))*kronecker_product(Matrix([1,0,1])/sqrt(2),Matrix([0,1,0])))[0,0]/24)", "vale": "Rational(1,2)", "dove": "10", "appare": "il suo valor medio è $\\tfrac12$"},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product(Matrix([1,0,0]),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)-2*eye(9))*kronecker_product(Matrix([1,0,0]),Matrix([0,1,0])))[0,0]/24)", "vale": "Rational(1,2)", "dove": "10", "appare": "|1\\rangle|0\\rangle=(|2,1\\rangle+|1,1\\rangle)/\\sqrt2"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*(6-2-2)", "vale": "1", "dove": "10", "appare": "\\tfrac12(6-2-2)\\hbar^{2}=\\hbar^{2}"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*(2-2-2)", "vale": "-1", "dove": "10", "appare": "\\tfrac12(2-2-2)\\hbar^{2}=-\\hbar^{2}"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*sqrt(2)*sqrt(2)", "vale": "1", "dove": "10", "appare": "\\tfrac12\\cdot\\sqrt2\\hbar\\cdot\\sqrt2\\hbar=\\hbar^{2}"},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1))).extract([1,3],[1,3]))", "vale": "Matrix([[0,1],[1,0]])", "dove": "10", "appare": "\\mathbf L\\cdot\\mathbf S=\\hbar^{2}\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix},"},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2))+kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)))+kronecker_product(diag(1,0,-1),diag(1,0,-1))).extract([7,5],[7,5]))", "vale": "Matrix([[0,1],[1,0]])", "dove": "10", "appare": "la stessa matrice vale nel blocco con $J_{z}=-\\hbar$"},
+ {"tipo": "uguale", "sinistra": "simplify(Matrix([[0,-I*a*t],[-I*a*t,0]]).exp()*Matrix([1,0]))", "vale": "Matrix([cos(a*t),-I*sin(a*t)])", "ipotesi": {"a": "real", "t": "real"}, "dove": "10", "appare": "=\\cos(\\alpha t)\\,|1,0\\rangle-i\\sin(\\alpha t)\\,|0,1\\rangle ."},
+ {"tipo": "uguale", "sinistra": "simplify(2*Abs(-I*sin(x)/sqrt(2))**2)", "vale": "sin(x)**2", "ipotesi": {"x": "real"}, "dove": "10", "appare": "P(L_{z}=0)=\\sin^{2}(\\alpha t),"},
+ {"tipo": "uguale", "sinistra": "simplify(Abs(cos(x)/sqrt(2))**2)", "vale": "cos(x)**2/2", "ipotesi": {"x": "real"}, "dove": "10", "appare": "P(L_{z}=\\pm\\hbar)=\\frac{\\cos^{2}(\\alpha t)}{2},"},
+ {"tipo": "uguale", "sinistra": "sin((2*3+1)*pi/2)**2", "vale": "1", "dove": "10", "appare": "t=(2k+1)\\pi/2\\alpha"},
+ {"tipo": "uguale", "sinistra": "simplify(sin(x+pi)**2-sin(x)**2)", "vale": "0", "dove": "10", "appare": "Il periodo dell&rsquo;oscillazione è $\\pi/\\alpha$"},
+ {"tipo": "uguale", "sinistra": "simplify(sin(x)**2+2*cos(x)**2/2)", "vale": "1", "dove": "10", "appare": "fa uno in ogni istante"},
+ {"tipo": "uguale", "sinistra": "simplify((x**2).subs({x:r*sin(t)*sin(f)})-r**2*sin(t)**2*sin(f)**2)", "vale": "0", "dove": "10", "appare": "y^{2}=r^{2}\\sin^{2}\\theta\\sin^{2}\\varphi"},
+ {"tipo": "uguale", "sinistra": "simplify((kronecker_product(Matrix([0,0,1]),Matrix([0,1,0])).H*((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)*(((kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)))**2+(kronecker_product((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I)),eye(3))+kronecker_product(eye(3),(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))))**2+(kronecker_product(diag(1,0,-1),eye(3))+kronecker_product(eye(3),diag(1,0,-1)))**2)-2*eye(9))*kronecker_product(Matrix([0,0,1]),Matrix([0,1,0])))[0,0]/24)", "vale": "Rational(1,2)", "dove": "10", "appare": "(|2,-1\\rangle-|1,-1\\rangle)/\\sqrt2"},
+ {"tipo": "uguale", "sinistra": "a/h*h**2", "vale": "a*h", "dove": "10", "appare": "=\\alpha\\hbar\\,\\sigma_{x}"},
+ {"tipo": "uguale", "sinistra": "expand((m*w**2/2*(x1**2+x2**2)+k/2*(x1-x2)**2).subs({x1:(a+b)/sqrt(2),x2:(a-b)/sqrt(2)},simultaneous=True)-(m*w**2/2*a**2+(m*w**2+2*k)/2*b**2))", "vale": "0", "dove": "11", "appare": "+\\frac12\\big(m\\omega^{2}+2k\\big)x_{\\rm II}^{2},"},
+ {"tipo": "uguale", "sinistra": "expand(((c+d)/sqrt(2))**2+((c-d)/sqrt(2))**2)", "vale": "c**2+d**2", "dove": "11", "appare": "conserva la somma dei quadrati"},
+ {"tipo": "uguale", "sinistra": "Matrix([(1*1+1*1)/2,(1*1+1*(-1))/2,(1*1+(-1)*(-1))/2])", "vale": "Matrix([1,0,1])", "dove": "11", "appare": "e quindi le regole di commutazione"},
+ {"tipo": "uguale", "sinistra": "simplify((m*W**2-(m*w**2+2*k)).subs(W,sqrt(w**2+2*k/m)))", "vale": "0", "ipotesi": {"m": "positive", "w": "positive", "k": "positive"}, "dove": "11", "appare": "\\omega_{\\rm II}=\\sqrt{\\omega^{2}+2k/m}"},
+ {"tipo": "uguale", "sinistra": "sqrt(1+2*4)", "vale": "3", "dove": "11", "appare": "A $\\kappa=4$ il rapporto è $3$"},
+ {"tipo": "uguale", "sinistra": "expand((p1+p2)**2/(2*M))", "vale": "(p1**2+p2**2)/(2*M)+p1*p2/M", "dove": "11", "appare": "+\\frac{\\mathbf p_{1}\\cdot\\mathbf p_{2}}{M}."},
+ {"tipo": "uguale", "sinistra": "simplify(1/(2*m)+1/(2*M)-1/(2*(m*M/(m+M))))", "vale": "0", "dove": "11", "appare": "la trasforma in quella con la massa ridotta"},
+ {"tipo": "uguale", "sinistra": "simplify(SP-Z*(SP+SN)/(Z+NN)-(NN*SP/(Z+NN)-Z*SN/(Z+NN)))", "vale": "0", "dove": "11", "appare": "=\\frac{eN}{A}\\sum_{p}\\mathbf r_{p}-\\frac{eZ}{A}\\sum_{n}\\mathbf r_{n},"},
+ {"tipo": "uguale", "sinistra": "simplify(sqrt(w**2+2*k/m)/w-sqrt(1+2*k/(m*w**2)))", "vale": "0", "ipotesi": {"m": "positive", "w": "positive", "k": "positive"}, "dove": "11", "appare": "\\omega_{\\rm II}/\\omega=\\sqrt{1+2\\kappa}"},
+ {"tipo": "uguale", "sinistra": "simplify((m1+m2)/(m1+m2))", "vale": "1", "dove": "12", "appare": "[Q_{x},P_{x}]=\\tfrac{m_{1}+m_{2}}{M}i\\hbar=i\\hbar"},
+ {"tipo": "disuguaglianza", "sinistra": "(Matrix([[Rational(1,2),0],[0,Rational(1,2)]])**2).trace()", "relazione": "<", "destra": "1", "dove": "12", "appare": "\\mathrm{Tr}(\\rho^{(1)})^{2}=\\tfrac12\\lt1"},
+ {"tipo": "uguale", "sinistra": "Matrix([1*(0+1)*(0+2)/2,3*(1+1)*(1+2)/2,1*(2+1)*(2+2)/2])", "vale": "Matrix([1,9,6])", "dove": "12", "appare": "$n=2$ solo singoletto, $6$ stati"},
+ {"tipo": "uguale", "sinistra": "Matrix([4*1,4*3,4*6])", "vale": "Matrix([4,12,24])", "dove": "12", "appare": "sarebbero $4$, $12$, $24$"},
+ {"tipo": "uguale", "sinistra": "Matrix([[1,1],[1,1]]).det()/4", "vale": "0", "dove": "12", "appare": "quattro termini ma determinante nullo"},
+ {"tipo": "uguale", "sinistra": "expand(Matrix([[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[0,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[1,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[0,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[1,3]],[kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[2,0]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[3,1],kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[2,2]+kronecker_product(Matrix([[a1,a2],[a3,a4]]),Matrix([[b1,0],[0,1-b1]]))[3,3]]]))", "vale": "Matrix([[a1,a2],[a3,a4]])", "dove": "12", "appare": "\\rho^{(1)}=\\mathrm{Tr}^{(2)}\\rho"},
+ {"tipo": "uguale", "sinistra": "simplify(sqrt(h/((m/2)*w))-sqrt(2*h/(m*w)))", "vale": "0", "ipotesi": {"h": "positive", "m": "positive", "w": "positive"}, "dove": "12", "appare": "=\\sqrt{2\\hbar/m\\omega}"}
 ]
 CONTROLLO*/
 
@@ -1782,15 +598,16 @@ CONTROLLO*/
   <p>Finora il sistema era una particella sola, e quasi sempre in una dimensione. Il passo che si fa qui sembra modesto, e Picasso lo presenta con understatement: <i>«quello che ci accingiamo a discutere è sostanzialmente solo un problema di linguaggio e di notazioni»</i>. Le domande sono due. La prima: se so descrivere la particella 1 da sola e la particella 2 da sola, qual è lo spazio degli stati del sistema fatto di tutte e due? La seconda: quando la hamiltoniana del sistema composto è fatta di pezzi che riguardano parti diverse, che cosa si guadagna?</p>
   <p>La risposta alla prima è il <span class="str" data-str="prodotto-tensoriale">prodotto tensoriale</span> degli spazi. La risposta alla seconda è la separazione delle variabili, che Griffiths chiama <i>«the physicist&rsquo;s first line of attack on any partial differential equation»</i>: una hamiltoniana somma di pezzi che agiscono su fattori diversi ha autostati che sono prodotti, ed energie che sono somme. Le due risposte sono una sola vista da due lati, e il movimento le tiene insieme dall&rsquo;inizio alla fine.</p>
   <p>Il guadagno più grande è il problema a due corpi. Due particelle che interagiscono con un potenziale che dipende solo dalla loro distanza sono un problema in sei variabili. Cambiando variabili, centro di massa e posizione relativa, il problema si spezza in una particella libera di massa totale più una particella di massa ridotta nel potenziale. Landau apre così il capitolo sul campo centrale: <i>«il problema del moto di due particelle interagenti nella meccanica quantistica può essere ridotto al problema di una sola particella, in modo analogo a come può essere fatto nella meccanica classica»</i>.</p>
-  <p>Sugli scritti del corso è la prima mossa di quasi ogni problema. «Centro di massa» compare in 31 dei 47 scritti misurati, e i testi lo dicono senza spiegarlo: <i>«si risolva il problema nel sistema del centro di massa»</i>. Lo danno per fatto, e chi non sa esattamente che cosa vuol dire sbaglia tutto quello che viene dopo. Il punto che i testi sfruttano senza nominarlo è lo spin. Il cambio di variabili tocca le posizioni e gli impulsi, non lo spin: lo spin resta un fattore a parte, che la hamiltoniana può accoppiare al moto relativo, e che per due particelle identiche è legato alla parità del moto relativo. Quasi tutti gli esercizi con due particelle girano attorno a questo legame.</p>`},
+  <p>Sugli scritti del corso è la prima mossa di quasi ogni problema. «Centro di massa» compare in 31 dei 47 scritti, e i testi lo dicono senza spiegarlo: <i>«si risolva il problema nel sistema del centro di massa»</i>. Lo danno per fatto, e chi non sa esattamente che cosa vuol dire sbaglia tutto quello che viene dopo. Il punto che i testi sfruttano senza nominarlo è lo spin. Il cambio di variabili tocca le posizioni e gli impulsi, non lo spin: lo spin resta un fattore a parte, che la hamiltoniana può accoppiare al moto relativo, e che per due particelle identiche è legato alla parità del moto relativo. Quasi tutti gli esercizi con due particelle girano attorno a questo legame.</p>`},
   {t:'prosa', title:'Come è fatto il movimento', tag:'architettura', html:R`
   <p><b>Il primo blocco è la cinematica dei sistemi composti.</b> La tappa 01 costruisce lo spazio del sistema composto in tre modi, quelli di Picasso, Shankar e Ballentine, e mostra perché le dimensioni si moltiplicano invece di sommarsi. La 02 tratta gli operatori: quelli di una parte sola, quelli prodotto, le regole di calcolo, e i due esempi di Sakurai (orbita più spin, due spin). La 03 è la distinzione che il prodotto tensoriale introduce e che la fisica classica non conosce: stati fattorizzati e stati intrecciati, con l&rsquo;operatore di stato parziale di Ballentine e la sua classificazione.</p>
   <p><b>Il secondo blocco è il guadagno.</b> La 04 dà la separazione delle variabili in astratto e nella rappresentazione delle coordinate, e la applica alla particella in una scatola, dove la degenerazione fa la sua prima comparsa vera. La 05 è l&rsquo;oscillatore tridimensionale, con la degenerazione $(n+1)(n+2)/2$ e la decomposizione dei primi livelli negli stati di momento angolare, seguendo le note del corso. La 06 è il problema a due corpi, con il cambio di variabili verificato da capo e il significato fisico della massa ridotta.</p>
   <p><b>Il terzo blocco è lo spin, e gli esercizi.</b> La 07 dice che cosa succede allo spin quando si separa il moto, e ricava la regola che lega parità del moto relativo e spin totale per due particelle identiche. Le tappe 08, 09 e 10 risolvono tre compiti d&rsquo;esame veri, scelti perché ciascuno usa quella regola in un modo diverso. La 11 dice dove il metodo si ferma: con più di due corpi, e negli effetti piccoli ma misurabili della massa finita del nucleo. La 12 mette a confronto le fonti e chiude con le domande d&rsquo;orale.</p>
-  <p><b>Che cosa il movimento non fa.</b> Non risolve l&rsquo;equazione radiale di una particella in un campo centrale, se non dove serve un risultato già noto (gli autovalori dell&rsquo;oscillatore, che si ottengono in coordinate cartesiane). Non costruisce la teoria generale della composizione dei momenti angolari: la usa nei due casi semplici che servono, e la verifica con le matrici. Non sviluppa la teoria delle particelle identiche oltre la regola di scambio per due particelle nel riferimento del centro di massa, che però è enunciata e motivata per intero, perché senza di essa nessuno dei compiti si risolve.</p>`}
+  <p><b>Che cosa il movimento non fa.</b> Non risolve l&rsquo;equazione radiale di una particella in un campo centrale, se non dove serve un risultato già noto (gli autovalori dell&rsquo;oscillatore, che si ottengono in coordinate cartesiane). Non costruisce la teoria generale della composizione dei momenti angolari: la usa nei due casi semplici che servono, e la verifica con le matrici. Non sviluppa la teoria delle particelle identiche oltre la regola di scambio per due particelle nel riferimento del centro di massa, che però è enunciata e motivata per intero, perché senza di essa nessuno dei compiti si risolve.</p>
+  <p><b>Che cosa prende come dato.</b> Lo spin $\tfrac12$ e lo spin $1$ come momenti angolari interni, con gli stati e le matrici che il movimento sul momento angolare ha già ricavato; il postulato di simmetrizzazione per particelle identiche, che la tappa 07 enuncia e il movimento sulle particelle identiche giustifica; e, per gli esempi della massa ridotta, il fatto che i livelli dell&rsquo;idrogeno siano proporzionali alla massa della particella che orbita, che il movimento sull&rsquo;atomo di idrogeno ricava.</p>`}
 ]},
 /* ---------------- 01 · LO SPAZIO DI DUE SISTEMI ---------------- */
-{ num:'01', title:'Lo spazio di due sistemi: il prodotto tensoriale', meta:'tre costruzioni dello stesso spazio · Picasso nelle funzioni d onda · Shankar dalle misure di posizione · Ballentine dalle preparazioni indipendenti · perché le dimensioni si moltiplicano',
+{ num:'01', title:'Lo spazio di due sistemi: il prodotto tensoriale', meta:'tre costruzioni dello stesso spazio · Picasso nelle funzioni d’onda · Shankar dalle misure di posizione · Ballentine dalle preparazioni indipendenti · perché le dimensioni si moltiplicano',
   blocchi:[
   {t:'prosa', title:'La domanda, nella rappresentazione delle coordinate', tag:'definizione', html:R`
   <p>Picasso pone la domanda nel modo più concreto possibile: <i>«sia $\mathcal H_{1}$ lo spazio degli stati della particella 1, $\mathcal H_{2}$ quello degli stati della particella 2 e $\mathcal H$ lo spazio degli stati del sistema composto; che relazione c&rsquo;è fra $\mathcal H_{1}$, $\mathcal H_{2}$ e $\mathcal H$?»</i>. E la affronta nella rappresentazione di Schrödinger, <i>«perché è più semplice»</i>. Lì la risposta si vede a occhio. $\mathcal H_{1}$ è lo spazio delle funzioni a quadrato sommabile $\varphi(x_{1})$, $\mathcal H_{2}$ quello delle $\chi(x_{2})$, e $\mathcal H$ quello delle funzioni a quadrato sommabile di due variabili $\Psi(x_{1},x_{2})$. Il modulo quadro $|\Psi(x_{1},x_{2})|^{2}$ è la densità di probabilità congiunta: Griffiths, nella sua forma tridimensionale, scrive che $|\Psi(\mathbf r_{1},\mathbf r_{2},t)|^{2}d^{3}\mathbf r_{1}d^{3}\mathbf r_{2}$ <i>«is the probability of finding particle 1 in the volume $d^{3}\mathbf r_{1}$ and particle 2 in the volume $d^{3}\mathbf r_{2}$»</i>, e che quindi la normalizzazione è un integrale su tutte e sei le coordinate.</p>
@@ -1825,7 +642,7 @@ CONTROLLO*/
    intro:R`<p>Per $N$ particelle di spin $\tfrac12$, di cui si considera solo lo spin: dimensione del prodotto tensoriale $2^{N}$ (blu) e della somma diretta $2N$ (arancio), in funzione di $N$.</p>`,
    plots:[{kind:'func2d', xr:[1,10], yr:[0,1050], height:270, ticks:true,
      title:'prodotto tensoriale contro somma diretta, N spin 1/2',
-     curves:[{f:'Math.pow(2,x)', col:'#5aa9ff', width:2.4, label:'prodotto: 2^N'},
+     curves:[{f:'Math.pow(2,x)', col:'#5aa9ff', width:2.4, label:'prodotto: 2ᴺ'},
              {f:'2*x', col:'#ffb86b', width:2.0, label:'somma: 2N'}],
      xlabel:'N', ylabel:'dimensione'}],
    leggi:R`<p><b>Che cosa guardare.</b> Fino a $N=2$ le due curve coincidono, perché $2\cdot2$ e $2+2$ valgono entrambi $4$, ed è una coincidenza che inganna chi impara il prodotto tensoriale sull&rsquo;esempio di due spin. Già a $N=3$ il prodotto vale $8$ contro $6$, a $N=10$ vale $1024$ contro $20$.</p>
@@ -1836,7 +653,7 @@ CONTROLLO*/
   <p>La cosa da non confondere è la notazione. $|m,n\rangle$, $|m\rangle|n\rangle$, $|m\rangle\otimes|n\rangle$ e $|m\rangle_{1}|n\rangle_{2}$ sono lo stesso vettore. Ma $|m,n\rangle$ non va confuso con un ket di una particella sola con due numeri quantici, come $|l,m\rangle$ del momento angolare: lì i due numeri etichettano gli autovalori di due operatori sullo stesso spazio, e lo spazio non è un prodotto. Lo spazio delle $|l,m\rangle$ con $l$ fissato ha dimensione $2l+1$, non il prodotto di due dimensioni.</p>`}
 ]},
 /* ---------------- 02 · GLI OPERATORI SUL PRODOTTO ---------------- */
-{ num:'02', title:'Gli operatori sul prodotto: di una parte, di tutte e due, e le regole di calcolo', meta:'l operatore di una particella sola come prodotto per l identità · il prodotto di operatori e le sue regole · commutano sempre · indipendenza cinematica e non interazione · orbita più spin e due spin, con Sakurai',
+{ num:'02', title:'Gli operatori sul prodotto: di una parte, di tutte e due, e le regole di calcolo', meta:'l’operatore di una particella sola come prodotto per l’identità · il prodotto di operatori e le sue regole · commutano sempre · indipendenza cinematica e non interazione · orbita più spin e due spin, con Sakurai',
   blocchi:[
   {t:'prosa', title:'L’operatore di una parte sola', tag:'definizione', html:R`
   <p>Se $\xi^{(1)}$ è una variabile dinamica della particella 1, per esempio la sua posizione o il suo impulso, essa è anche una variabile dinamica del sistema composto. Picasso precisa come agisce: <i>«l&rsquo;operatore su $\mathcal H$ ad essa associata agisce soltanto sulla componente $m$ della base $|m,n\rangle$ e quindi per gli stati fattorizzati $|A,B\rangle=|A\rangle|B\rangle$ solo su $|A\rangle$»</i>. Formalmente andrebbe scritto $\xi^{(1)}\otimes\mathbb 1^{(2)}$, con $\mathbb 1^{(2)}$ l&rsquo;identità sul secondo fattore; Picasso aggiunge che, <i>«per non appesantire troppo le notazioni»</i>, scriverà semplicemente $\xi^{(1)}$.</p>
@@ -1923,10 +740,10 @@ CONTROLLO*/
    intro:R`<p>Per lo stato $\Psi(x_{1},x_{2})=\tfrac{1}{\sqrt2}[\varphi_{0}(x_{1})\varphi_{1}(x_{2})+\varphi_{1}(x_{1})\varphi_{0}(x_{2})]$, con $\varphi_{0},\varphi_{1}$ i primi due stati dell&rsquo;oscillatore in unità adimensionali: densità di probabilità della particella 2 sapendo che la particella 1 è in $x_{1}=-1$ (blu), $x_{1}=0$ (arancio), $x_{1}=+1$ (verde).</p>`,
    plots:[{kind:'func2d', xr:[-3.5,3.5], yr:[0,0.85], height:280, ticks:true,
      title:'densità condizionata di x2 per tre valori di x1',
-     curves:[{f:'(x-1)*(x-1)*Math.exp(-x*x)/(Math.sqrt(Math.PI)*1.5)', col:'#5aa9ff', width:2.4, label:'x1 = -1'},
-             {f:'x*x*Math.exp(-x*x)/(Math.sqrt(Math.PI)*0.5)', col:'#ffb86b', width:2.4, label:'x1 = 0'},
-             {f:'(x+1)*(x+1)*Math.exp(-x*x)/(Math.sqrt(Math.PI)*1.5)', col:'#6bdc9b', width:2.4, label:'x1 = +1'}],
-     xlabel:'x2', ylabel:'densita condizionata'}],
+     curves:[{f:'(x-1)*(x-1)*Math.exp(-x*x)/(Math.sqrt(Math.PI)*1.5)', col:'#5aa9ff', width:2.4, label:'x₁ = −1'},
+             {f:'x*x*Math.exp(-x*x)/(Math.sqrt(Math.PI)*0.5)', col:'#ffb86b', width:2.4, label:'x₁ = 0'},
+             {f:'(x+1)*(x+1)*Math.exp(-x*x)/(Math.sqrt(Math.PI)*1.5)', col:'#6bdc9b', width:2.4, label:'x₁ = +1'}],
+     xlabel:'x₂', ylabel:'densità condizionata'}],
    leggi:R`<p><b>Che cosa guardare.</b> La funzione d&rsquo;onda è $\pi^{-1/2}(x_{1}+x_{2})\,e^{-(x_{1}^{2}+x_{2}^{2})/2}$, quindi la densità di $x_{2}$ a $x_{1}$ fissato è proporzionale a $(x_{1}+x_{2})^{2}e^{-x_{2}^{2}}$, con integrale $\sqrt\pi\,(x_{1}^{2}+\tfrac12)$. Lo zero della curva si sposta in $x_{2}=-x_{1}$: la particella 2 non si trova mai nel punto simmetrico della particella 1.</p>
    <p><b>Che cosa impararne.</b> Se lo stato fosse un prodotto $\varphi(x_{1})\chi(x_{2})$, le tre curve sarebbero la stessa, $|\chi(x_{2})|^{2}$, qualunque fosse $x_{1}$: sapere dove è una particella non direbbe niente sull&rsquo;altra. Che la forma cambi con $x_{1}$ è la firma, nelle coordinate, di uno stato intrecciato.</p>`},
   {t:'prosa', title:'L’interferenza che c’è solo nelle coincidenze', tag:'Ballentine', html:R`
@@ -1942,15 +759,15 @@ CONTROLLO*/
    intro:R`<p>Densità della particella 1 in coincidenza con la particella 2 in una finestra di larghezza $w$, $1+V\cos\phi$ con $V=\sin(qw/2)/(qw/2)$: finestra stretta $qw\to0$ (blu), $qw=\pi$ (arancio), $qw=2\pi$ (verde), in funzione della fase $\phi=(k_{a}-k_{a'})x_{1}$.</p>`,
    plots:[{kind:'func2d', xr:[0,12.6], yr:[0,2.1], height:250, ticks:true,
      title:'frange in coincidenza al variare della finestra su x2',
-     curves:[{f:'1+Math.cos(x)', col:'#5aa9ff', width:2.4, label:'q w -> 0'},
-             {f:'1+(2/Math.PI)*Math.cos(x)', col:'#ffb86b', width:2.2, label:'q w = pi'},
-             {f:'1', col:'#6bdc9b', width:2.2, label:'q w = 2 pi'}],
-     xlabel:'fase phi', ylabel:'densita relativa'}],
+     curves:[{f:'1+Math.cos(x)', col:'#5aa9ff', width:2.4, label:'qw → 0'},
+             {f:'1+(2/Math.PI)*Math.cos(x)', col:'#ffb86b', width:2.2, label:'qw = π'},
+             {f:'1', col:'#6bdc9b', width:2.2, label:'qw = 2π'}],
+     xlabel:'fase φ', ylabel:'densità relativa'}],
    leggi:R`<p><b>Che cosa guardare.</b> Il contrasto scende da $1$ a $2/\pi\approx0{,}64$ quando la finestra copre mezzo periodo, e a zero quando ne copre uno intero. La curva verde è la densità di una particella senza nessuna informazione sull&rsquo;altra.</p>
    <p><b>Che cosa impararne.</b> In uno stato intrecciato la coerenza non sta in nessuna delle due parti: lo stato parziale della particella 1 è una miscela, che non interferisce. Sta nel tutto, e la si recupera solo con domande che riguardano tutte e due le particelle. È la stessa cosa che si è vista per il singoletto, detta con le frange invece che con lo spin.</p>`}
 ]},
 /* ---------------- 04 · LA SEPARAZIONE DELLE VARIABILI ---------------- */
-{ num:'04', title:'La hamiltoniana che si spezza: separazione delle variabili e particella in una scatola', meta:'le due classi di Shankar · autostati prodotto ed energie somma · perché i prodotti bastano · l evoluzione che non crea intreccio · la scatola cubica e le sue degenerazioni, anche quella accidentale · contare gli stati',
+{ num:'04', title:'La hamiltoniana che si spezza: separazione delle variabili e particella in una scatola', meta:'le due classi di Shankar · autostati prodotto ed energie somma · perché i prodotti bastano · l’evoluzione che non crea intreccio · la scatola cubica e le sue degenerazioni, anche quella accidentale · contare gli stati',
   blocchi:[
   {t:'prosa', title:'Le due classi di problemi', tag:'architettura', html:R`
   <p>Lo stato di due particelle evolve con l&rsquo;equazione di Schrödinger del sistema composto, e Shankar divide subito i problemi in due classi. <b>Classe A</b>: la hamiltoniana è separabile, $H=H_{1}(X_{1},P_{1})+H_{2}(X_{2},P_{2})$. <b>Classe B</b>: non lo è, perché contiene un termine che dipende dalle variabili di tutte e due. <i>«Class A corresponds to two particles interacting with external potentials $V_{1}$ and $V_{2}$ but not with each other, while in class B there is no such restriction»</i>.</p>
@@ -1993,12 +810,12 @@ CONTROLLO*/
      title:'stati della scatola cubica sotto una data energia',
      curves:[{f:'Math.PI/6*Math.pow(x,1.5)', col:'#5aa9ff', width:2.2, label:'volume'},
              {f:'Math.max(0,Math.PI/6*Math.pow(x,1.5)-3*Math.PI/8*x)', col:'#ffb86b', width:2.4, label:'volume meno superficie'}],
-     xlabel:'epsilon = E / (hbar^2 pi^2 / 2 m L^2)', ylabel:'numero di stati'}],
+     xlabel:'ε = E / (ħ²π²/2mL²)', ylabel:'numero di stati'}],
    leggi:R`<p><b>Che cosa guardare.</b> Il conteggio esatto per $\varepsilon=100$ dà $410$ stati. Il volume dell&rsquo;ottante dà circa $524$, troppo: conta anche i punti con qualche $n_{i}$ nullo, che non sono stati perché la funzione d&rsquo;onda si annullerebbe. Togliendo i tre quarti di disco sui piani coordinati si ottiene circa $406$, a meno dell&rsquo;uno per cento. Per $\varepsilon=900$ il conteggio esatto dà $13100$ e la stima con la superficie circa $13077$.</p>
    <p><b>Che cosa impararne.</b> Il numero di stati sotto un&rsquo;energia cresce come $E^{3/2}$, cioè come il volume della scatola per $(2mE)^{3/2}$: è il conteggio che sta dietro alla densità degli stati di un gas di particelle libere. La separazione delle variabili trasforma il problema in uno di aritmetica, contare i punti di un reticolo dentro una sfera, e il volume ne dà la parte principale.</p>`}
 ]},
 /* ---------------- 05 · L OSCILLATORE TRIDIMENSIONALE ---------------- */
-{ num:'05', title:'L oscillatore armonico tridimensionale: tre oscillatori, e lo stesso livello visto col momento angolare', meta:'la hamiltoniana come somma di tre · livelli e degenerazione (n+1)(n+2)/2 · parità · dalla base cartesiana alla base del momento angolare · il livello n=2 come un tensore · l oscillatore anisotropo e quello piano',
+{ num:'05', title:'L’oscillatore armonico tridimensionale: tre oscillatori, e lo stesso livello visto col momento angolare', meta:'la hamiltoniana come somma di tre · livelli e degenerazione (n+1)(n+2)/2 · parità · dalla base cartesiana alla base del momento angolare · il livello n=2 come un tensore · l’oscillatore anisotropo e quello piano',
   blocchi:[
   {t:'prosa', title:'Tre oscillatori indipendenti', tag:'separazione', html:R`
   <p>L&rsquo;oscillatore isotropo in tre dimensioni ha la hamiltoniana $H=\mathbf p^{2}/2m+\tfrac12m\omega^{2}r^{2}$. Il potenziale dipende solo da $r$, e si potrebbe trattare come un problema in campo centrale. Picasso osserva però che <i>«è più semplice e più istruttivo procedere in modo diverso»</i>: riscrivere la hamiltoniana come somma di tre oscillatori unidimensionali,</p>
@@ -2037,12 +854,12 @@ CONTROLLO*/
   {t:'plot', title:'Le densità radiali dei primi livelli',
    intro:R`<p>Densità di probabilità radiale $\xi^{2}R_{nl}(\xi)^{2}$, normalizzata a uno: $n=0,\ l=0$ (blu), $n=1,\ l=1$ (arancio), $n=2,\ l=0$ (verde), $n=2,\ l=2$ (viola).</p>`,
    plots:[{kind:'func2d', xr:[0,4], yr:[0,1.25], height:280, ticks:true,
-     title:'oscillatore 3D: densita radiali',
+     title:'oscillatore 3D: densità radiali',
      curves:[{f:'4/Math.sqrt(Math.PI)*x*x*Math.exp(-x*x)', col:'#5aa9ff', width:2.4, label:'n=0 l=0'},
              {f:'8/(3*Math.sqrt(Math.PI))*Math.pow(x,4)*Math.exp(-x*x)', col:'#ffb86b', width:2.4, label:'n=1 l=1'},
              {f:'2/(3*Math.sqrt(Math.PI))*x*x*(2*x*x-3)*(2*x*x-3)*Math.exp(-x*x)', col:'#6bdc9b', width:2.4, label:'n=2 l=0'},
              {f:'16/(15*Math.sqrt(Math.PI))*Math.pow(x,6)*Math.exp(-x*x)', col:'#c49bff', width:2.4, label:'n=2 l=2'}],
-     xlabel:'xi = r sqrt(m omega / hbar)', ylabel:'densita radiale'}],
+     xlabel:'ξ = r√(mω/ħ)', ylabel:'densità radiale'}],
    leggi:R`<p><b>Che cosa guardare.</b> I due stati del livello $n=2$ hanno la stessa energia ma densità radiali molto diverse: quello con $l=0$ ha un nodo in $\xi=\sqrt{3/2}$ e due gobbe, quello con $l=2$ una sola gobba spinta in fuori. Le costanti di normalizzazione vengono dagli <span class="str" data-str="integrale-gaussiano">integrali gaussiani</span> dei momenti di $e^{-\xi^{2}}$; quella di $n=2,\ l=0$ è $\tfrac{2}{3\sqrt\pi}$ perché $\int_{0}^{\infty}\xi^{2}(2\xi^{2}-3)^{2}e^{-\xi^{2}}d\xi=\tfrac32\sqrt\pi$.</p>
    <p><b>Che cosa impararne.</b> La degenerazione fra $l=0$ e $l=2$ non viene dalla simmetria per rotazioni, che lega solo gli stati dello stesso $l$, ma dal fatto che l&rsquo;oscillatore isotropo si separa in coordinate cartesiane. Lo stesso livello si descrive con sei prodotti cartesiani o con sei stati di momento angolare definito, e il passaggio fra le due basi è un cambio di base dentro l&rsquo;autospazio.</p>`},
   {t:'prosa', title:'Anisotropo, assiale, piano', tag:'varianti', html:R`
@@ -2051,7 +868,7 @@ CONTROLLO*/
   <p>Un errore frequente negli scritti è usare $\tfrac32\hbar\omega$ come energia di punto zero di un oscillatore che vive in una dimensione, o $\tfrac12\hbar\omega$ per uno in tre. L&rsquo;energia di punto zero conta i gradi di libertà, $\tfrac12\hbar\omega$ per ciascuno, ed è il primo controllo da fare quando un esercizio dà la hamiltoniana «del moto relativo» e non dice in quante dimensioni.</p>`}
 ]},
 /* ---------------- 06 · IL PROBLEMA A DUE CORPI ---------------- */
-{ num:'06', title:'Il problema a due corpi: centro di massa e moto relativo', meta:'il cambio di variabili di Picasso verificato da capo · le nuove variabili sono canoniche · l energia cinetica che si spezza · il centro di massa che va per conto suo · che cosa vuol dire nel sistema del centro di massa · la massa ridotta nei numeri',
+{ num:'06', title:'Il problema a due corpi: centro di massa e moto relativo', meta:'il cambio di variabili di Picasso verificato da capo · le nuove variabili sono canoniche · l’energia cinetica che si spezza · il centro di massa che va per conto suo · che cosa vuol dire nel sistema del centro di massa · la massa ridotta nei numeri',
   blocchi:[
   {t:'prosa', title:'Il problema', tag:'impostazione', html:R`
   <p>Due particelle di masse $m_{1}$ e $m_{2}$, isolate, che interagiscono con un potenziale che dipende solo dalla loro distanza. Picasso nota che l&rsquo;ipotesi è <i>«cosa certamente vera, se le particelle sono prive di struttura»</i>. La hamiltoniana è la (11.15):</p>
@@ -2091,11 +908,11 @@ CONTROLLO*/
   {t:'plot', title:'Quanto vale la massa ridotta',
    intro:R`<p>Rapporto $\mu/m_{1}=x/(1+x)$ in funzione del rapporto delle masse $x=m_{2}/m_{1}$ (blu), con i due limiti: $\mu\to m_{2}$ per $m_{2}\ll m_{1}$ (arancio) e $\mu\to m_{1}$ per $m_{2}\gg m_{1}$ (verde).</p>`,
    plots:[{kind:'func2d', xr:[0,10], yr:[0,1.1], height:260, ticks:true,
-     title:'massa ridotta in unita di m1',
-     curves:[{f:'x/(1+x)', col:'#5aa9ff', width:2.6, label:'mu / m1'},
-             {f:'x', col:'#ffb86b', width:1.4, label:'mu = m2'},
-             {f:'1', col:'#6bdc9b', width:1.4, label:'mu = m1'}],
-     xlabel:'m2 / m1', ylabel:'mu / m1'}],
+     title:'massa ridotta in unità di m1',
+     curves:[{f:'x/(1+x)', col:'#5aa9ff', width:2.6, label:'μ/m₁'},
+             {f:'x', col:'#ffb86b', width:1.4, label:'μ = m₂'},
+             {f:'1', col:'#6bdc9b', width:1.4, label:'μ = m₁'}],
+     xlabel:'m₂/m₁', ylabel:'μ/m₁'}],
    leggi:R`<p><b>Che cosa guardare.</b> La massa ridotta è sempre minore della più piccola delle due masse, e vale la metà quando le masse sono uguali, $x=1$. Per l&rsquo;idrogeno $x=m_{p}/m_{e}\approx1836$ è fuori dal grafico verso destra, e $\mu/m_{e}=0{,}99946$.</p>
    <p><b>Che cosa impararne.</b> Il moto relativo «sente» la massa più leggera, corretta verso il basso dal rinculo della più pesante. Per un elettrone attorno a un nucleo la correzione è di qualche parte su diecimila; per due particelle uguali, come il positronio o due nucleoni, è un fattore due, e dimenticarla dimezza o raddoppia le energie.</p>`},
   {t:'reveal', title:'La massa ridotta nei numeri: i problemi di Griffiths', tag:'numeri', steps:[
@@ -2196,9 +1013,9 @@ CONTROLLO*/
      title:'compito 28-01-2020: tripletto e singoletto',
      curves:[{f:'x+0.5', col:'#5aa9ff', width:2.4, label:'tripletto, n dispari'},
              {f:'x+4.5', col:'#ffb86b', width:2.4, label:'singoletto, n pari'},
-             {f:'1.5', col:'#6bdc9b', width:1.2, label:'E0 = 3/2'},
-             {f:'2', col:'#c49bff', width:1.2, label:'E0 + 1/2: soglia della domanda b'}],
-     xlabel:'n', ylabel:'E / hbar omega'}],
+             {f:'1.5', col:'#6bdc9b', width:1.2, label:'E₀ = 3/2'},
+             {f:'2', col:'#c49bff', width:1.2, label:'E₀ + 1/2: soglia della domanda b'}],
+     xlabel:'n', ylabel:'E / ħω'}],
    leggi:R`<p><b>Che cosa guardare.</b> Sulla retta blu i punti permessi sono $n=1,3,5$, a $\tfrac32,\tfrac72,\tfrac{11}{2}$; sulla arancione $n=0,2,4$, a $\tfrac92,\tfrac{13}{2},\tfrac{17}{2}$. Il punto $n=0$ della retta blu, a $\tfrac12$, sarebbe il fondamentale per particelle distinguibili, ed è vietato. La riga viola a $2\hbar\omega$ è la soglia della domanda (b): sotto ci sta solo il livello fondamentale.</p>
    <p><b>Che cosa impararne.</b> Le due rette si intrecciano: il singoletto a $n=0$ cade fra il tripletto a $n=3$ e quello a $n=5$. Con un coefficiente diverso davanti a $\mathbf S_{1}\cdot\mathbf S_{2}$ l&rsquo;ordine cambierebbe, e l&rsquo;esercizio chiede proprio di trovarlo, cosa che si fa solo dopo aver applicato la regola di scambio.</p>`},
   {t:'reveal', title:'(b), (c), (d) La perturbazione, Lz e r quadro', tag:'soluzione', steps:[
@@ -2217,7 +1034,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 09 · COMPITO DEL 29-01-2019 ---------------- */
-{ num:'09', title:'Un compito intero: la frequenza che dipende dallo spin (29-01-2019)', meta:'esame del 29 gennaio 2019 esercizio 1 · due fermioni in una dimensione · il potenziale che vale per il singoletto e per il tripletto · ogni livello di tripletto coincide con uno di singoletto · lo stato fissato dalle misure · l operatore che mescola spin e posizioni',
+{ num:'09', title:'Un compito intero: la frequenza che dipende dallo spin (29-01-2019)', meta:'esame del 29 gennaio 2019 esercizio 1 · due fermioni in una dimensione · il potenziale che vale per il singoletto e per il tripletto · ogni livello di tripletto coincide con uno di singoletto · lo stato fissato dalle misure · l’operatore che mescola spin e posizioni',
   blocchi:[
   {t:'prosa', title:'Il testo', tag:'esame', html:R`
   <p>Due particelle identiche di spin $\tfrac12$ vincolate su una retta, <i>«soggette, nel sistema del centro di massa, alla Hamiltoniana»</i></p>
@@ -2241,15 +1058,15 @@ CONTROLLO*/
    intro:R`<p>Potenziale del singoletto $\tfrac12x^{2}$ (blu) e del tripletto $\tfrac92x^{2}$ (arancio), con $x$ in unità $\sqrt{\hbar/m\omega}$ ed energie in unità $\hbar\omega$; le righe orizzontali sono i livelli permessi più bassi: singoletto $\tfrac12$ e $\tfrac52$ (verde), livello condiviso $\tfrac92$ (viola).</p>`,
    plots:[{kind:'func2d', xr:[-3.5,3.5], yr:[0,6], height:280, ticks:true,
      title:'compito 29-01-2019: potenziali e livelli',
-     curves:[{f:'0.5*x*x', col:'#5aa9ff', width:2.4, label:'singoletto: omega'},
-             {f:'4.5*x*x', col:'#ffb86b', width:2.4, label:'tripletto: 3 omega'},
+     curves:[{f:'0.5*x*x', col:'#5aa9ff', width:2.4, label:'singoletto: ω'},
+             {f:'4.5*x*x', col:'#ffb86b', width:2.4, label:'tripletto: 3ω'},
              {f:'0.5', col:'#6bdc9b', width:1.4, label:'1/2 e 5/2 (singoletto)'},
              {f:'2.5', col:'#6bdc9b', width:1.4, label:''},
              {f:'4.5', col:'#c49bff', width:2.0, label:'9/2: singoletto n=4 e tripletto n=1'}],
-     xlabel:'x = x1 - x2', ylabel:'E / hbar omega'}],
+     xlabel:'x = x₁ − x₂', ylabel:'E / ħω'}],
    leggi:R`<p><b>Che cosa guardare.</b> Il tripletto ha una buca tre volte più stretta in frequenza, nove volte più ripida. Il suo stato più basso permesso, $n=1$, sta a $\tfrac92$, alla stessa energia del quinto stato del singoletto, $n=4$. Lo stato $n=0$ di tripletto, che starebbe a $\tfrac32$, è vietato dalla statistica, e non c&rsquo;è nessuna riga lì.</p>
    <p><b>Che cosa impararne.</b> Lo spin non entra nell&rsquo;energia come un termine additivo ma come un parametro del moto relativo: decide in quale buca si muove la coordinata relativa. È il caso estremo di spin che non si separa, e si risolve lo stesso diagonalizzando prima lo spin, che commuta con la hamiltoniana, e poi il moto relativo, settore per settore.</p>`},
-  {t:'reveal', title:'(b) e (c) Lo stato fissato dalle misure, e l operatore misto', tag:'soluzione', steps:[
+  {t:'reveal', title:'(b) e (c) Lo stato fissato dalle misure, e l’operatore misto', tag:'soluzione', steps:[
    {label:'(b) Lo stato più generale', body:R`
    <p>Energia $\tfrac92\hbar\omega$ con certezza: lo stato sta nell&rsquo;autospazio quattro volte degenere, $\varphi^{(\omega)}_{4}\chi_{0,0}$ e $\varphi^{(3\omega)}_{1}\chi_{1,M}$. $S_{z}=0$ con certezza: restano $\varphi^{(\omega)}_{4}\chi_{0,0}$ e $\varphi^{(3\omega)}_{1}\chi_{1,0}$. Lo stato è</p>
    $$\Psi=a\,\varphi^{(\omega)}_{4}(x)\,\chi_{0,0}+b\,\varphi^{(3\omega)}_{1}(x)\,\chi_{1,0},\qquad |a|^{2}+|b|^{2}=1 .$$
@@ -2270,7 +1087,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 10 · COMPITO DEL 25-06-2018 ---------------- */
-{ num:'10', title:'Un compito intero: lo spin dedotto dalla parte spaziale (25-06-2018)', meta:'esame del 25 giugno 2018 esercizio 2 · la funzione d onda y f(r) chi · la statistica decide lo spin · L quadro e Lz · J quadro e Jz senza tavole · lo spin orbita che travasa momento angolare fra L e S',
+{ num:'10', title:'Un compito intero: lo spin dedotto dalla parte spaziale (25-06-2018)', meta:'esame del 25 giugno 2018 esercizio 2 · la funzione d’onda y f(r) chi · la statistica decide lo spin · L quadro e Lz · J quadro e Jz senza tavole · lo spin orbita che travasa momento angolare fra L e S',
   blocchi:[
   {t:'prosa', title:'Il testo', tag:'esame', html:R`
   <p>Due particelle identiche di spin $\tfrac12$; nel sistema del centro di massa la funzione d&rsquo;onda è</p>
@@ -2319,15 +1136,15 @@ CONTROLLO*/
   {t:'plot', title:'Il travaso di momento angolare',
    intro:R`<p>Probabilità in funzione di $\alpha t$: $L_{z}=0$, cioè $\sin^{2}\alpha t$ (blu); $L_{z}=+\hbar$, uguale a quella di $L_{z}=-\hbar$, cioè $\tfrac12\cos^{2}\alpha t$ (arancio).</p>`,
    plots:[{kind:'func2d', xr:[0,6.3], yr:[0,1.05], height:250, ticks:true,
-     title:'compito 25-06-2018: probabilita di Lz nel tempo',
+     title:'compito 25-06-2018: probabilità di Lz nel tempo',
      curves:[{f:'Math.sin(x)*Math.sin(x)', col:'#5aa9ff', width:2.4, label:'P(Lz = 0)'},
-             {f:'0.5*Math.cos(x)*Math.cos(x)', col:'#ffb86b', width:2.4, label:'P(Lz = +hbar) = P(Lz = -hbar)'}],
-     xlabel:'alpha t', ylabel:'probabilita'}],
+             {f:'0.5*Math.cos(x)*Math.cos(x)', col:'#ffb86b', width:2.4, label:'P(Lz = +ħ) = P(Lz = −ħ)'}],
+     xlabel:'αt', ylabel:'probabilità'}],
    leggi:R`<p><b>Che cosa guardare.</b> La somma della curva blu con il doppio della arancione fa uno in ogni istante. La curva blu tocca uno a $\alpha t=\pi/2$ e $3\pi/2$, la arancione si annulla negli stessi punti. Il periodo dell&rsquo;oscillazione è $\pi/\alpha$, metà del periodo delle fasi $e^{\mp i\alpha t}$, perché le probabilità dipendono dalla differenza delle due energie, $2\alpha\hbar$.</p>
    <p><b>Che cosa impararne.</b> È un&rsquo;oscillazione fra due stati, la stessa matematica di uno spin in un campo trasverso, dentro lo spazio $l=1$ per $S=1$. Riconoscere il blocco due per due è più veloce che passare per la base di $\mathbf J$, e serve in tutti gli esercizi in cui una perturbazione commuta con $J_{z}$ ma non con $L_{z}$.</p>`}
 ]},
 /* ---------------- 11 · DOVE IL METODO SI FERMA ---------------- */
-{ num:'11', title:'Dove la separazione si ferma: più di due corpi, e la massa finita del nucleo', meta:'con tre corpi il centro di massa si separa ma il resto no · l eccezione dei modi normali · cambiare variabili prima o dopo la quantizzazione · lo spostamento isotopico di Landau · il centro di massa spurio del modello a strati',
+{ num:'11', title:'Dove la separazione si ferma: più di due corpi, e la massa finita del nucleo', meta:'con tre corpi il centro di massa si separa ma il resto no · l’eccezione dei modi normali · cambiare variabili prima o dopo la quantizzazione · lo spostamento isotopico di Landau · il centro di massa spurio del modello a strati',
   blocchi:[
   {t:'prosa', title:'Il risultato che non si generalizza', tag:'limite', html:R`
   <p>Shankar, passando da due a $N$ particelle in una dimensione, scrive: <i>«all the results but one generalize from $N=2$ to arbitrary $N$. The only exception is the result from the last subsection: for $N\gt2$, one generally cannot, by using CM and relative coordinates (or other sets of coordinates) reduce the problem to $N$ independent one-particle problems»</i>. Il prodotto tensoriale, gli operatori di una particella, la separazione per hamiltoniane della classe A valgono per qualunque numero di parti. Quello che non vale è la riduzione del problema interagente a problemi di una particella.</p>
@@ -2348,13 +1165,13 @@ CONTROLLO*/
    intro:R`<p>Pulsazioni dei modi normali in unità di $\omega$, in funzione dell&rsquo;accoppiamento $\kappa=k/m\omega^{2}$: modo del centro di massa $\omega_{\rm I}/\omega=1$ (blu), modo relativo $\omega_{\rm II}/\omega=\sqrt{1+2\kappa}$ (arancio).</p>`,
    plots:[{kind:'func2d', xr:[0,4], yr:[0,3.2], height:250, ticks:true,
      title:'oscillatori accoppiati: pulsazioni normali',
-     curves:[{f:'1', col:'#5aa9ff', width:2.4, label:'omega I (centro di massa)'},
-             {f:'Math.sqrt(1+2*x)', col:'#ffb86b', width:2.4, label:'omega II (moto relativo)'}],
-     xlabel:'kappa = k / m omega^2', ylabel:'pulsazione / omega'}],
+     curves:[{f:'1', col:'#5aa9ff', width:2.4, label:'ω_I (centro di massa)'},
+             {f:'Math.sqrt(1+2*x)', col:'#ffb86b', width:2.4, label:'ω_II (moto relativo)'}],
+     xlabel:'κ = k/mω²', ylabel:'pulsazione / ω'}],
    leggi:R`<p><b>Che cosa guardare.</b> A $\kappa=0$ le due pulsazioni coincidono e ogni livello $n_{\rm I}+n_{\rm II}=n$ è degenere $n+1$ volte, come nell&rsquo;oscillatore piano. Appena $\kappa\gt0$ la degenerazione si apre: il modo relativo sale, quello del centro di massa resta fermo. A $\kappa=4$ il rapporto è $3$.</p>
    <p><b>Che cosa impararne.</b> L&rsquo;interazione fra le due particelle tocca solo il moto relativo: è lo stesso fatto del problema a due corpi, visto in un caso in cui anche i potenziali esterni sono quadratici e quindi il centro di massa resta un oscillatore invece che una particella libera.</p>`},
   {t:'prosa', title:'Landau: la massa finita del nucleo nello spettro', tag:'fisica', html:R`
-  <p>In un atomo con molti elettroni il nucleo non è fermo. Landau, nel paragrafo sullo spostamento isotopico, scrive che <i>«negli atomi leggeri la causa principale dello spostamento isotopico è il valore finito della massa del nucleo»</i>, e in nota spiega da dove viene il termine: <i>«nel sistema del centro di massa dell&rsquo;atomo la somma delle quantità di moto del nucleo e degli elettroni è nulla»</i>, quindi l&rsquo;impulso del nucleo è $-\sum_{i}\mathbf p_{i}$ e la sua energia cinetica è $(\sum_{i}\mathbf p_{i})^{2}/2M$. Le formule del paragrafo sono illeggibili nel testo estratto, e qui si scrive solo il conto che segue dalla frase citata. Sviluppando il quadrato per due elettroni,</p>
+  <p>In un atomo con molti elettroni il nucleo non è fermo. Landau, nel paragrafo sullo spostamento isotopico, scrive che <i>«negli atomi leggeri la causa principale dello spostamento isotopico è il valore finito della massa del nucleo»</i>, e in nota spiega da dove viene il termine: <i>«nel sistema del centro di massa dell&rsquo;atomo la somma delle quantità di moto del nucleo e degli elettroni è nulla»</i>, quindi l&rsquo;impulso del nucleo è $-\sum_{i}\mathbf p_{i}$ e la sua energia cinetica è $(\sum_{i}\mathbf p_{i})^{2}/2M$. Il conto che segue dalla frase citata è questo: sviluppando il quadrato per due elettroni,</p>
   $$\frac{(\mathbf p_{1}+\mathbf p_{2})^{2}}{2M}=\frac{\mathbf p_{1}^{2}+\mathbf p_{2}^{2}}{2M}+\frac{\mathbf p_{1}\cdot\mathbf p_{2}}{M}.$$
   <p>Il primo pezzo si aggiunge all&rsquo;energia cinetica di ciascun elettrone e la trasforma in quella con la massa ridotta: è la correzione dell&rsquo;idrogeno, che sposta tutti i livelli nella stessa proporzione. Il secondo è un termine nuovo, che accoppia gli impulsi di elettroni diversi e non si elimina con nessun cambio di variabili lineare: è il resto che il problema a due corpi non aveva, e il segno che con tre corpi la separazione non si chiude. Siccome dipende da $1/M$, cambia da un isotopo all&rsquo;altro, e contribuisce allo spostamento isotopico insieme al primo pezzo.</p>`},
   {t:'prosa', title:'Il centro di massa spurio del modello a strati', tag:'fisica', html:R`
@@ -2363,10 +1180,10 @@ CONTROLLO*/
   $$e\sum_{p}(\mathbf r_{p}-\mathbf R)=\frac{eN}{A}\sum_{p}\mathbf r_{p}-\frac{eZ}{A}\sum_{n}\mathbf r_{n},$$
   <p>dove si è usato $A\mathbf R=\sum_{p}\mathbf r_{p}+\sum_{n}\mathbf r_{n}$. I protoni contano con una carica efficace $eN/A$ e i neutroni, che non hanno carica, con $-eZ/A$: muovendosi spostano il centro di massa, e il centro di carica si sposta rispetto a esso. È il modo in cui il problema a due corpi riappare dentro un problema a molti corpi: il centro di massa va separato anche quando la descrizione approssimata non lo fa da sola.</p>`},
   {t:'prosa', title:'Il laboratorio e il centro di massa negli urti', tag:'fisica', html:R`
-  <p>Lo stesso schema governa lo scattering. Picasso, all&rsquo;inizio della teoria degli urti, osserva che se le particelle del bersaglio non sono fisse, <i>«il problema si riconduce a quello di una particella di massa [...] soggetta al potenziale di interazione [...] fra le due particelle»</i>, dove la massa è quella ridotta delle due (la formula, nel testo estratto, è illeggibile), e che <i>«naturalmente poi si deve tradurre il risultato dal riferimento del centro di massa a quello del laboratorio (se già non coincidono)»</i>. Negli anelli di collisione con fasci uguali e opposti, come quelli che Picasso cita per gli urti fra protoni, i due riferimenti coincidono, e il centro di massa è fermo nel laboratorio. Landau usa la stessa riduzione per la teoria degli urti: <i>«con $m$ indicheremo la massa ridotta delle particelle collidenti»</i>.</p>`}
+  <p>Lo stesso schema governa lo scattering. Picasso, all&rsquo;inizio della teoria degli urti, osserva che se le particelle del bersaglio non sono fisse, <i>«il problema si riconduce a quello di una particella di massa [...] soggetta al potenziale di interazione [...] fra le due particelle»</i>, dove la massa è quella ridotta delle due, e che <i>«naturalmente poi si deve tradurre il risultato dal riferimento del centro di massa a quello del laboratorio (se già non coincidono)»</i>. Negli anelli di collisione con fasci uguali e opposti, come quelli che Picasso cita per gli urti fra protoni, i due riferimenti coincidono, e il centro di massa è fermo nel laboratorio. Landau usa la stessa riduzione per la teoria degli urti: <i>«con $m$ indicheremo la massa ridotta delle particelle collidenti»</i>.</p>`}
 ]},
 /* ---------------- 12 · LE FONTI A CONFRONTO, E L ORALE ---------------- */
-{ num:'12', title:'Dove le fonti divergono, e le domande d orale', meta:'tre strade per lo stesso spazio · che cosa ciascuna fonte mette al centro · lo stato parziale letto in modi diversi · la convenzione sulla coordinata relativa e sulla massa · domande d orale',
+{ num:'12', title:'Dove le fonti divergono, e le domande d’orale', meta:'tre strade per lo stesso spazio · che cosa ciascuna fonte mette al centro · lo stato parziale letto in modi diversi · la convenzione sulla coordinata relativa e sulla massa · domande d’orale',
   blocchi:[
   {t:'prosa', title:'Che cosa ciascuna fonte mette al centro', tag:'fonti', html:R`
   <p>Il contenuto di questo movimento è lo stesso in tutti i libri, ma l&rsquo;ordine e l&rsquo;accento cambiano, e cambiando fanno vedere cose diverse.</p>
@@ -2374,7 +1191,7 @@ CONTROLLO*/
   <p>All&rsquo;esame la domanda «che cos&rsquo;è il prodotto tensoriale» si può affrontare dalla parte di Picasso, con le funzioni d&rsquo;onda, da quella di Shankar, con le coppie di risultati di misura, o da quella di Ballentine, con le preparazioni. La domanda «perché si può separare il centro di massa» va affrontata con il cambio di variabili e la verifica che le nuove variabili sono canoniche, che è il punto su cui tutte le fonti concordano.</p>`},
   {t:'prosa', title:'Lo stato di una parte, letto in modi diversi', tag:'interpretazioni', html:R`
   <p>L&rsquo;operatore di stato parziale $\rho^{(1)}=\mathrm{Tr}^{(2)}\rho$ è definito allo stesso modo da tutti, ma il suo significato cambia con l&rsquo;interpretazione. Per Ballentine, che legge lo stato come descrizione di un insieme di sistemi preparati allo stesso modo, $\rho^{(1)}$ è semplicemente l&rsquo;oggetto che <i>«suffices for calculating the average of any dynamical variable that belongs exclusively to component 1»</i>, e il fatto che sia non puro quando il tutto è puro non pone nessun problema.</p>
-  <p>Il documento di sintesi sui postulati che Giuseppe ha caricato, scritto da un compagno di corso, usa lo stesso strumento per la decoerenza: un sistema che si intreccia con l&rsquo;ambiente ha <span class="str" data-str="matrice-densita">matrice densità</span> ridotta $\rho_{S}=\mathrm{Tr}_{E}|\Psi\rangle\langle\Psi|$ che tende a una forma diagonale, e il documento avverte che questa <i>«trasforma una sovrapposizione in una matrice che sembra una miscela (miscela &lsquo;impropria&rsquo;, d&rsquo;Espagnat), ma non sceglie quale esito si realizza»</i>. È esattamente la situazione del singoletto della tappa 03: la matrice parziale di uno spin è $\tfrac12\mathbb 1$, la stessa di una miscela di spin su e giù, ma non è una miscela, perché il tutto è puro e le correlazioni con l&rsquo;altro spin ci sono. Ballentine mostra con l&rsquo;esempio della miscela $\tfrac12(|{+}{+}\rangle\langle{+}{+}|+|{-}{-}\rangle\langle{-}{-}|)$ che due stati diversi del tutto possono avere le stesse parti: la distinzione fra miscela «propria» e «impropria» del documento è la stessa cosa, detta dal lato delle interpretazioni.</p>
+  <p>Lo stesso strumento serve a leggere la decoerenza: un sistema che si intreccia con l&rsquo;ambiente ha <span class="str" data-str="matrice-densita">matrice densità</span> ridotta $\rho_{S}=\mathrm{Tr}_{E}|\Psi\rangle\langle\Psi|$ che tende a una forma diagonale, cioè a una matrice che sembra una miscela — una miscela «impropria», nel termine di d&rsquo;Espagnat — ma che non sceglie quale esito si realizzi. È esattamente la situazione del singoletto della tappa 03: la matrice parziale di uno spin è $\tfrac12\mathbb 1$, la stessa di una miscela di spin su e giù, ma non è una miscela, perché il tutto è puro e le correlazioni con l&rsquo;altro spin ci sono. Ballentine mostra con l&rsquo;esempio della miscela $\tfrac12(|{+}{+}\rangle\langle{+}{+}|+|{-}{-}\rangle\langle{-}{-}|)$ che due stati diversi del tutto possono avere le stesse parti: la distinzione di d&rsquo;Espagnat fra miscela «propria» e «impropria» è la stessa cosa, detta dal lato delle interpretazioni.</p>
   <p>Per il conto non cambia niente: in ogni lettura la traccia parziale dà le probabilità giuste per le misure fatte su una parte sola. Cambia la risposta alla domanda «in che stato è la particella 1», che per Picasso ha senso solo per gli stati fattorizzati: <i>«in generale ha solo senso parlare di stati dell&rsquo;intero sistema»</i>.</p>`},
   {t:'prosa', title:'Due convenzioni da controllare prima di ogni conto', tag:'convenzioni', html:R`
   <p><b>La coordinata relativa.</b> Picasso e il compito del 28-01-2020 usano $\mathbf q_{1}-\mathbf q_{2}$, Griffiths nel problema 5.1 scrive $\mathbf r=\mathbf r_{1}-\mathbf r_{2}$ ma poi descrive il moto relativo come <i>«the motion of particle 2 with respect to particle 1»</i>, e il compito del 15-02-2019 usa $\mathbf r_{2}-\mathbf r_{1}$. Le energie non cambiano. Cambiano i segni delle funzioni d&rsquo;onda con $l$ dispari, e il segno di valori medi come quello dell&rsquo;operatore $S_{1z}x_{1}+S_{2z}x_{2}$ della tappa 09.</p>
@@ -2386,7 +1203,7 @@ CONTROLLO*/
     a:R`Si scrive lo stato come $\sum c_{mn}|m,n\rangle$: è fattorizzato se e solo se $\det c=0$. L&rsquo;esempio che inganna è $\tfrac12(|{+}{+}\rangle+|{+}{-}\rangle+|{-}{+}\rangle+|{-}{-}\rangle)$, quattro termini ma determinante nullo: è il prodotto di due spin lungo $x$. Il singoletto ha determinante $\tfrac12$ ed è intrecciato. Un criterio equivalente è la purezza dello stato parziale: per il singoletto $\mathrm{Tr}(\rho^{(1)})^{2}=\tfrac12\lt1$.`},
    {q:R`Come si separa il moto del centro di massa? Mi dimostri che le nuove variabili sono canoniche.`,
     a:R`$\mathbf q=\mathbf q_{1}-\mathbf q_{2}$, $\mathbf Q=(m_{1}\mathbf q_{1}+m_{2}\mathbf q_{2})/M$, $\mathbf P=\mathbf p_{1}+\mathbf p_{2}$, $\mathbf p=(m_{2}\mathbf p_{1}-m_{1}\mathbf p_{2})/M$. Per bilinearità $[q_{x},p_{x}]=\tfrac{m_{2}+m_{1}}{M}i\hbar=i\hbar$, $[Q_{x},P_{x}]=\tfrac{m_{1}+m_{2}}{M}i\hbar=i\hbar$, $[Q_{x},p_{x}]=\tfrac{m_{1}m_{2}-m_{2}m_{1}}{M^{2}}i\hbar=0$, $[q_{x},P_{x}]=0$. L&rsquo;energia cinetica diventa $\mathbf P^{2}/2M+\mathbf p^{2}/2\mu$ perché i termini misti si cancellano, e se il potenziale dipende da $\mathbf q_{1}-\mathbf q_{2}$ la hamiltoniana è somma di un pezzo del centro di massa libero e di un pezzo relativo. Gli autostati sono $e^{i\mathbf K\cdot\mathbf Q}\psi(\mathbf q)$.`},
-   {q:R`Che cosa succede allo spin quando separa il centro di massa?`,
+   {q:R`Che cosa succede allo spin quando si separa il centro di massa?`,
     a:R`Niente: il cambio di variabili tocca solo posizioni e impulsi, e lo spin resta un fattore a parte. Lo spazio diventa $L^{2}(\mathbf Q)\otimes[L^{2}(\mathbf q)\otimes\text{spin}]$. Se la hamiltoniana contiene $\mathbf L\cdot\mathbf S$ o un potenziale che dipende da $\mathbf S_{1}\cdot\mathbf S_{2}$, lo spin resta accoppiato al moto relativo. E per particelle identiche, anche senza termini di spin, lo scambio è parità del moto relativo per scambio degli spin, e impone $l+S$ pari: per due fermioni di spin $\tfrac12$, $l$ pari con il singoletto e $l$ dispari con il tripletto.`},
    {q:R`Due fermioni identici di spin $\tfrac12$ in un oscillatore isotropo per il moto relativo, senza termini di spin: quali sono le degenerazioni dei primi tre livelli?`,
     a:R`Il livello $n$ ha $g_{n}=(n+1)(n+2)/2$ stati spaziali con $l$ della parità di $n$. Con la regola $l+S$ pari: $n=0$ solo singoletto, $1$ stato; $n=1$ solo tripletto, $3\cdot3=9$ stati; $n=2$ solo singoletto, $6$ stati. Per particelle distinguibili sarebbero $4$, $12$, $24$.`},
@@ -2415,7 +1232,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -2424,13 +1241,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -2440,7 +1257,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -2457,7 +1274,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -2476,7 +1293,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -2486,12 +1303,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -2502,8 +1319,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -2512,13 +1329,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -2529,7 +1346,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -2538,12 +1355,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -2584,7 +1401,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

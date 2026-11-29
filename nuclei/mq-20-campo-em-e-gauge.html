@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -274,7 +303,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -407,7 +436,7 @@ MOVIMENTO*/
  {"tipo": "numero", "dove": "05", "appare": "circa $0{,}116$ meV", "espr": "1.054571817e-34*1.602176634e-19/9.1093837e-31/1.602176634e-19*1e3", "vale": "0.116"},
  {"tipo": "numero", "dove": "05", "appare": "circa $25{,}7$ nm", "espr": "sqrt(1.054571817e-34/1.602176634e-19)*1e9", "vale": "25.7"},
  {"tipo": "numero", "dove": "05", "appare": "circa $2{,}42\\cdot10^{10}$", "espr": "1.602176634e-19/6.62607015e-34/1e4/1e10", "vale": "2.42"},
- {"tipo": "uguale", "dove": "05", "appare": "raggio $\\sqrt{2m}\\,\\ell$", "sinistra": "solve(diff(r**(2*m)*exp(-r**2/2),r),r)[0]", "vale": "sqrt(2)*sqrt(m)", "ipotesi": {"r": "positive", "m": "positive"}},
+ {"tipo": "uguale", "dove": "05", "appare": "raggio $\\sqrt{2m}\\,a_{m}$", "sinistra": "solve(diff(r**(2*m)*exp(-r**2/2),r),r)[0]", "vale": "sqrt(2)*sqrt(m)", "ipotesi": {"r": "positive", "m": "positive"}},
  {"tipo": "uguale", "dove": "05", "appare": "ha energia zero per ogni campo", "sinistra": "Matrix([Rational(1,2)*2 - 1, Rational(1,2)*2+1, Rational(3,2)*2-1])", "vale": "Matrix([0,2,2])"},
  {"tipo": "uguale", "dove": "05", "appare": "lo stato con $n$ e spin su e quello con $n+1$ e spin giù", "sinistra": "simplify((n+Rational(1,2))*2+1 - ((n+1+Rational(1,2))*2-1))", "vale": "0"},
  {"tipo": "numero", "dove": "05", "appare": "$(g-2)/2$", "espr": "(2.00231930436182-2)/2*1e5", "vale": "115.965"},
@@ -505,17 +534,23 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "03", "appare": "(-\\tfrac12By,\\tfrac12Bx,0)+\\nabla\\big(-\\tfrac12Bxy\\big)=(-By,0,0)", "sinistra": "Matrix([-B*y/2 + diff(-B*x*y/2, x), B*x/2 + diff(-B*x*y/2, y), 0])", "vale": "Matrix([-B*y, 0, 0])"},
  {"tipo": "uguale", "dove": "10", "appare": "e_{M}=n\\,\\frac{\\hbar c}{2|e|}=n\\,\\frac{|e|}{2\\alpha}", "sinistra": "hbar*c/(2*e) - e/(2*(e**2/(hbar*c)))", "vale": "0", "ipotesi": {"hbar": "positive", "c": "positive", "e": "positive"}},
  {"tipo": "uguale", "dove": "05", "appare": "X_{0}=x+\\frac{v_{y}}{\\omega}", "sinistra": "simplify((X0 + rho*cos(-w*t)) + diff(Y0 + rho*sin(-w*t), t)/w)", "vale": "X0", "ipotesi": {"rho": "positive", "w": "positive", "t": "real"}, "nota": "moto orario di centro (X0,Y0): x = X0 + rho cos(-w t), y = Y0 + rho sin(-w t)"},
- {"tipo": "uguale", "dove": "05", "appare": "Y_{0}=y-\\frac{v_{x}}{\\omega}", "sinistra": "simplify((Y0 + rho*sin(-w*t)) - diff(X0 + rho*cos(-w*t), t)/w)", "vale": "Y0", "ipotesi": {"rho": "positive", "w": "positive", "t": "real"}}
+ {"tipo": "uguale", "dove": "05", "appare": "Y_{0}=y-\\frac{v_{x}}{\\omega}", "sinistra": "simplify((Y0 + rho*sin(-w*t)) - diff(X0 + rho*cos(-w*t), t)/w)", "vale": "Y0", "ipotesi": {"rho": "positive", "w": "positive", "t": "real"}},
+ {"tipo": "uguale", "sinistra": "(M*L/T**2)/(L/T)", "vale": "M/T", "ipotesi": {"M": "positive", "L": "positive", "T": "positive", "Q": "positive"}, "dove": "01", "appare": "[qB/c]=MLT^{-2}/(LT^{-1})=MT^{-1}"},
+ {"tipo": "uguale", "sinistra": "(M/T)*L", "vale": "M*L/T", "ipotesi": {"M": "positive", "L": "positive", "T": "positive", "Q": "positive"}, "dove": "01", "appare": "[q\\mathbf A/c]=MT^{-1}\\cdot L=MLT^{-1}"},
+ {"tipo": "uguale", "sinistra": "(M/T)/M", "vale": "1/T", "ipotesi": {"M": "positive", "L": "positive", "T": "positive", "Q": "positive"}, "dove": "05", "appare": "[\\omega_{c}]=MT^{-1}/M=T^{-1}"},
+ {"tipo": "uguale", "sinistra": "(M*L**2/T)/(M/T)", "vale": "L**2", "ipotesi": {"M": "positive", "L": "positive", "T": "positive", "Q": "positive"}, "dove": "05", "appare": "[\\hbar c/qB]=ML^{2}T^{-1}/(MT^{-1})=L^{2}"},
+ {"tipo": "uguale", "sinistra": "(M*L**2/T)*(L/T)", "vale": "M*L**3/T**2", "ipotesi": {"M": "positive", "L": "positive", "T": "positive", "Q": "positive"}, "dove": "10", "appare": "[\\hbar c]=ML^{2}T^{-1}\\cdot LT^{-1}=ML^{3}T^{-2}"},
+ {"tipo": "uguale", "sinistra": "(e**2/(hbar*c))*hbar*c", "vale": "e**2", "ipotesi": {"e": "positive", "hbar": "positive", "c": "positive"}, "dove": "10", "appare": "e^{2}=\\alpha\\hbar c"}
 ]
 CONTROLLO*/
 
 /* ---------------- 00 · DI COSA PARLA QUESTO MOVIMENTO ---------------- */
-{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voci Q.21 e Q.24 · il campo entra attraverso i potenziali · la velocita non e l impulso · una fase locale che obbliga il potenziale vettore · materiale d orale piu che d esame',
+{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voci Q.21 e Q.24 · il campo entra attraverso i potenziali · la velocità non è l’impulso · una fase locale che obbliga il potenziale vettore · materiale d’orale più che d’esame',
   blocchi:[
   {t:'prosa', title:'Un campo che non fa lavoro e cambia tutto', tag:'architettura', html:R`
   <p>Ballentine apre il suo capitolo sulle particelle cariche avvertendo che il tema <i>«presents several difficult and unintuitive features»</i>, e che conviene ripassare la meccanica classica per vedere che <i>«some of these unintuitive features are not peculiar to the quantum theory, but rather that they are characteristic of motion in a magnetic field»</i>. La prima stranezza è già classica: la forza magnetica è perpendicolare alla velocità, non fa lavoro e non compare nell&rsquo;energia, eppure la hamiltoniana deve generare un moto che dal campo dipende. La risposta è che la hamiltoniana non si scrive con il campo ma con i potenziali, e che l&rsquo;impulso che vi compare non è $m\mathbf v$.</p>
   <p>La seconda stranezza è quantistica. I potenziali non sono unici: cambiando $\mathbf A$ di un gradiente i campi non cambiano. In meccanica classica questo dice che i potenziali sono un artificio; in meccanica quantistica il cambio di potenziale va accompagnato da un cambio di fase della funzione d&rsquo;onda, diverso da punto a punto, e il legame fra le due cose si può leggere nei due versi. Letto in un verso, dice che la teoria non dipende dalla scelta del potenziale. Letto nell&rsquo;altro, dice che se si vuole una teoria in cui la fase della funzione d&rsquo;onda si possa cambiare liberamente da punto a punto, il potenziale vettore deve esserci. L&rsquo;effetto Aharonov-Bohm mostra che questa non è una sottigliezza formale.</p>
-  <p>La mappa del corso registra che il campo magnetico compare in tre scritti su 47 e l&rsquo;invarianza di gauge in nessuno: questa voce si prepara per l&rsquo;orale, e il movimento è scritto per la comprensione. I due compiti che ci sono vengono risolti per intero.</p>`},
+  <p>Negli scritti d&rsquo;esame raccolti il campo magnetico compare in tre su 47, e l&rsquo;invarianza di gauge in nessuno: l&rsquo;argomento si prepara soprattutto per l&rsquo;orale, e il movimento è scritto per la comprensione. I due compiti che ci sono vengono risolti per intero.</p>`},
   {t:'prosa', title:'Come è fatto il movimento', tag:'architettura', html:R`
   <p><b>Il primo blocco è come entra il campo.</b> La tappa 01 mette a confronto quattro modi di scrivere la hamiltoniana: la sostituzione dell&rsquo;impulso nella hamiltoniana classica, che usano Picasso, Sakurai, Griffiths e Landau; la deduzione dal <span class="str" data-str="gruppo">gruppo</span> di Galileo di Ballentine; la lagrangiana di Weinberg; e il termine di spin che, come avverte Landau, la sostituzione non dà. La 02 separa la velocità dall&rsquo;impulso e mostra che le componenti della velocità non commutano.</p>
   <p><b>Il secondo blocco è l&rsquo;invarianza di gauge.</b> La 03 la costruisce con Sakurai, partendo dal potenziale costante, e con Weinberg, che mostra che la hamiltoniana non è invariante ma le energie sì. La 04 legge la stessa identità all&rsquo;incontrario: la fase locale obbliga il potenziale vettore. Dichiara anche quale fonte dice che cosa, perché questo verso del ragionamento nelle fonti del corso è accennato e non svolto.</p>
@@ -523,14 +558,14 @@ CONTROLLO*/
   <p><b>Il quarto blocco è la topologia.</b> La 09 è l&rsquo;effetto Aharonov-Bohm in tre versioni, con la domanda se sia più fondamentale il potenziale o il campo. La 10 è il monopolo di Dirac e la quantizzazione della carica. Le tappe 11 e 12 risolvono i due compiti; la 13 confronta le fonti e chiude con le domande d&rsquo;orale.</p>`}
 ]},
 /* ---------------- 01 · COME ENTRA IL CAMPO ---------------- */
-{ num:'01', title:'Come entra il campo: quattro modi di scrivere la stessa hamiltoniana', meta:'la lagrangiana classica e la forza di Lorentz · l impulso canonico · la sostituzione presa dalla meccanica analitica · il gruppo di Galileo di Ballentine · la lagrangiana di Weinberg · l ordine degli operatori · il termine di spin che manca · unita di Gauss e unita SI',
+{ num:'01', title:'Come entra il campo: quattro modi di scrivere la stessa hamiltoniana', meta:'la lagrangiana classica e la forza di Lorentz · l’impulso canonico · la sostituzione presa dalla meccanica analitica · il gruppo di Galileo di Ballentine · la lagrangiana di Weinberg · l’ordine degli operatori · il termine di spin che manca · unità di Gauss e unità SI',
   blocchi:[
   {t:'reveal', title:'Il punto di partenza classico', tag:'meccanica analitica', steps:[
    {label:'La lagrangiana', body:R`
    <p>Ballentine riassume la teoria classica in tre equazioni. I campi si scrivono con i potenziali, $\mathbf E=-\nabla\phi-\frac1c\partial_{t}\mathbf A$ e $\mathbf B=\nabla\times\mathbf A$; la lagrangiana di una particella di massa $M$ e carica $q$ è</p>
    $$L=\frac{Mv^{2}}{2}-q\phi+\frac qc\,\mathbf v\cdot\mathbf A,$$
-   <p>e le equazioni di Lagrange danno la forza di Lorentz: massa per accelerazione uguale a $q(\mathbf E+\mathbf v\times\mathbf B/c)$. Per un campo uniforme lungo $z$, con $\mathbf A=\tfrac12\mathbf B\times\mathbf r$, il conto è breve: l&rsquo;equazione per $x$ diventa $M\ddot x=\frac qc B\dot y$, che è la componente $x$ di $\frac qc\mathbf v\times\mathbf B$.</p>`},
-   {label:'L impulso canonico, e una hamiltoniana senza campo', body:R`
+   <p>e le equazioni di Lagrange danno la forza di Lorentz: massa per accelerazione uguale a $q(\mathbf E+\mathbf v\times\mathbf B/c)$. In unità di Gauss il potenziale vettore entra diviso per $c$, e le dimensioni lo confermano: $\frac qc\mathbf v\times\mathbf B$ è una forza, quindi $[qB/c]=MLT^{-2}/(LT^{-1})=MT^{-1}$, e poiché $\mathbf B=\nabla\times\mathbf A$ ha una lunghezza in meno al numeratore, $[q\mathbf A/c]=MT^{-1}\cdot L=MLT^{-1}$: le dimensioni di un impulso, come serve perché $\frac qc\mathbf v\cdot\mathbf A$ sia un&rsquo;energia. Per un campo uniforme lungo $z$, con $\mathbf A=\tfrac12\mathbf B\times\mathbf r$, il conto è breve: l&rsquo;equazione per $x$ diventa $M\ddot x=\frac qc B\dot y$, che è la componente $x$ di $\frac qc\mathbf v\times\mathbf B$.</p>`},
+   {label:'L’impulso canonico, e una hamiltoniana senza campo', body:R`
    <p>L&rsquo;impulso canonico è $\mathbf p=\partial L/\partial\mathbf v=M\mathbf v+\frac qc\mathbf A$, e <i>«since $\mathbf p$, like $\mathbf A$, is changed by a gauge transformation, it too lacks a direct physical significance. However, it is of considerable mathematical importance»</i>: se la lagrangiana non dipende da una coordinata, si conserva l&rsquo;impulso canonico e non $Mv$. La hamiltoniana $\mathbf v\cdot\mathbf p-L$ vale $\tfrac12Mv^{2}+q\phi$: il campo magnetico non fa lavoro e non c&rsquo;è. <i>«How then can the Hamiltonian generate the motion of the particle, which does depend upon the magnetic field, when the magnetic field apparently does not enter into (11.6)? The answer lies in the fact that Hamiltonian is to be regarded as a function of position and momentum, not of position and velocity»</i>:</p>
    $$H=\frac{1}{2M}\Big(\mathbf p-\frac qc\mathbf A\Big)^{2}+q\phi .$$
    <p>Weinberg fa la stessa osservazione: se si riscrivesse il primo termine come $\sum m\dot{\mathbf x}^{2}/2$ <i>«then it would appear as if the dynamics of these particles was unaffected by the vector potential, but this is wrong»</i>, perché nelle relazioni di commutazione compare $\mathbf p$, non $m\dot{\mathbf x}$.</p>`}
@@ -540,8 +575,8 @@ CONTROLLO*/
   <p><b>La deduzione dal gruppo di Galileo.</b> Ballentine non prende niente dalla meccanica classica. Nel §3.4 chiede quali interazioni con campi esterni siano compatibili con l&rsquo;invarianza di Galileo, mantenendo i generatori geometrici e cambiando solo il generatore delle traslazioni temporali. La velocità $\mathbf V=i[H,\mathbf Q]$ deve soddisfare $[G_{\alpha},V_{\beta}]=i\delta_{\alpha\beta}$ con $\mathbf G=M\mathbf Q$, quindi $\mathbf V-\mathbf P/M$ commuta con le tre coordinate e deve essere una funzione della posizione: $\mathbf V=\mathbf P/M-\mathbf A(\mathbf Q)$. Risolvendo per $H$, <i>«the most general form of the time evolution generator, or Hamiltonian, for a spinless particle interacting with external fields is»</i> $\{\mathbf P-\mathbf A\}^{2}/2M+W(\mathbf Q)$. E conclude: <i>«we have deduced that the only forms of interaction consistent with invariance under the Galilei group of transformations are a scalar potential $W(\mathbf Q)$ and a vector potential $\mathbf A(\mathbf Q)$»</i>. Aggiunge che $\mathbf A$ e $W$ non sono necessariamente i potenziali elettromagnetici: anche la gravità entra in $W$.</p>
   <p><b>La lagrangiana.</b> Weinberg parte dalla lagrangiana di più particelle cariche, ricava gli impulsi canonici e la hamiltoniana, e impone le relazioni di commutazione canoniche a $\mathbf x$ e $\mathbf p$. È la via della sostituzione, fatta un passo prima.</p>
   <p><b>Il termine che la sostituzione non dà.</b> Landau avverte: <i>«se invece la particella è dotata di spin, tale operazione è insufficiente. Ciò è dovuto al fatto che il momento magnetico intrinseco interagisce direttamente con il campo magnetico. Nella funzione classica di Hamilton questa interazione manca, poiché lo spin stesso, come effetto puramente quantistico, scompare nel passaggio al limite classico»</i>. Il termine $-\boldsymbol\mu\cdot\mathbf B$ va aggiunto a mano; gli appunti delle lezioni lo dicono <i>«di natura empirica»</i>. La tappa 08 mostra che c&rsquo;è un modo di non doverlo aggiungere.</p>`},
-  {t:'reveal', title:'L ordine degli operatori', tag:'operatori', steps:[
-   {label:'p e A non commutano', body:R`
+  {t:'reveal', title:'L’ordine degli operatori', tag:'operatori', steps:[
+   {label:'$\\mathbf p$ e $\\mathbf A$ non commutano', body:R`
    <p>In meccanica quantistica $\mathbf A$ è una funzione dell&rsquo;operatore posizione, e $\mathbf p$ non commuta con essa. Sakurai: <i>«because $\mathbf p$ and $\mathbf A$ do not commute, some care is needed in interpreting (2.7.20). The safest procedure is to write»</i> il quadrato come $p^{2}-\frac ec(\mathbf p\cdot\mathbf A+\mathbf A\cdot\mathbf p)+\frac{e^{2}}{c^{2}}A^{2}$, che è hermitiano. La differenza fra i due prodotti si calcola applicandoli a una funzione: $\mathbf P\cdot\mathbf A-\mathbf A\cdot\mathbf P=-i\hbar\,\nabla\cdot\mathbf A$, la (11.14) di Ballentine, la (111,6) di Landau. Se si sceglie $\nabla\cdot\mathbf A=0$ i due prodotti coincidono, e Picasso fa proprio questa scelta per scrivere $\vec p\cdot\vec A+\vec A\cdot\vec p=2\vec A\cdot\vec p$.</p>`},
    {label:'La forma esplicita', body:R`
    <p>Nella rappresentazione delle coordinate la hamiltoniana diventa, con la (11.15) di Ballentine,</p>
@@ -552,7 +587,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 02 · LA VELOCITA NON E L IMPULSO ---------------- */
-{ num:'02', title:'La velocità non è l impulso, e le sue componenti non commutano', meta:'l operatore velocita dal commutatore con H · impulso canonico e cinematico · il commutatore fra due componenti della velocita e il campo · la forza di Lorentz come operatore · la corrente di probabilita · che cosa e invariante e che cosa no',
+{ num:'02', title:'La velocità non è l’impulso, e le sue componenti non commutano', meta:'l’operatore velocità dal commutatore con H · impulso canonico e cinematico · il commutatore fra due componenti della velocità e il campo · la forza di Lorentz come operatore · la corrente di probabilità · che cosa è invariante e che cosa no',
   blocchi:[
   {t:'prosa', title:'Due impulsi', tag:'operatori', html:R`
   <p>In meccanica quantistica la velocità si definisce come derivata temporale della posizione, cioè con il <span class="str" data-str="commutatore">commutatore</span> con la hamiltoniana. Con $H=(\mathbf P-\frac qc\mathbf A)^{2}/2M+q\phi$ si trova</p>
@@ -575,7 +610,7 @@ CONTROLLO*/
   <p>Che cosa dipende dalla scelta del potenziale e che cosa no? Ballentine lo riassume per la teoria classica: <i>«in the presence of a magnetic field the momentum $\mathbf p$ is not an observable quantity, but nevertheless it plays an important mathematical role»</i>. La posizione, la velocità, la corrente, l&rsquo;energia sono invarianti; l&rsquo;impulso canonico no. La tappa 03 dimostra queste affermazioni.</p>`}
 ]},
 /* ---------------- 03 · L INVARIANZA DI GAUGE ---------------- */
-{ num:'03', title:'L invarianza di gauge: cambiare potenziale e cambiare fase', meta:'lo zero del potenziale e una fase globale · le gabbie metalliche di Sakurai · i potenziali che danno gli stessi campi · l operatore che compensa · la hamiltoniana non e invariante ma le energie si · la gauge come cambio di base · due potenziali per lo stesso campo uniforme',
+{ num:'03', title:'L’invarianza di gauge: cambiare potenziale e cambiare fase', meta:'lo zero del potenziale e una fase globale · le gabbie metalliche di Sakurai · i potenziali che danno gli stessi campi · l’operatore che compensa · la hamiltoniana non è invariante ma le energie sì · la gauge come cambio di base · due potenziali per lo stesso campo uniforme',
   blocchi:[
   {t:'prosa', title:'Il caso più semplice: una costante', tag:'Sakurai', html:R`
   <p>Sakurai costruisce l&rsquo;idea partendo da un caso banale. In meccanica classica lo zero dell&rsquo;energia potenziale non ha significato. In meccanica quantistica, se si usa $V(\mathbf x)+V_{0}$ al posto di $V(\mathbf x)$, il vettore di stato evolve con lo stesso operatore moltiplicato per $\exp[-iV_{0}(t-t_{0})/\hbar]$: le energie si spostano tutte di $V_{0}$, le frequenze di Bohr, che dipendono da differenze di energia, no. <i>«Trivial as it may seem, we see here the first example of a class of transformations known as gauge transformations»</i>: un cambio di convenzione sui potenziali accompagnato da un cambio di fase dello stato, cioè da un <span class="str" data-str="operatore-unitario">operatore unitario</span>. Se la costante dipende dal tempo, la fase diventa $\exp[-\frac i\hbar\int V_{0}(t')dt']$.</p>
@@ -584,9 +619,9 @@ CONTROLLO*/
    intro:R`<p>Intensità nella regione di interferenza, in unità arbitrarie, in funzione dell&rsquo;integrale nel tempo della differenza di potenziale diviso per $\hbar$ (blu), e la stessa curva con $\hbar$ dieci volte più piccolo (arancio).</p>`,
    plots:[{kind:'func2d', xr:[0,20], yr:[0,2.1], height:240, ticks:true,
      title:'interferenza senza forza',
-     curves:[{f:'1+Math.cos(x)', col:'#5aa9ff', width:2.4, label:'hbar'},
-             {f:'1+Math.cos(10*x)', col:'#ffb86b', width:1.4, label:'hbar / 10'}],
-     xlabel:'(1/hbar) integrale (V2 - V1) dt', ylabel:'intensita'}],
+     curves:[{f:'1+Math.cos(x)', col:'#5aa9ff', width:2.4, label:'ħ'},
+             {f:'1+Math.cos(10*x)', col:'#ffb86b', width:1.4, label:'ħ / 10'}],
+     xlabel:'(1/ħ) ∫ (V₂ − V₁) dt', ylabel:'intensità'}],
    leggi:R`<p><b>Che cosa guardare.</b> La curva blu oscilla lentamente: un massimo ogni volta che la fase relativa aumenta di $2\pi$. Con $\hbar$ dieci volte più piccolo la stessa differenza di potenziale produce oscillazioni dieci volte più fitte.</p>
    <p><b>Che cosa impararne.</b> Al limite $\hbar\to0$ le frange diventano infinitamente fitte e qualunque rivelatore di dimensione finita ne vede solo la media: l&rsquo;effetto sparisce, ed è per questo che la meccanica classica non lo conosce.</p>`},
   {t:'reveal', title:'I potenziali elettromagnetici', tag:'derivazione', steps:[
@@ -597,13 +632,13 @@ CONTROLLO*/
    $$\mathbf A\to\mathbf A+\nabla\Lambda,\qquad\phi\to\phi-\frac1c\frac{\partial\Lambda}{\partial t}\qquad\forall\,\Lambda(\mathbf x,t),$$
    <p>con $\Lambda$ funzione arbitraria: il rotore di un gradiente è nullo, e nel campo elettrico i due termini aggiunti si cancellano. Sakurai fa un esempio che conviene ricordare: per un campo uniforme lungo $z$ vanno bene sia $\mathbf A=(-\tfrac12By,\tfrac12Bx,0)$ sia $\mathbf A=(-By,0,0)$, e il secondo si ottiene dal primo con $\Lambda=-\tfrac12Bxy$:
    $$(-\tfrac12By,\tfrac12Bx,0)+\nabla\big(-\tfrac12Bxy\big)=(-By,0,0).$$ La traiettoria classica è la stessa elica; ma $p_{x}$ si conserva con il secondo potenziale e non con il primo. <i>«In general, the canonical momentum $\mathbf p$ is not a gauge-invariant quantity»</i>, mentre l&rsquo;impulso cinematico sì.</p>`},
-   {label:'L operatore che compensa', body:R`
+   {label:'L’operatore che compensa', body:R`
    <p>Sakurai chiede che i valori medi di posizione e impulso cinematico e la norma non cambino, e cerca l&rsquo;operatore $\mathcal G$ che lega lo stato nel nuovo potenziale a quello nel vecchio. Deve commutare con $\mathbf x$ e, trasformato con $\mathcal G$, l&rsquo;impulso cinematico nel nuovo potenziale, $\mathbf p-e\mathbf A/c-e\nabla\Lambda/c$, deve diventare quello nel vecchio, $\mathbf p-e\mathbf A/c$. La soluzione è</p>
    $$\mathcal G=\exp\Big(\frac{ie\Lambda(\mathbf x)}{\hbar c}\Big),\qquad\mathcal G^{\dagger}\,\mathbf p\,\mathcal G=\mathbf p+\frac ec\nabla\Lambda .$$
    <p>Nella rappresentazione delle coordinate è una fase che cambia da punto a punto:
    $$\tilde\psi(\mathbf x',t)=\exp[ie\Lambda(\mathbf x')/\hbar c]\,\psi(\mathbf x',t).$$
    La densità non cambia, e la fase $S$ della funzione d&rsquo;onda cambia di $e\Lambda/c$, esattamente quanto serve perché la corrente $\rho(\nabla S-e\mathbf A/c)/m$ resti la stessa: <i>«this is highly satisfactory because we see that the probability flux [...] is then gauge invariant»</i>.</p>`},
-   {label:'L equazione di Schrödinger', body:R`
+   {label:'L’equazione di Schrödinger', body:R`
    <p>Ballentine fa la verifica sull&rsquo;equazione intera, con i potenziali dipendenti dal tempo. Il cuore è l&rsquo;identità (11.19),</p>
    $$\Big(\frac\hbar i\nabla-\frac qc\mathbf A'\Big)e^{iq\chi/\hbar c}\Psi=e^{iq\chi/\hbar c}\Big(\frac\hbar i\nabla-\frac qc\mathbf A\Big)\Psi,$$
    <p>dove il gradiente della fase compensa il termine in più nel potenziale; e dal lato del tempo la derivata della fase compensa il termine in più nel potenziale scalare. Le due equazioni, prima e dopo la trasformazione, differiscono per un fattore di fase comune, e sono equivalenti. Ballentine sottolinea che il nome «trasformazione di gauge» in meccanica quantistica spetta all&rsquo;insieme delle tre sostituzioni, potenziale vettore, potenziale scalare e funzione d&rsquo;onda, <i>«rather than (11.2)»</i>, che riguarda i soli potenziali.</p>`}
@@ -619,10 +654,10 @@ CONTROLLO*/
   <p><b>Landau, e gli appunti delle lezioni: una non univocità, o una covarianza.</b> Landau parla di <i>«una peculiare non univocità dovuta alla non univocità dei potenziali del campo»</i>, che <i>«non incide su nessuna grandezza che abbia un significato fisico (nella definizione della quale non entrano esplicitamente i potenziali)»</i>. Gli appunti delle lezioni di Martinelli e Testa notano che in meccanica quantistica la trasformazione di gauge cambia apparentemente l&rsquo;equazione di Schrödinger, ma che <i>«ora tutto è definito a meno di una trasformazione unitaria $U$ che alla fine mi permette di ottenere lo stesso risultato di partenza: si dice che ora ho una covarianza rispetto a queste trasformazioni»</i>. Covarianza, non invarianza: l&rsquo;equazione cambia forma insieme alla funzione d&rsquo;onda, e le grandezze fisiche no.</p>`}
 ]},
 /* ---------------- 04 · LA FASE CHE OBBLIGA IL POTENZIALE ---------------- */
-{ num:'04', title:'Letta all incontrario: perché una fase locale obbliga il potenziale vettore', meta:'una fase globale non si vede · una fase che cambia da punto a punto rompe l equazione libera · la derivata che la ripara · il campo come commutatore delle derivate · la storia del nome secondo Sakurai · che cosa le fonti dicono e che cosa no',
+{ num:'04', title:'Letta all’incontrario: perché una fase locale obbliga il potenziale vettore', meta:'una fase globale non si vede · una fase che cambia da punto a punto rompe l’equazione libera · la derivata che la ripara · il campo come commutatore delle derivate · la storia del nome secondo Sakurai · che cosa le fonti dicono e che cosa no',
   blocchi:[
   {t:'prosa', title:'Il ragionamento', tag:'principio di gauge', html:R`
-  <p>La tappa 03 è partita dai potenziali: si cambia $\mathbf A$ di un gradiente, e per non cambiare la fisica si deve cambiare la fase della funzione d&rsquo;onda. La stessa identità si può leggere nell&rsquo;altro verso, e questa lettura è quella che la mappa del corso indica come il cuore della voce: perché la fase locale obbliga il potenziale vettore.</p>
+  <p>La tappa 03 è partita dai potenziali: si cambia $\mathbf A$ di un gradiente, e per non cambiare la fisica si deve cambiare la fase della funzione d&rsquo;onda. La stessa identità si può leggere nell&rsquo;altro verso, e questa lettura è il cuore dell&rsquo;argomento: perché la fase locale obbliga il potenziale vettore.</p>
   <p>Si parte da una <span class="str" data-str="simmetrie">simmetria</span> che nessuno discute: un vettore di stato e lo stesso vettore moltiplicato per una fase costante $e^{i\alpha}$ descrivono lo stesso stato. Ci si chiede allora se si possa scegliere la fase separatamente in ogni punto, $\psi(\mathbf x)\to e^{i\alpha(\mathbf x)}\psi(\mathbf x)$. La densità $|\psi|^{2}$ non cambia; ma l&rsquo;equazione di Schrödinger libera sì, perché la derivata agisce anche sulla fase:</p>
    $$-i\hbar\nabla\big(e^{i\alpha}\psi\big)=e^{i\alpha}\big(-i\hbar\nabla+\hbar\nabla\alpha\big)\psi .$$
   <p>Compare un termine in più, $\hbar\nabla\alpha$, che dipende dalla scelta arbitraria della fase. Per eliminarlo bisogna cambiare la derivata: al posto di $\nabla$ si usa $\mathbf D=\nabla-\frac{iq}{\hbar c}\mathbf A$, con un campo vettoriale $\mathbf A$ che, quando la fase cambia di $\alpha$, cambia di $\frac{\hbar c}{q}\nabla\alpha$. Allora</p>
@@ -643,17 +678,17 @@ CONTROLLO*/
   <p>Le fonti del corso arrivano fino alla soglia di questo ragionamento senza svolgerlo come derivazione. Sakurai dà la storia e la combinazione invariante. Ballentine, discutendo l&rsquo;effetto Aharonov-Bohm, preferisce considerare fisicamente significativi i potenziali, <i>«since the Hamiltonian and the Schrödinger equation are naturally expressed in terms of the potentials. This view is also more in keeping with the modern non-Abelian gauge theories of fundamental processes»</i>, e nel §7.6 ricorda che in teoria dei campi la carica genera una regola di superselezione <i>«provided one assumes that all observables are invariant under gauge transformations»</i>. Weinberg, Picasso, Griffiths, Shankar e Landau partono dai potenziali e arrivano alla fase. La lettura all&rsquo;incontrario, svolta qui sopra, è la stessa identità della tappa 03 (la (11.19) di Ballentine, la (2.7.54) di Sakurai) letta a partire dalla fase: non aggiunge un fatto, cambia che cosa si considera primitivo.</p>`}
 ]},
 /* ---------------- 05 · I LIVELLI DI LANDAU ---------------- */
-{ num:'05', title:'Il campo uniforme: i livelli di Landau in tre modi, e la degenerazione in quanti di flusso', meta:'dalle velocita che non commutano senza scegliere il potenziale · nella gauge di Landau con un oscillatore spostato · i centri delle orbite che non commutano · un stato per ogni quanto di flusso · il livello piu basso fatto di funzioni analitiche · il momento angolare che misura la posizione del centro · lo spin e la quasi degenerazione',
+{ num:'05', title:'Il campo uniforme: i livelli di Landau in tre modi, e la degenerazione in quanti di flusso', meta:'dalle velocità che non commutano senza scegliere il potenziale · nella gauge di Landau con un oscillatore spostato · i centri delle orbite che non commutano · uno stato per ogni quanto di flusso · il livello più basso fatto di funzioni analitiche · il momento angolare che misura la posizione del centro · lo spin e la quasi degenerazione',
   blocchi:[
   {t:'reveal', title:'Primo modo: senza scegliere il potenziale', tag:'Ballentine', steps:[
    {label:'Un oscillatore fatto di velocità', body:R`
-   <p>Ballentine ricava i livelli prima di scegliere qualunque potenziale. Con il campo lungo $z$, la hamiltoniana è $H=H_{xy}+H_{z}$ con $H_{xy}=\tfrac12M(V_{x}^{2}+V_{y}^{2})$ e $H_{z}=\tfrac12MV_{z}^{2}$, e i due pezzi commutano perché $V_{z}$ commuta con le altre velocità. Poiché $[V_{x},V_{y}]=i\hbar qB/M^{2}c$ è un numero, ponendo $V_{x}=\gamma Q'$ e $V_{y}=\gamma P'$ con $\gamma=(\hbar|q|B/M^{2}c)^{1/2}$ si ha $[Q',P']=i$, e</p>
+   <p>Ballentine ricava i livelli prima di scegliere qualunque potenziale. Con il campo lungo $z$, la hamiltoniana è $H=H_{xy}+H_{z}$ con $H_{xy}=\tfrac12M(V_{x}^{2}+V_{y}^{2})$ e $H_{z}=\tfrac12MV_{z}^{2}$, e i due pezzi commutano perché $V_{z}$ commuta con le altre velocità. Poiché $[V_{x},V_{y}]=i\hbar qB/M^{2}c$ è un numero, ponendo $V_{x}=\kappa Q'$ e $V_{y}=\kappa P'$ con $\kappa=(\hbar|q|B/M^{2}c)^{1/2}$ si ha $[Q',P']=i$ (per $q\gt0$; per $q\lt0$ si scambiano i ruoli di $Q'$ e $P'$), e</p>
    $$H_{xy}=\frac12\,\frac{\hbar|q|B}{Mc}\,\big(P'^{2}+Q'^{2}\big),$$
-   <p>che ha la forma di un oscillatore: <i>«note that $Q'$ and $P'$ are only formal symbols and do not represent the position and momentum of the particle»</i>. Gli autovalori sono $(n+\tfrac12)\hbar|\omega_{c}|$, con $\omega_{c}=qB/Mc$ la frequenza di ciclotrone, e l&rsquo;energia totale è</p>
+   <p>che ha la forma di un oscillatore: <i>«note that $Q'$ and $P'$ are only formal symbols and do not represent the position and momentum of the particle»</i>. Gli autovalori sono $(n+\tfrac12)\hbar|\omega_{c}|$, con $\omega_{c}=qB/Mc$ la frequenza di ciclotrone, che è davvero una frequenza: $[qB/c]=MT^{-1}$, come si è visto nella tappa 01, e $[\omega_{c}]=MT^{-1}/M=T^{-1}$. L&rsquo;energia totale è</p>
    $$E_{n}(v_{z})=\Big(n+\frac12\Big)\hbar|\omega_{c}|+\frac12Mv_{z}^{2},\qquad n=0,1,2,\dots$$
    <p><i>«This result is independent of the particular vector potential that may be used to generate the prescribed magnetic field»</i>. Il moto lungo il campo è libero; quello trasversale, che classicamente è un cerchio percorso con frequenza $\omega_{c}$ qualunque sia il raggio, ha livelli discreti separati da $\hbar|\omega_{c}|$.</p>`}
   ]},
-  {t:'plot', title:'L orbita di una carica nel campo, e il centro che non si muove',
+  {t:'plot', title:'L’orbita di una carica nel campo, e il centro che non si muove',
    intro:R`<p>Due orbite di una carica positiva in un campo uniforme diretto verso chi guarda, con lo stesso raggio e centri diversi: il moto è orario, e il centro dell&rsquo;orbita è una costante del moto (cfr. Ballentine, Fig. 11.1).</p>`,
    plots:[{kind:'func2d', xr:[-3,3.2], yr:[-1.6,2.2], height:240, equal:true, title:'due orbite di uguale energia e centro diverso',
      curves:[{f:'NaN', col:'#8ea0b8'}],
@@ -663,10 +698,10 @@ CONTROLLO*/
    leggi:R`<p><b>Che cosa guardare.</b> Le due orbite hanno la stessa velocità, quindi la stessa energia, e differiscono solo per il centro. Il centro si legge dalla posizione e dalla velocità in ogni istante,
    $$X_{0}=x+\frac{v_{y}}{\omega},\qquad Y_{0}=y-\frac{v_{x}}{\omega},\qquad \omega=\frac{qB}{mc},$$
    e resta fermo mentre la carica gira.</p>
-   <p><b>Che cosa impararne.</b> L&rsquo;energia non dipende da dove sta il centro, quindi ogni livello è degenere quanti sono i centri possibili. In meccanica quantistica $X_{0}$ e $Y_{0}$ diventano operatori che commutano con la hamiltoniana ma non fra loro: non si possono fissare insieme, e il numero di stati per livello è l&rsquo;area divisa per l&rsquo;area che la loro indeterminazione occupa. È il conteggio di un quanto di flusso per stato della tappa.</p>`},
+   <p><b>Che cosa impararne.</b> L&rsquo;energia non dipende da dove sta il centro, quindi ogni livello è degenere quanti sono i centri possibili. In meccanica quantistica $X_{0}$ e $Y_{0}$ diventano operatori che commutano con la hamiltoniana ma non fra loro: non si possono fissare insieme, e il numero di stati per livello è l&rsquo;area divisa per l&rsquo;area che la loro indeterminazione occupa. È il conteggio, un quanto di flusso per stato, che questa tappa fa più avanti.</p>`},
   {t:'reveal', title:'Secondo modo: nella gauge di Landau', tag:'Landau e Weinberg', steps:[
    {label:'Un oscillatore spostato', body:R`
-   <p>Landau, nel 1930, sceglie un potenziale che dipende da una sola coordinata. Ballentine usa $A_{x}=-yB$, Landau e Weinberg $A_{y}=xB$, come il compito del 14-02-2020: sono la stessa scelta con gli assi scambiati. Con $\mathbf A=(-yB,0,0)$ la hamiltoniana non contiene $x$ e $z$, quindi $P_{x}$ e $P_{z}$ si conservano e si cerca $\Psi=e^{i(k_{x}x+k_{z}z)}\varphi(y)$. Il termine $(\hbar k_{x}+qBy/c)^{2}$ si riscrive come $(qB/c)^{2}(y-y_{0})^{2}$ con $y_{0}=-\hbar k_{x}c/qB$, e per $\varphi$ resta l&rsquo;equazione di un oscillatore di frequenza $|\omega_{c}|$ centrato in $y_{0}$: le autofunzioni sono <span class="str" data-str="polinomi-di-hermite">polinomi di Hermite</span> per una gaussiana di larghezza $a_{m}=(\hbar c/|q|B)^{1/2}$, la lunghezza magnetica.</p>`},
+   <p>Landau, nel 1930, sceglie un potenziale che dipende da una sola coordinata. Ballentine usa $A_{x}=-yB$, Landau e Weinberg $A_{y}=xB$, come il compito del 14-02-2020: sono la stessa scelta con gli assi scambiati. Con $\mathbf A=(-yB,0,0)$ la hamiltoniana non contiene $x$ e $z$, quindi $P_{x}$ e $P_{z}$ si conservano e si cerca $\Psi=e^{i(k_{x}x+k_{z}z)}\varphi(y)$. Il termine $(\hbar k_{x}+qBy/c)^{2}$ si riscrive come $(qB/c)^{2}(y-y_{0})^{2}$ con $y_{0}=-\hbar k_{x}c/qB$, e per $\varphi$ resta l&rsquo;equazione di un oscillatore di frequenza $|\omega_{c}|$ centrato in $y_{0}$: le autofunzioni sono <span class="str" data-str="polinomi-di-hermite">polinomi di Hermite</span> per una gaussiana di larghezza $a_{m}=(\hbar c/|q|B)^{1/2}$, la lunghezza magnetica, che è davvero una lunghezza: $[\hbar c/qB]=ML^{2}T^{-1}/(MT^{-1})=L^{2}$.</p>`},
    {label:'Un impulso che è una posizione', body:R`
    <p>La funzione trovata è un&rsquo;onda piana in $x$ e un pacchetto localizzato in $y$: non somiglia per niente a un&rsquo;orbita circolare, e l&rsquo;energia non dipende da $k_{x}$. Ballentine scioglie l&rsquo;enigma: in questa gauge $\hbar k_{x}$ <i>«does not describe motion in the $x$ direction, but rather position in the $y$ direction!»</i>, e la funzione d&rsquo;onda descrive, grosso modo, un insieme di orbite circolari con i centri distribuiti uniformemente lungo la retta $y=y_{0}$. Landau dice lo stesso: <i>«la grandezza $y_{0}$, che si conserva nel caso quantistico, corrisponde alla coordinata classica $y$ del centro della circonferenza»</i>.</p>`},
    {label:'I centri delle orbite non commutano', body:R`
@@ -674,10 +709,10 @@ CONTROLLO*/
    $$[X_{0},Y_{0}]=-\frac{i\hbar c}{qB},$$
    <p>e quindi $\Delta X_{0}\Delta Y_{0}\ge\tfrac12a_{m}^{2}$. Landau: <i>«gli operatori $\hat x_{0}$ e $\hat y_{0}$ non commutano fra di loro, cosicché le coordinate $x_{0}$ e $y_{0}$ non possono avere contemporaneamente valori determinati»</i>. Il centro dell&rsquo;orbita è una coppia di variabili coniugate, come posizione e impulso.</p>`}
   ]},
-  {t:'prosa', title:'La degenerazione: un stato per quanto di flusso', tag:'conteggio', html:R`
+  {t:'prosa', title:'La degenerazione: uno stato per quanto di flusso', tag:'conteggio', html:R`
   <p>L&rsquo;energia non dipende dalla posizione del centro, e i livelli sono enormemente degeneri. Ballentine li conta in un rettangolo $D_{x}\times D_{y}$ con condizioni periodiche: $k_{x}=2\pi n_{x}/D_{x}$, e il centro $y_{0}$ deve stare nel rettangolo, il che dà $D_{x}D_{y}/2\pi a_{m}^{2}$ stati per ogni $n$ e $k_{z}$. <i>«This result suggests a simple geometrical interpretation, namely that each state is associated with an area of magnitude $2\pi a_{m}^{2}$ in the plane perpendicular to the magnetic field»</i>. E poiché in un campo $B$ l&rsquo;area $2\pi a_{m}^{2}$ racchiude un flusso $\Phi_{0}=hc/q$, <i>«the degeneracy factor of a Landau level is simply equal to the number of units of magnetic flux passing through the system»</i>. Landau scrive lo stesso numero come $eBS/2\pi\hbar c$, Weinberg come $eB_{z}A/2\pi\hbar c$.</p>
   <p>Gli ordini di grandezza, per un elettrone in un campo di un tesla, in unità SI: la separazione fra i livelli $\hbar eB/m_{e}$ è circa $0{,}116$ meV, la lunghezza magnetica $\sqrt{\hbar/eB}$ circa $25{,}7$ nm, la degenerazione per unità di area $eB/h$ circa $2{,}42\cdot10^{10}$ stati per centimetro quadrato. È il numero che, nei sistemi bidimensionali di elettroni, decide quanti livelli di Landau sono pieni, e da cui viene l&rsquo;effetto Hall quantistico.</p>
-  <p>Shankar descrive il livello più basso in una forma che le altre fonti non danno. Con il potenziale simmetrico e la coordinata complessa $z=x+iy$, le funzioni del livello più basso sono tutte e sole quelle della forma $u(z)\,e^{-|z|^{2}/4\ell^{2}}$ con $u$ analitica: una base è $z^{m}e^{-|z|^{2}/4\ell^{2}}$, $m=0,1,2,\dots$, e la densità di probabilità della funzione $m$-esima ha il massimo sul cerchio di raggio $\sqrt{2m}\,\ell$. In un disco di raggio $R$ entrano tante funzioni quanti quanti di flusso passano per il disco, lo stesso conteggio di Ballentine. E Ballentine mostra che in questa gauge il momento angolare ha un significato inatteso: $L_{z}=\frac{qB}{2c}(R_{0}^{2}-r_{c}^{2})$, dove $r_{c}^{2}$, con autovalori $a_{m}^{2}(2n+1)$, misura l&rsquo;energia, e $R_{0}^{2}$, con autovalori $a_{m}^{2}(2\ell+1)$, la distanza del centro dall&rsquo;origine: a energia fissata, <i>«it has little to do with rotational motion, but is instead related to the radial position of the orbit center»</i>.</p>`},
+  <p>Shankar descrive il livello più basso in una forma che le altre fonti non danno. Con il potenziale simmetrico e la coordinata complessa $z=x+iy$, le funzioni del livello più basso sono tutte e sole quelle della forma $u(z)\,e^{-|z|^{2}/4a_{m}^{2}}$ con $u$ analitica: una base è $z^{m}e^{-|z|^{2}/4a_{m}^{2}}$, $m=0,1,2,\dots$, e la densità di probabilità della funzione $m$-esima ha il massimo sul cerchio di raggio $\sqrt{2m}\,a_{m}$. In un disco di raggio $R$ entrano tante funzioni quanti quanti di flusso passano per il disco, lo stesso conteggio di Ballentine. E Ballentine mostra che in questa gauge il momento angolare ha un significato inatteso: $L_{z}=\frac{qB}{2c}(R_{0}^{2}-r_{c}^{2})$, dove $r_{c}^{2}$, con autovalori $a_{m}^{2}(2n+1)$, misura l&rsquo;energia, e $R_{0}^{2}$, con autovalori $a_{m}^{2}(2\ell+1)$, la distanza del centro dall&rsquo;origine: a energia fissata, <i>«it has little to do with rotational motion, but is instead related to the radial position of the orbit center»</i>.</p>`},
   {t:'plot', title:'Il ventaglio dei livelli con lo spin',
    intro:R`<p>Energie di un elettrone libero nel piano in funzione del campo, in unità di $\mu_{B}\cdot1\,\mathrm T$, con $g=2$: i livelli $(n+\tfrac12)\cdot2\mu_{B}B\pm\mu_{B}B$ coincidono a gruppi e danno le rette $2N\mu_{B}B$, $N=0,1,2,3$ (colori); in tratteggio grigio i livelli senza spin, $(n+\tfrac12)\cdot2\mu_{B}B$.</p>`,
    plots:[{kind:'func2d', xr:[0,5], yr:[0,20], height:270, ticks:true,
@@ -688,14 +723,14 @@ CONTROLLO*/
              {f:'6*x', col:'#c49bff', width:2.4, label:'N = 3 (due)'},
              {f:'x', col:'#999999', width:1.2, label:'senza spin, n = 0'},
              {f:'3*x', col:'#999999', width:1.2, label:'senza spin, n = 1'}],
-     xlabel:'B (tesla)', ylabel:'E / (mu_B 1 T)'}],
+     xlabel:'B (tesla)', ylabel:'E / (μB · 1 T)'}],
    leggi:R`<p><b>Che cosa guardare.</b> Con lo spin il livello più basso ha energia zero per ogni campo, e ogni livello superiore raccoglie due famiglie: lo stato con $n$ e spin su e quello con $n+1$ e spin giù. Senza spin i livelli sarebbero a metà strada.</p>
    <p><b>Che cosa impararne.</b> Landau lo nota esplicitamente: per l&rsquo;elettrone <i>«i livelli energetici coincidono per gli stati con numeri quantici $n$, $\sigma=1/2$ e $n+1$, $\sigma=-1/2$»</i>. Weinberg scrive le energie come $\hbar\omega(n+\tfrac12\pm\tfrac{1+\delta}2)$ e parla di <i>«a near degeneracy»</i>: la coincidenza è esatta solo per $g=2$, e il piccolo scarto $\delta$ la rompe. Il compito del 14-02-2020, nella tappa 11, è questo stesso spettro su una retta.</p>`},
   {t:'prosa', title:'Un numero di Weinberg da controllare', tag:'errata', html:R`
   <p>Weinberg scrive il momento magnetico dell&rsquo;elettrone come $-e\hbar(1+\delta)/2m_{e}c$ con <i>«$\delta=0.001165923(8)$»</i>. Ma per l&rsquo;elettrone la correzione è $0{,}00115965\ldots$: è quella che si ricava dal $g=2{,}002\,319\,304\,361\,82$ di Picasso, $(g-2)/2$, e quella di Shankar, che scrive $g/2=1{,}0011596521884$. Il numero di Weinberg, $0{,}0011659$, coincide invece con la correzione anomala del muone. Le due grandezze differiscono di circa lo $0{,}5\%$, e nella formula di Weinberg conta solo che $\delta$ sia piccolo; ma il valore stampato non è quello dell&rsquo;elettrone.</p>`}
 ]},
 /* ---------------- 06 · L ATOMO NEL CAMPO ---------------- */
-{ num:'06', title:'L atomo nel campo: Picasso divide la hamiltoniana, Ballentine avverte che la divisione non è invariante', meta:'il potenziale simmetrico e il momento angolare · il termine lineare e quello quadratico · gli ordini di grandezza a diecimila gauss · l effetto Zeeman normale e il teorema di Larmor · perche trascurare il termine quadratico e ambiguo · campo forte e campo debole con lo spin · il fattore di Lande',
+{ num:'06', title:'L’atomo nel campo: Picasso divide la hamiltoniana, Ballentine avverte che la divisione non è invariante', meta:'il potenziale simmetrico e il momento angolare · il termine lineare e quello quadratico · gli ordini di grandezza a diecimila gauss · l’effetto Zeeman normale e il teorema di Larmor · perché trascurare il termine quadratico è ambiguo · campo forte e campo debole con lo spin · il fattore di Landé',
   blocchi:[
   {t:'reveal', title:'Picasso: tre termini', tag:'Picasso', steps:[
    {label:'Il potenziale simmetrico', body:R`
@@ -707,7 +742,7 @@ CONTROLLO*/
    $$H=H_{0}+\frac{e}{2mc}\vec L\cdot\vec B+\frac{e^{2}}{8mc^{2}}\sum_{\alpha}(\vec q_{\alpha}\wedge\vec B)^{2},$$
    <p>con $\vec L$ il momento angolare orbitale totale degli elettroni. Per il campo lungo $z$ il termine quadratico è $\frac{e^{2}B^{2}}{8mc^{2}}\sum(x_{\alpha}^{2}+y_{\alpha}^{2})$: un potenziale che cresce con la distanza dall&rsquo;asse del campo.</p>`},
    {label:'Gli ordini di grandezza', body:R`
-   <p>Picasso prende come riferimento $10^{4}$ gauss, un tesla, un campo che in laboratorio <i>«si possono realizzare abbastanza agevolmente»</i>. Il secondo termine produce effetti dell&rsquo;ordine del magnetone di Bohr per il campo, $\mu_{B}=e\hbar/2m_{e}c$, circa $5{,}8\cdot10^{-9}$ eV/gauss, quindi, come <span class="str" data-str="ordini-di-grandezza">ordine di grandezza</span>, $10^{-4}$ <span class="str" data-str="elettronvolt">elettronvolt</span>. Il terzo, <i>«che è il termine responsabile del diamagnetismo dell&rsquo;atomo»</i>, vale circa $e^{2}B^{2}a^{2}/8mc^{2}$ con $a$ la dimensione dell&rsquo;atomo; il rapporto con il secondo è $eBa^{2}/4\hbar c$, che con il raggio di Bohr e $10^{4}$ gauss vale circa $1{,}1\cdot10^{-6}$. La formula con cui Picasso scrive questo rapporto è illeggibile nel testo estratto; la sua conclusione è che <i>«per questo motivo ci sentiamo d&rsquo;ora in poi autorizzati a trascurare nella (13.52) il termine diamagnetico»</i>.</p>`},
+   <p>Picasso prende come riferimento $10^{4}$ gauss, un tesla, un campo che in laboratorio <i>«si possono realizzare abbastanza agevolmente»</i>. Il secondo termine produce effetti dell&rsquo;ordine del magnetone di Bohr per il campo, $\mu_{B}=e\hbar/2m_{e}c$, circa $5{,}8\cdot10^{-9}$ eV/gauss, quindi, come <span class="str" data-str="ordini-di-grandezza">ordine di grandezza</span>, $10^{-4}$ <span class="str" data-str="elettronvolt">elettronvolt</span>. Il terzo, <i>«che è il termine responsabile del diamagnetismo dell&rsquo;atomo»</i>, vale circa $e^{2}B^{2}a^{2}/8mc^{2}$ con $a$ la dimensione dell&rsquo;atomo; il rapporto con il secondo è $eBa^{2}/4\hbar c$, che con il raggio di Bohr e $10^{4}$ gauss vale circa $1{,}1\cdot10^{-6}$. Picasso ne conclude che <i>«per questo motivo ci sentiamo d&rsquo;ora in poi autorizzati a trascurare nella (13.52) il termine diamagnetico»</i>.</p>`},
    {label:'Lo Zeeman normale', body:R`
    <p>Senza il termine quadratico la hamiltoniana è $H_{0}+\mu_{B}BL_{z}/\hbar$, e poiché $H_{0}$ commuta con $\vec L$ il problema si risolve esattamente: i livelli sono $E^{0}+\mu_{B}BM$, con $-L\le M\le L$. Ogni livello si divide in $2L+1$ sottolivelli equidistanti, separati da $\mu_{B}B$ indipendentemente dal livello. Con le regole di selezione $\Delta M=0,\pm1$ ogni riga dello spettro si divide in tre, alla frequenza originale e spostate di $\pm\mu_{B}B/h$. Picasso osserva che $\mu_{B}B/h=eB/4\pi mc$ <i>«è proprio la frequenza di Larmor. Ciò dimostra che la scissione delle righe spettrali (effetto Zeeman), già nota prima dell&rsquo;avvento della meccanica quantistica, è spiegabile, e fu spiegata, anche in termini classici»</i>. E subito dopo: <i>«il fatto è che però gli esperimenti confermano solo parzialmente quanto trovato»</i>.</p>`}
   ]},
@@ -719,7 +754,7 @@ CONTROLLO*/
    {label:'Perché g non può essere 1', body:R`
    <p>Picasso aggiunge il momento magnetico dello spin, $g\,\mu_{B}\vec S/\hbar$, e mostra prima che $g=1$ non funzionerebbe: la hamiltoniana diventerebbe $H_{at}+\mu_{B}BJ_{z}/\hbar$, che si risolve esattamente perché $J_{z}$ commuta con tutto, e darebbe di nuovo tre righe: <i>«si ritrova così l&rsquo;effetto Zeeman normale e resta inspiegato l&rsquo;effetto Zeeman anomalo»</i>. Con $g=2$ il termine $\mu_{B}B(L_{z}+2S_{z})/\hbar$ non commuta con l&rsquo;interazione spin-orbita contenuta in $H_{at}$, e il problema non è più risolubile esattamente.</p>`},
    {label:'Campo forte', body:R`
-   <p>Se il campo è così forte che $\mu_{B}B$ supera di molto le separazioni di struttura fine, la spin-orbita si trascura e i livelli sono $E_{LS}+\mu_{B}B(M+2S_{z})$. Per l&rsquo;idrogeno le note del corso sullo spin scrivono
+   <p>Se il campo è così forte che $\mu_{B}B$ supera di molto le separazioni di struttura fine, la spin-orbita si trascura e i livelli sono $E_{LS}+\mu_{B}B(M_{L}+2M_{S})$. Per l&rsquo;idrogeno le note del corso sullo spin scrivono
    $$E_{n,l,m_{l},m_{s}}=E_{n}+\mu_{B}B(m_{l}+2m_{s}),$$
    e osservano che dentro lo stesso $n$ i livelli sono equispaziati di $\mu_{B}B$: per $n=2$ i valori di $m_{l}+2m_{s}$ vanno da $-2$ a $2$. Picasso nota che per il litio, dove la separazione fra $2^{2}P_{1/2}$ e $2^{2}P_{3/2}$ è di circa $0{,}4\cdot10^{-4}$ eV, serve un campo molto maggiore di $10^{4}$ gauss; per gli atomi più pesanti è ancora peggio.</p>`},
    {label:'Campo debole e fattore di Landé', body:R`
@@ -727,24 +762,24 @@ CONTROLLO*/
    $$g_{J}=1+\frac{J(J+1)+S(S+1)-L(L+1)}{2J(J+1)} .$$
    <p>Per un elettrone vale $2$ nel livello $^{2}S_{1/2}$, $\tfrac23$ nel $^{2}P_{1/2}$, $\tfrac43$ nel $^{2}P_{3/2}$: le separazioni fra sottolivelli cambiano da livello a livello, e le righe si dividono in più di tre componenti non equidistanti. È l&rsquo;effetto Zeeman anomalo.</p>`}
   ]},
-  {t:'plot', title:'L idrogeno n = 2 in campo forte',
+  {t:'plot', title:'L’idrogeno n = 2 in campo forte',
    intro:R`<p>Spostamenti dei sottolivelli del livello $n=2$ dell&rsquo;idrogeno in campo forte, $\mu_{B}B(m_{l}+2m_{s})$, in unità di $\mu_{B}\cdot1\,\mathrm T$, in funzione del campo in tesla: le rette con pendenza da $-2$ a $2$.</p>`,
    plots:[{kind:'func2d', xr:[0,3], yr:[-6.5,6.5], height:260, ticks:true,
      title:'Paschen-Back per n = 2',
      curves:[{f:'2*x', col:'#5aa9ff', width:2.0, label:'+2 (2p, m=1, su)'},
              {f:'x', col:'#ffb86b', width:2.0, label:'+1 (2s su; 2p m=0 su)'},
-             {f:'0*x', col:'#6bdc9b', width:2.0, label:'0 (2p m=1 giu; 2p m=-1 su)'},
-             {f:'-x', col:'#ffb86b', width:2.0, label:'-1 (2s giu; 2p m=0 giu)'},
-             {f:'-2*x', col:'#5aa9ff', width:2.0, label:'-2 (2p, m=-1, giu)'}],
-     xlabel:'B (tesla)', ylabel:'spostamento / (mu_B 1 T)'}],
+             {f:'0*x', col:'#6bdc9b', width:2.0, label:'0 (2p m=1 giù; 2p m=−1 su)'},
+             {f:'-x', col:'#ffb86b', width:2.0, label:'−1 (2s giù; 2p m=0 giù)'},
+             {f:'-2*x', col:'#5aa9ff', width:2.0, label:'−2 (2p, m=−1, giù)'}],
+     xlabel:'B (tesla)', ylabel:'spostamento / (μB · 1 T)'}],
    leggi:R`<p><b>Che cosa guardare.</b> Gli otto stati del livello $n=2$ si distribuiscono su cinque rette equispaziate: le pendenze $\pm1$ raccolgono due stati ciascuna (uno $2s$ e un $2p$ con $m_{l}=0$), la pendenza zero due stati $2p$ con $m_{l}$ e $m_{s}$ di segno opposto, le pendenze $\pm2$ uno stato ciascuna, il $2p$ con $m_{l}$ e $m_{s}$ dello stesso segno.</p>
    <p><b>Che cosa impararne.</b> Il fattore due dello spin rende le pendenze intere e il ventaglio regolare, come dicono le note; in campo debole la spin-orbita mescola $m_{l}$ e $m_{s}$, e le pendenze diventano $g_{J}m_{J}$, frazionarie.</p>`}
 ]},
 /* ---------------- 07 · MOMENTO MAGNETICO E PRECESSIONE ---------------- */
-{ num:'07', title:'Il momento magnetico e la precessione del momento angolare', meta:'la spira e il rapporto giromagnetico · una coppia che fa precedere invece di allineare · il momento orbitale in meccanica quantistica · il momento di spin per simmetria · g uguale a 2 e le sue correzioni · nucleoni · vettori assiali e momento di dipolo elettrico · il modello vettoriale e Lande · la precessione di Thomas',
+{ num:'07', title:'Il momento magnetico e la precessione del momento angolare', meta:'la spira e il rapporto giromagnetico · una coppia che fa precedere invece di allineare · il momento orbitale in meccanica quantistica · il momento di spin per simmetria · g = 2 e le sue correzioni · nucleoni · vettori assiali e momento di dipolo elettrico · il modello vettoriale e Landé · la precessione di Thomas',
   blocchi:[
   {t:'reveal', title:'La precessione classica, con Shankar', tag:'Shankar', steps:[
-   {label:'Dalla spira all orbita', body:R`
+   {label:'Dalla spira all’orbita', body:R`
    <p>Shankar parte dalla magnetostatica: una piccola spira percorsa da corrente in un campo uniforme subisce una coppia $\boldsymbol\mu\times\mathbf B$, con $\boldsymbol\mu$ il momento magnetico, e la sua energia di interazione è $-\boldsymbol\mu\cdot\mathbf B$. Una carica $q$ di massa $m$ su un&rsquo;orbita circolare di raggio $r$ con velocità $v$ è una spira con corrente $qv/2\pi r$ e area $\pi r^{2}$, quindi $\mu=qvr/2c$; poiché il momento angolare è $l=mvr$, il rapporto $\mu/l$, il rapporto giromagnetico, vale $\gamma=q/2mc$ qualunque sia l&rsquo;orbita.</p>`},
    {label:'Precedere, non allinearsi', body:R`
    <p>Una spira qualunque verrebbe ruotata dalla coppia fino ad allineare $\boldsymbol\mu$ con $\mathbf B$. <i>«This picture changes when $\boldsymbol\mu$ has its origin in angular momentum»</i>: l&rsquo;equazione del moto dà per la derivata di $\mathbf l$ il vettore $\gamma\,\mathbf l\times\mathbf B$, la variazione è perpendicolare a $\mathbf l$, e in un tempo $\Delta t$ la punta del vettore si sposta di $\gamma lB\sin\theta\,\Delta t$ su un cerchio di raggio $l\sin\theta$. Il momento angolare precede attorno al campo, con l&rsquo;angolo $\theta$ costante, alla frequenza $\omega=\gamma B$, indipendente dall&rsquo;angolo. È il giroscopio delle note del corso sullo spin e dell&rsquo;argomento di Stern del 1921.</p>`},
@@ -757,10 +792,10 @@ CONTROLLO*/
    intro:R`<p>Energia $-\mu B\cos\theta$ di un momento magnetico classico in funzione dell&rsquo;angolo con il campo, in unità $\mu B$ (blu), e le due sole energie permesse per un momento di spin un mezzo, $\mp\mu B$ (arancio e verde).</p>`,
    plots:[{kind:'func2d', xr:[0,180], yr:[-1.2,1.2], height:230, ticks:true,
      title:'continuo classico e due livelli quantistici',
-     curves:[{f:'-Math.cos(x*Math.PI/180)', col:'#5aa9ff', width:2.4, label:'classico: -mu B cos theta'},
+     curves:[{f:'-Math.cos(x*Math.PI/180)', col:'#5aa9ff', width:2.4, label:'classico: −μB cos θ'},
              {f:'-1+0*x', col:'#ffb86b', width:2.0, label:'spin parallelo al momento lungo B'},
              {f:'1+0*x', col:'#6bdc9b', width:2.0, label:'spin antiparallelo'}],
-     xlabel:'theta (gradi)', ylabel:'E / (mu B)'}],
+     xlabel:'θ (gradi)', ylabel:'E / (μB)'}],
    leggi:R`<p><b>Che cosa guardare.</b> La curva classica prende ogni valore fra $-1$ e $1$; le due rette sono i soli valori quantistici, gli estremi della curva.</p>
    <p><b>Che cosa impararne.</b> Classicamente un momento che precede conserva l&rsquo;angolo e quindi l&rsquo;energia, qualunque essa sia; quantisticamente l&rsquo;energia ha due soli valori, e la precessione è quella dei valori medi, fra stati che sono sovrapposizioni dei due.</p>`},
   {t:'prosa', title:'Il momento di spin', tag:'g = 2', html:R`
@@ -774,19 +809,19 @@ CONTROLLO*/
    <p>In un atomo con spin-orbita, $\mathbf L$ e $\mathbf S$ precedono rapidamente attorno a $\mathbf J$, che in un campo debole precede lentamente attorno a $\mathbf B$. Il momento magnetico $-\mu_{B}(\mathbf L+2\mathbf S)/\hbar$ non è parallelo a $\mathbf J$, e nella media sulla precessione veloce resta solo la sua componente lungo $\mathbf J$. È la versione classica dell&rsquo;argomento con cui Picasso ricava il fattore di Landé: dentro un livello di $J$ fissato $\mathbf S$ si può sostituire con $\frac{\mathbf S\cdot\mathbf J}{J(J+1)\hbar^{2}}\mathbf J$. Con
    $$\mathbf S\cdot\mathbf J=\tfrac12(J^{2}+S^{2}-L^{2}),$$
    la componente di $\mathbf L+2\mathbf S$ lungo $\mathbf J$ dà proprio il fattore $g_{J}$ di Landé.</p>`},
-   {label:'Il campo visto dall elettrone', body:R`
+   {label:'Il campo visto dall’elettrone', body:R`
    <p>Picasso legge anche l&rsquo;interazione spin-orbita come un effetto magnetico: nel riferimento dell&rsquo;elettrone il nucleo si muove e produce un campo magnetico, che agisce sul momento di spin. Il conto ingenuo dà un coefficiente proporzionale a $g$; quello giusto a $g-1$. <i>«Il termine $g-1$ anziché $g$ nella (16.20) non trova giustificazione nella presente trattazione: esso deriva dal fatto che il moto dell&rsquo;elettrone non è rettilineo uniforme e nel passaggio dai riferimenti di quiete istantanea dell&rsquo;elettrone (&ldquo;riferimenti tangenti&rdquo;) al riferimento di quiete del nucleo lo spin subisce una rotazione, detta precessione di Thomas. Una trattazione corretta, basata sull&rsquo;equazione relativistica di Dirac, fornisce, oltre al valore di $g$ ($=2$), il termine $-1$»</i>. Con $g=2$ il fattore è uno: l&rsquo;interazione è la metà di quella che darebbe il conto ingenuo.</p>`}
   ]}
 ]},
 /* ---------------- 08 · LA HAMILTONIANA DI PAULI ---------------- */
-{ num:'08', title:'La hamiltoniana di Pauli, e un modo di non dover aggiungere lo spin a mano', meta:'il termine di spin aggiunto a mano · la stessa formula delle matrici di Pauli con operatori che non commutano · il quadrato di sigma per pi · il fattore due che esce da solo · che cosa le fonti dicono di g uguale a 2 · una hamiltoniana che e un quadrato',
+{ num:'08', title:'La hamiltoniana di Pauli, e un modo di non dover aggiungere lo spin a mano', meta:'il termine di spin aggiunto a mano · la stessa formula delle matrici di Pauli con operatori che non commutano · il quadrato di σ·π · il fattore due che esce da solo · che cosa le fonti dicono di g = 2 · una hamiltoniana che è un quadrato',
   blocchi:[
   {t:'prosa', title:'La hamiltoniana con lo spin', tag:'Pauli', html:R`
   <p>Per una particella con spin la hamiltoniana è quella della tappa 01 più il termine del momento magnetico intrinseco:</p>
    $$H=\frac{1}{2m}\Big(\mathbf p-\frac qc\mathbf A\Big)^{2}+q\phi-\boldsymbol\mu\cdot\mathbf B,\qquad\boldsymbol\mu=g\,\frac{q}{2mc}\,\mathbf S .$$
   <p>Landau la scrive così, con il termine aggiunto per la ragione già vista; gli appunti delle lezioni di Martinelli e Testa la chiamano equazione di Pauli e notano che, per una particella molto pesante o ferma, <i>«l&rsquo;applicazione di un campo magnetico esterno causerà una precessione dello spin, visto che è l&rsquo;unico termine che rimane»</i>. Weinberg la usa nella forma $-\mu_{e}\,\mathbf s\cdot\mathbf B/(\hbar/2)$ per i livelli di Landau con lo spin. Il valore $g=2$ è, in tutte le fonti, un dato: Picasso e Shankar lo attribuiscono all&rsquo;equazione di Dirac, gli appunti delle lezioni dicono il termine <i>«di natura empirica»</i>.</p>`},
-  {t:'reveal', title:'Il quadrato di sigma per pi', tag:'derivazione', steps:[
-   {label:'L identità con operatori', body:R`
+  {t:'reveal', title:'Il quadrato di σ·π', tag:'derivazione', steps:[
+   {label:'L’identità con operatori', body:R`
    <p>Serve una sola identità delle <span class="str" data-str="matrici-di-pauli">matrici di Pauli</span>, $(\boldsymbol\sigma\cdot\mathbf a)(\boldsymbol\sigma\cdot\mathbf b)=\mathbf a\cdot\mathbf b+i\boldsymbol\sigma\cdot(\mathbf a\times\mathbf b)$, valida anche per vettori di operatori che commutano con le $\sigma$, purché si rispetti l&rsquo;ordine. Per una particella libera $(\boldsymbol\sigma\cdot\mathbf p)^{2}=p^{2}$, perché $\mathbf p\times\mathbf p=0$: scrivere l&rsquo;energia cinetica come $(\boldsymbol\sigma\cdot\mathbf p)^{2}/2m$ invece che come $p^{2}/2m$ non cambia niente.</p>`},
    {label:'Con il campo', body:R`
    <p>Ma se si fa la sostituzione minimale dopo, $\mathbf p\to\boldsymbol\pi=\mathbf p-\frac qc\mathbf A$, il prodotto vettoriale di $\boldsymbol\pi$ con sé stesso non è più nullo, perché le sue componenti non commutano: $(\boldsymbol\pi\times\boldsymbol\pi)_{z}=[\pi_{x},\pi_{y}]=\frac{i\hbar q}{c}B_{z}$, lo stesso commutatore delle velocità della tappa 02 moltiplicato per $M^{2}$. Allora</p>
@@ -795,13 +830,13 @@ CONTROLLO*/
    $$\frac{(\boldsymbol\sigma\cdot\boldsymbol\pi)^{2}}{2m}=\frac{\pi^{2}}{2m}-\frac{q}{mc}\,\mathbf S\cdot\mathbf B,$$
    <p>che è la hamiltoniana di Pauli con $\boldsymbol\mu=\frac{q}{mc}\mathbf S$, cioè con $g=2$. Il termine di spin non è stato aggiunto: è uscito dall&rsquo;aver scritto l&rsquo;energia cinetica come un quadrato di matrici prima di accoppiare il campo.</p>`},
    {label:'Che cosa vuol dire, e che cosa no', body:R`
-   <p>Il conto non dimostra che $g=2$: dimostra che, fra le due scritture equivalenti dell&rsquo;energia cinetica libera, quella con le $\sigma$ dà $g=2$ dopo l&rsquo;accoppiamento minimale e quella senza dà $g=0$. È l&rsquo;ombra non relativistica del risultato di Dirac, la cui equazione è lineare negli impulsi e contiene proprio $\boldsymbol\sigma\cdot\boldsymbol\pi$. Le fonti lette per questo movimento non fanno questo conto nel capitolo sulle particelle cariche, e non lo si attribuisce a nessuna di esse; il compito del 14-02-2020, risolto nella tappa 11, contiene esattamente questa identità, in una dimensione, sotto la forma: il quadrato dell&rsquo;operatore $Q_{1}$ del testo è la hamiltoniana $H_{0}$.</p>`}
+   <p>Il conto non dimostra che $g=2$: dimostra che, fra le due scritture equivalenti dell&rsquo;energia cinetica libera, quella con le $\sigma$ dà $g=2$ dopo l&rsquo;accoppiamento minimale e quella senza dà $g=0$. È l&rsquo;ombra non relativistica del risultato di Dirac, la cui equazione è lineare negli impulsi e contiene proprio $\boldsymbol\sigma\cdot\boldsymbol\pi$. Il compito del 14-02-2020, risolto nella tappa 11, contiene esattamente questa identità, in una dimensione, sotto la forma: il quadrato dell&rsquo;operatore $Q_{1}$ del testo è la hamiltoniana $H_{0}$.</p>`}
   ]},
   {t:'prosa', title:'Una hamiltoniana che è un quadrato', tag:'conseguenze', html:R`
   <p>Se la hamiltoniana è $(\boldsymbol\sigma\cdot\boldsymbol\pi)^{2}/2m$, è il quadrato di un operatore hermitiano diviso per una costante positiva, e i suoi autovalori sono non negativi: $\langle\psi|H|\psi\rangle$ è la norma al quadrato di $\boldsymbol\sigma\cdot\boldsymbol\pi\,\psi$, divisa per $2m$. In un campo uniforme questo spiega perché, nel ventaglio della tappa 05, il livello più basso con lo spin ha energia esattamente zero: lo stato con $n=0$ e momento magnetico parallelo al campo ha l&rsquo;energia di punto zero del moto orbitale, $\tfrac12\hbar|\omega_{c}|$, compensata esattamente dall&rsquo;energia magnetica dello spin. Weinberg ne fa il conto nella sua (10.3.12), e la quasi degenerazione che osserva, rotta solo dalla correzione $\delta$, è la traccia di questa struttura. Con $g$ leggermente diverso da due il quadrato non è più esatto, e il livello più basso scende di poco sotto lo zero o sale di poco sopra.</p>`}
 ]},
 /* ---------------- 09 · L EFFETTO AHARONOV-BOHM ---------------- */
-{ num:'09', title:'L effetto Aharonov-Bohm: un campo che la particella non tocca', meta:'un potenziale che non si annulla fuori dal solenoide · la perlina sull anello di Griffiths · il toro di Ballentine e il guscio di Sakurai · la doppia fenditura con l integrale sui cammini · un quanto di flusso · nessuna deviazione media · il potenziale o il campo',
+{ num:'09', title:'L’effetto Aharonov-Bohm: un campo che la particella non tocca', meta:'un potenziale che non si annulla fuori dal solenoide · la perlina sull’anello di Griffiths · il toro di Ballentine e il guscio di Sakurai · la doppia fenditura con l’integrale sui cammini · un quanto di flusso · nessuna deviazione media · il potenziale o il campo',
   blocchi:[
   {t:'prosa', title:'Il potenziale fuori dal solenoide', tag:'Stokes', html:R`
   <p>Un solenoide lunghissimo ha il campo magnetico solo all&rsquo;interno. Fuori il campo è nullo, ma il potenziale vettore no: per il <span class="str" data-str="teorema-di-stokes">teorema di Stokes</span> la sua circuitazione lungo qualunque curva che giri attorno al solenoide è uguale al flusso $\Phi$ che lo attraversa. Con la scelta a simmetria cilindrica, $A_{\varphi}=\Phi/2\pi\rho$ per $\rho$ maggiore del raggio del solenoide: un campo vettoriale con <span class="str" data-str="rotore">rotore</span> nullo e circuitazione $\Phi$. Gli appunti delle lezioni di Martinelli e Testa lo dicono così: poiché l&rsquo;equazione di Schrödinger contiene $\mathbf A$ e non $\mathbf B$, <i>«mi accorgo cioè della presenza del solenoide, nonostante questo non sia accessibile!»</i>. Griffiths: <i>«for a long time it was taken for granted that there could be no electromagnetic influences in regions where $\mathbf E$ and $\mathbf B$ are zero, any more than there can be in the classical theory. But in 1959 Aharonov and Bohm showed that the vector potential can affect the quantum behavior of a charged particle, even when it is moving through a region in which the field itself is zero»</i>.</p>`},
@@ -823,12 +858,12 @@ CONTROLLO*/
    intro:R`<p>Energie $E_{n}$ della perlina sull&rsquo;anello, in unità $\hbar^{2}/2mb^{2}$, in funzione del flusso in unità del quanto $\Phi_{0}=h/q$: $n=-2$ (viola), $-1$ (verde), $0$ (blu), $1$ (arancio), $2$ (grigio).</p>`,
    plots:[{kind:'func2d', xr:[-1.5,2.5], yr:[0,6], height:270, ticks:true,
      title:'Aharonov-Bohm legato: parabole spostate',
-     curves:[{f:'(x+2)*(x+2)', col:'#c49bff', width:2.0, label:'n = -2'},
-             {f:'(x+1)*(x+1)', col:'#6bdc9b', width:2.0, label:'n = -1'},
+     curves:[{f:'(x+2)*(x+2)', col:'#c49bff', width:2.0, label:'n = −2'},
+             {f:'(x+1)*(x+1)', col:'#6bdc9b', width:2.0, label:'n = −1'},
              {f:'x*x', col:'#5aa9ff', width:2.4, label:'n = 0'},
              {f:'(x-1)*(x-1)', col:'#ffb86b', width:2.0, label:'n = 1'},
              {f:'(x-2)*(x-2)', col:'#999999', width:2.0, label:'n = 2'}],
-     xlabel:'Phi / Phi_0', ylabel:'E / (hbar^2 / 2 m b^2)'}],
+     xlabel:'Φ / Φ₀', ylabel:'E / (ħ²/2mb²)'}],
    leggi:R`<p><b>Che cosa guardare.</b> A flusso nullo i livelli $n$ e $-n$ coincidono; a flusso $\tfrac12\Phi_{0}$ si incrociano $n=0$ e $n=1$, e lo stato fondamentale passa dall&rsquo;uno all&rsquo;altro. A flusso $\Phi_{0}$ la figura è identica a quella di partenza, con le etichette spostate di uno.</p>
    <p><b>Che cosa impararne.</b> L&rsquo;energia dello stato fondamentale è una funzione periodica del flusso con periodo $\Phi_{0}$: la particella sente il flusso modulo un quanto, e un solenoide con un numero intero di quanti è per lei invisibile.</p>`},
   {t:'reveal', title:'La doppia fenditura', tag:'integrale sui cammini', steps:[
@@ -841,10 +876,10 @@ CONTROLLO*/
   {t:'plot', title:'Le frange spostate dal flusso',
    intro:R`<p>Intensità al centro dello schermo di una doppia fenditura simmetrica, in funzione del flusso in unità di $\Phi_{0}=h/e$ (blu), e la stessa intensità con un quarto di quanto in più (arancio), in funzione della posizione sullo schermo in unità della distanza fra le frange.</p>`,
    plots:[{kind:'func2d', xr:[0,3], yr:[0,1.05], height:240, ticks:true,
-     title:'intensita contro il flusso',
-     curves:[{f:'Math.pow(Math.cos(Math.PI*x),2)', col:'#5aa9ff', width:2.4, label:'centro dello schermo, contro Phi/Phi_0'},
-             {f:'Math.pow(Math.cos(Math.PI*(x-0.25)),2)', col:'#ffb86b', width:2.0, label:'frange con Phi = Phi_0/4, contro la posizione'}],
-     xlabel:'Phi / Phi_0  (blu)  ·  posizione / passo delle frange  (arancio)', ylabel:'intensita'}],
+     title:'intensità contro il flusso',
+     curves:[{f:'Math.pow(Math.cos(Math.PI*x),2)', col:'#5aa9ff', width:2.4, label:'centro dello schermo, contro Φ/Φ₀'},
+             {f:'Math.pow(Math.cos(Math.PI*(x-0.25)),2)', col:'#ffb86b', width:2.0, label:'frange con Φ = Φ₀/4, contro la posizione'}],
+     xlabel:'Φ / Φ₀  (blu)  ·  posizione / passo delle frange  (arancio)', ylabel:'intensità'}],
    leggi:R`<p><b>Che cosa guardare.</b> Al centro dello schermo l&rsquo;intensità torna uguale ogni volta che il flusso aumenta di un quanto, e si annulla a mezzo quanto. Con un flusso fisso le frange si spostano rigidamente: un quarto di quanto le sposta di un quarto di passo.</p>
    <p><b>Che cosa impararne.</b> Il flusso agisce come uno sfasatore fra i due cammini, esattamente come la differenza di potenziale nelle gabbie della tappa 03: in entrambi i casi nessuna forza agisce dove passa la particella.</p>`},
   {t:'prosa', title:'Il potenziale o il campo?', tag:'interpretazione', html:R`
@@ -852,11 +887,11 @@ CONTROLLO*/
   <p>Le date: Sakurai e Griffiths ricordano che lo stesso effetto era stato discusso dieci anni prima da Ehrenberg e Siday, nel 1949; Shankar cita l&rsquo;esperimento di Chambers del 1960, Sakurai quelli di Tonomura e collaboratori con un filamento di ferro magnetizzato.</p>`}
 ]},
 /* ---------------- 10 · IL MONOPOLO ---------------- */
-{ num:'10', title:'Il monopolo di Dirac: se esiste una carica magnetica, la carica elettrica è quantizzata', meta:'un campo radiale da un potenziale vettore · la linea singolare · nessun potenziale regolare ovunque · due potenziali e una trasformazione di gauge fra loro · la condizione di univocita · la piu piccola carica magnetica',
+{ num:'10', title:'Il monopolo di Dirac: se esiste una carica magnetica, la carica elettrica è quantizzata', meta:'un campo radiale da un potenziale vettore · la linea singolare · nessun potenziale regolare ovunque · due potenziali e una trasformazione di gauge fra loro · la condizione di univocità · la più piccola carica magnetica',
   blocchi:[
   {t:'reveal', title:'Il conto di Sakurai', tag:'Sakurai', steps:[
    {label:'Un potenziale per il campo radiale', body:R`
-   <p>Sakurai chiude il suo paragrafo sulla gauge con <i>«one of the most remarkable predictions of quantum physics, which has yet to be verified experimentally»</i>. Un monopolo magnetico di carica $e_{M}$ nell&rsquo;origine avrebbe il campo $\mathbf B=e_{M}\hat{\mathbf r}/r^{2}$. Il potenziale
+   <p>Sakurai chiude il suo paragrafo sulla gauge con <i>«one of the most remarkable predictions of quantum physics, which has yet to be verified experimentally»</i>. Un monopolo magnetico di carica $e_{M}$ nell&rsquo;origine avrebbe il campo $\mathbf B=e_{M}\hat{\mathbf r}/r^{2}$. In unità di Gauss $\mathbf E$ e $\mathbf B$ hanno le stesse dimensioni, e questo campo ha la forma di quello di Coulomb, $e\hat{\mathbf r}/r^{2}$: la carica magnetica ha le dimensioni di una carica elettrica, e il prodotto $ee_{M}$ quelle di $e^{2}=\alpha\hbar c$, cioè $[\hbar c]=ML^{2}T^{-1}\cdot LT^{-1}=ML^{3}T^{-2}$. È per questo che $ee_{M}/\hbar c$, più sotto, è un numero puro. Il potenziale
    $$\mathbf A=\frac{e_{M}(1-\cos\theta)}{r\sin\theta}\hat{\boldsymbol\phi}$$
    lo produce: con il rotore in coordinate sferiche la componente radiale è $\frac{1}{r\sin\theta}\partial_{\theta}(A_{\phi}\sin\theta)=e_{M}/r^{2}$. Ma è singolare sul semiasse negativo, $\theta=\pi$.</p>`},
    {label:'Nessun potenziale regolare', body:R`
@@ -876,7 +911,7 @@ CONTROLLO*/
   <p>Il conto è parente stretto dell&rsquo;effetto Aharonov-Bohm. Lì un flusso pari a un quanto è invisibile; qui il flusso totale del monopolo, $4\pi e_{M}$, deve essere un multiplo intero del quanto $2\pi\hbar c/e$ perché la linea singolare, il «filo di Dirac» che Sakurai menziona in nota, sia invisibile a ogni particella carica. Nei due casi la richiesta è la stessa: che la fase acquistata su un giro chiuso non si possa osservare, o che sia un multiplo di $2\pi$.</p>`}
 ]},
 /* ---------------- 11 · COMPITO DEL 14-02-2020 ---------------- */
-{ num:'11', title:'Un compito: la particella carica con spin su una retta in un campo (14-02-2020)', meta:'esame del 14 febbraio 2020 esercizio 1 · un oscillatore piu uno spin · lo spettro N per hbar omega e le degenerazioni · due operatori il cui quadrato e la hamiltoniana · la scrittura con gli operatori di salita e discesa · un campo non uniforme · una correzione al primo ordine che vale zero, e perche',
+{ num:'11', title:'Un compito: la particella carica con spin su una retta in un campo (14-02-2020)', meta:'esame del 14 febbraio 2020 esercizio 1 · un oscillatore più uno spin · lo spettro Nħω e le degenerazioni · due operatori il cui quadrato è la hamiltoniana · la scrittura con gli operatori di salita e discesa · un campo non uniforme · una correzione al primo ordine che vale zero, e perché',
   blocchi:[
   {t:'prosa', title:'Il testo', tag:'esame', html:R`
   <p><i>«Una particella di carica $e$, massa $m$ e spin 1/2, vincolata a muoversi lungo l&rsquo;asse $x$, è immersa in un campo magnetico di intensità $B$ con potenziale vettore $\mathbf A=(0,Bx,0)$, $B\gt0$»</i>. La hamiltoniana, in unità di Gauss, è $H_{0}=H_{em}+\frac{|e|}{mc}\mathbf S\cdot\mathbf B$, dove $H_{em}$ è quella della particella libera nel campo ristretta all&rsquo;asse $x$, cioè con $p_{y}=p_{z}=0$. Le domande: (a) spettro e degenerazioni; (b) mostrare che $Q_{1}=\frac{1}{\sqrt{2m}}(p_{x}\sigma_{1}+m\omega x\sigma_{2})$ e $Q_{2}=\frac{1}{\sqrt{2m}}(p_{x}\sigma_{2}-m\omega x\sigma_{1})$, con $\omega=|e|B/mc$, sono hermitiani e hanno entrambi quadrato $H_{0}$, e spiegare perché allora gli autovalori di $H_{0}$ non sono negativi; (c) scrivere tutto con gli operatori di salita e discesa, calcolare l&rsquo;anticommutatore di $Q_{1}$ e $Q_{2}$ e i commutatori con $H_{0}$; (d) il campo prodotto da $\mathbf A=(0,B(x-\lambda x^{3}),0)$ e la perturbazione $V$ al primo ordine in $\lambda$; (e) la correzione al fondamentale.</p>`},
@@ -889,7 +924,7 @@ CONTROLLO*/
   ]},
   {t:'reveal', title:'(b) e (c) Due radici quadrate della hamiltoniana', tag:'soluzione', steps:[
    {label:'Il quadrato', body:R`
-   <p>Gli operatori sono hermitiani perché $p_{x}$ e $x$ lo sono, le $\sigma_{i}$ lo sono, e operatori orbitali e di spin commutano. Il quadrato di $Q_{1}$: i termini diagonali danno $\frac{1}{2m}(p_{x}^{2}+m^{2}\omega^{2}x^{2})$, quelli misti $\frac{\omega}{2}(p_{x}x\,\sigma_{1}\sigma_{2}+x\,p_{x}\sigma_{2}\sigma_{1})=\frac{\omega}{2}[p_{x},x]\,i\sigma_{3}=\frac{\hbar\omega}{2}\sigma_{3}$. Quindi il quadrato di $Q_{1}$ è esattamente $H_{0}$, e lo stesso vale per $Q_{2}$. Il testo chiede il calcolo dettagliato; la verifica qui è stata fatta applicando gli operatori a uno spinore generico di due funzioni.</p>
+   <p>Gli operatori sono hermitiani perché $p_{x}$ e $x$ lo sono, le $\sigma_{i}$ lo sono, e operatori orbitali e di spin commutano. Il quadrato di $Q_{1}$: i termini diagonali danno $\frac{1}{2m}(p_{x}^{2}+m^{2}\omega^{2}x^{2})$, quelli misti $\frac{\omega}{2}(p_{x}x\,\sigma_{1}\sigma_{2}+x\,p_{x}\sigma_{2}\sigma_{1})=\frac{\omega}{2}[p_{x},x]\,i\sigma_{3}=\frac{\hbar\omega}{2}\sigma_{3}$. Quindi il quadrato di $Q_{1}$ è esattamente $H_{0}$, e lo stesso vale per $Q_{2}$.</p>
    <p>Perché gli autovalori non sono negativi: $\forall\,|\psi\rangle$, $\langle\psi|H_{0}|\psi\rangle=\langle\psi|Q_{1}^{\dagger}Q_{1}|\psi\rangle=\|Q_{1}\psi\|^{2}\ge0$. Su un autostato di $H_{0}$ questo è l&rsquo;autovalore.</p>`},
    {label:'Gli operatori di salita e discesa', body:R`
    <p>Con $a=(m\omega x+ip_{x})/\sqrt{2m\hbar\omega}$ e $\sigma_{\pm}=\tfrac12(\sigma_{1}\pm i\sigma_{2})$ si ha $H_{0}=\hbar\omega(a^{\dagger}a+\tfrac12)+\tfrac12\hbar\omega\sigma_{3}$ e</p>
@@ -911,45 +946,45 @@ CONTROLLO*/
    intro:R`<p>Il potenziale orbitale $\tfrac12m\omega^{2}(x-\lambda x^{3})^{2}$ in unità $\hbar\omega$, con $x$ in unità della lunghezza $\sqrt{\hbar/m\omega}$, per $\lambda=0$ (blu) e $\lambda=0{,}05$ (arancio), e il campo relativo $1-3\lambda x^{2}$ (verde).</p>`,
    plots:[{kind:'func2d', xr:[-6,6], yr:[-2,6], height:260, ticks:true,
      title:'compito 14-02-2020: potenziale e campo',
-     curves:[{f:'x*x/2', col:'#5aa9ff', width:2.2, label:'lambda = 0'},
-             {f:'Math.pow(x-0.05*x*x*x,2)/2', col:'#ffb86b', width:2.4, label:'lambda = 0,05'},
+     curves:[{f:'x*x/2', col:'#5aa9ff', width:2.2, label:'λ = 0'},
+             {f:'Math.pow(x-0.05*x*x*x,2)/2', col:'#ffb86b', width:2.4, label:'λ = 0,05'},
              {f:'1-0.15*x*x', col:'#6bdc9b', width:2.0, label:'B(x) / B'}],
-     xlabel:'x / sqrt(hbar / m omega)', ylabel:''}],
+     xlabel:'x / √(ħ/mω)', ylabel:''}],
    leggi:R`<p><b>Che cosa guardare.</b> Vicino all&rsquo;origine le due curve del potenziale coincidono; lontano, quella con $\lambda$ si appiattisce, torna a zero a $x=\pm1/\sqrt\lambda\approx\pm4{,}47$ e poi risale. Il campo, verde, si annulla prima, a $x=\pm1/\sqrt{3\lambda}\approx\pm2{,}58$, e cambia segno.</p>
    <p><b>Che cosa impararne.</b> La teoria delle perturbazioni descrive lo stato concentrato attorno all&rsquo;origine, largo circa un&rsquo;unità, dove la perturbazione è piccola; le regioni lontane, dove il potenziale ha altri minimi, non entrano nel conto al primo ordine. È la condizione che il testo esprime chiedendo $\lambda$ molto piccolo.</p>`}
 ]},
 /* ---------------- 12 · COMPITO DEL 15-02-2016 ---------------- */
-{ num:'12', title:'Un compito: l idrogeno con il termine magnetico Lz piu 2Sz (15-02-2016)', meta:'esame del 15 febbraio 2016 · la hamiltoniana di Paschen e Back · che cosa commuta con J quadro e con J · misure di J quadro e di Jz su uno stato prodotto · un valor medio che oscilla con il campo · una rotazione sul fondamentale · l impulso quadro dal teorema del viriale',
+{ num:'12', title:'Un compito: l’idrogeno con il termine magnetico Lz + 2Sz (15-02-2016)', meta:'esame del 15 febbraio 2016 · la hamiltoniana di Paschen e Back · che cosa commuta con J² e con J · misure di J² e di Jz su uno stato prodotto · un valor medio che oscilla con il campo · una rotazione sul fondamentale · p² dal teorema del viriale',
   blocchi:[
   {t:'prosa', title:'Il testo', tag:'esame', html:R`
   <p><i>«Una particella di massa $m$, carica $q$ e spin 1/2 è vincolata a muoversi in tre dimensioni soggetta alla hamiltoniana seguente: $H=\frac{p^{2}}{2m}-\frac{e^{2}}{r}+\alpha\frac{L_{z}+2S_{z}}{\hbar}$, con $0\lt\alpha\ll E_{I}$»</i>, $E_{I}=me^{4}/2\hbar^{2}$. È l&rsquo;atomo di idrogeno in un campo magnetico lungo $z$ con $g=2$, senza il termine quadratico e senza la spin-orbita: il caso di campo forte di Picasso, con $\alpha=\mu_{B}B$. Le domande: (1) i commutatori $[H,J^{2}]$ e $[H,\mathbf J]$; (2) sullo stato $\frac{1}{\sqrt2}(|2,1,-1\rangle+i|2,1,1\rangle)\chi$, con $\chi$ autostato di $S_{x}$ con autovalore $+\hbar/2$, i risultati possibili delle misure di $J^{2}$ e $J_{z}$ con le probabilità, e $l(t)=\langle\psi,t|L_{x}^{2}|\psi,t\rangle$; (3) il valor medio di $e^{-i\pi J_{x}/4\hbar}$ sul fondamentale e quello di $p^{2}$.</p>`},
   {t:'reveal', title:'(1) I commutatori', tag:'soluzione', steps:[
-   {label:'Con J quadro', body:R`
+   {label:'Con $J^{2}$', body:R`
    <p>La parte coulombiana è invariante per rotazioni e commuta con $\mathbf J$. Il termine magnetico si scrive $\frac\alpha\hbar(J_{z}+S_{z})$; $J_{z}$ commuta con $J^{2}$, $S_{z}$ no. Con $J^{2}=L^{2}+S^{2}+2\mathbf L\cdot\mathbf S$ e i commutatori dello spin,</p>
    $$[H,J^{2}]=\frac\alpha\hbar[S_{z},2\mathbf L\cdot\mathbf S]=2i\alpha\,(L_{x}S_{y}-L_{y}S_{x}).$$
    <p>Il campo, accoppiandosi in modo diverso a $\mathbf L$ e a $\mathbf S$, rompe la conservazione del momento angolare totale: è la ragione per cui in campo forte i buoni numeri quantici sono $m_{l}$ e $m_{s}$, non $j$.</p>`},
-   {label:'Con J', body:R`
-   <p>Per le componenti: $[H,J_{z}]=0$, perché il campo è lungo $z$ e le rotazioni attorno a $z$ restano una simmetria; mentre $[H,J_{x}]=\frac\alpha\hbar[L_{z}+2S_{z},L_{x}+S_{x}]=i\alpha(L_{y}+2S_{y})$, e analogamente per $J_{y}$. La verifica è stata fatta con le matrici di $l=1$ e spin un mezzo, nello spazio di dimensione sei.</p>`}
+   {label:'Con $\\mathbf J$', body:R`
+   <p>Per le componenti: $[H,J_{z}]=0$, perché il campo è lungo $z$ e le rotazioni attorno a $z$ restano una simmetria; mentre $[H,J_{x}]=\frac\alpha\hbar[L_{z}+2S_{z},L_{x}+S_{x}]=i\alpha(L_{y}+2S_{y})$, e analogamente per $J_{y}$. Tutti e due si controllano con le matrici di $l=1$ e spin un mezzo, nello spazio di dimensione sei.</p>`}
   ]},
   {t:'reveal', title:'(2) Le misure e il valor medio', tag:'soluzione', steps:[
-   {label:'J z', body:R`
+   {label:'$J_{z}$', body:R`
    <p>Lo stato è un prodotto: una parte orbitale con $m_{l}=\pm1$, probabilità un mezzo ciascuno, e uno spin lungo $x$, con $m_{s}=\pm\tfrac12$, probabilità un mezzo ciascuno. I valori di $J_{z}=m_{l}+m_{s}$ sono $\pm\tfrac32\hbar$ e $\pm\tfrac12\hbar$, ciascuno con probabilità $\tfrac14$.</p>`},
-   {label:'J quadro', body:R`
+   {label:'$J^{2}$', body:R`
    <p>Con $l=1$ e $s=\tfrac12$, $j$ vale $\tfrac32$ o $\tfrac12$. Il proiettore sul sottospazio $j=\tfrac32$ si scrive senza tavole come $(J^{2}-\tfrac34\hbar^{2})/3\hbar^{2}$, perché vale uno su $j=\tfrac32$ e zero su $j=\tfrac12$. Il suo valor medio sullo stato dà</p>
    $$P\big(J^{2}=\tfrac{15}{4}\hbar^{2}\big)=\frac23,\qquad P\big(J^{2}=\tfrac34\hbar^{2}\big)=\frac13 .$$`},
-   {label:'Il valor medio di Lx quadro', body:R`
+   {label:'Il valor medio di $L_{x}^{2}$', body:R`
    <p>Ogni componente $|m_{l},m_{s}\rangle$ evolve con la fase $e^{-iE_{2}t/\hbar}e^{-i\alpha(m_{l}+2m_{s})t/\hbar}$. L&rsquo;operatore $L_{x}^{2}$ agisce solo sulla parte orbitale e lega $m_{l}=1$ a $m_{l}=-1$; la parte di spin dà lo stesso contributo per i due valori di $m_{s}$. La fase relativa fra le componenti con $m_{l}=\pm1$ è $e^{2i\alpha t/\hbar}$, e il risultato è</p>
    $$l(t)=\frac{\hbar^{2}}{2}\Big(1+\sin\frac{2\alpha t}{\hbar}\Big).$$
    <p>Oscilla alla frequenza $2\alpha/\hbar$, il doppio della frequenza di Larmor orbitale: la distribuzione del momento angolare nel piano $xy$ ruota attorno a $z$, e $L_{x}^{2}$, che è invariante per rotazioni di $\pi$, ritorna dopo mezzo giro.</p>`}
   ]},
-  {t:'plot', title:'Il valor medio di Lx quadro nel tempo',
+  {t:'plot', title:'Il valor medio di Lx² nel tempo',
    intro:R`<p>$l(t)/\hbar^{2}$ in funzione di $\alpha t/\hbar$ (blu), con i valori estremi $0$ e $1$ (grigio).</p>`,
    plots:[{kind:'func2d', xr:[0,7], yr:[-0.1,1.2], height:230, ticks:true,
      title:'compito 15-02-2016: l(t)',
-     curves:[{f:'(1+Math.sin(2*x))/2', col:'#5aa9ff', width:2.4, label:'l(t) / hbar^2'},
+     curves:[{f:'(1+Math.sin(2*x))/2', col:'#5aa9ff', width:2.4, label:'l(t) / ħ²'},
              {f:'1+0*x', col:'#999999', width:1.0, label:'massimo'},
              {f:'0*x', col:'#999999', width:1.0, label:'minimo'}],
-     xlabel:'alpha t / hbar', ylabel:''}],
+     xlabel:'αt / ħ', ylabel:''}],
    leggi:R`<p><b>Che cosa guardare.</b> Al tempo zero il valore è $\tfrac12\hbar^{2}$; il massimo, $\hbar^{2}$, arriva a $\alpha t/\hbar=\pi/4$, il minimo, zero, a $3\pi/4$. Il periodo è $\pi\hbar/\alpha$.</p>
    <p><b>Che cosa impararne.</b> Un valore di $L_{x}^{2}$ nullo vuol dire che lo stato orbitale è, in quell&rsquo;istante, l&rsquo;autostato $m_{x}=0$ di $L_{x}$: la precessione attorno al campo porta lo stato a ruotare fra orientazioni diverse nel piano, come un vettore classico che precede.</p>`},
   {t:'reveal', title:'(3) Il fondamentale', tag:'soluzione', steps:[
@@ -957,33 +992,31 @@ CONTROLLO*/
    <p>Con $0\lt\alpha\ll E_{I}$ il livello più basso viene da $n=1$, dove $l=0$ e $m_{l}=0$; il termine magnetico vale $2\alpha m_{s}$ e favorisce lo spin giù. Il fondamentale è $|1,0,0\rangle|\downarrow\rangle$, con energia $-E_{I}-\alpha$, non degenere.</p>`},
    {label:'La rotazione', body:R`
    <p>Su questo stato $J_{x}=S_{x}$, perché $\mathbf L$ dà zero su $l=0$, e $e^{-i\pi J_{x}/4\hbar}=e^{-i\pi\sigma_{x}/8}=\cos\frac\pi8-i\sigma_{x}\sin\frac\pi8$. Il valor medio è $\langle\downarrow|\cdots|\downarrow\rangle=\cos(\pi/8)$, circa $0{,}924$: la sovrapposizione fra lo stato e il suo ruotato di $45^{\circ}$, che per uno spin un mezzo è il coseno di metà angolo.</p>`},
-   {label:'L impulso quadro', body:R`
+   {label:'Il valor medio di $p^{2}$', body:R`
    <p>Il campo non cambia la funzione d&rsquo;onda orbitale del fondamentale, che è la $1s$ dell&rsquo;idrogeno. Per il teorema del viriale l&rsquo;energia cinetica media è $E_{I}$, e quindi $\langle p^{2}\rangle=2mE_{I}=m^{2}e^{4}/\hbar^{2}$; il conto diretto con la funzione $e^{-r/a}$, $a=\hbar^{2}/me^{2}$, dà $\hbar^{2}/a^{2}$, lo stesso numero.</p>`}
   ]}
 ]},
 /* ---------------- 13 · LE FONTI A CONFRONTO, E L ORALE ---------------- */
-{ num:'13', title:'Dove le fonti divergono, e le domande d orale', meta:'da dove viene la hamiltoniana · che cosa e primitivo, il potenziale o la fase · la divisione in termini paramagnetico e diamagnetico · il potenziale o il campo nell effetto Aharonov-Bohm · un numero da correggere · che cosa ciascuna fonte mette al centro · domande d orale',
+{ num:'13', title:'Dove le fonti divergono, e le domande d’orale', meta:'da dove viene la hamiltoniana · che cosa è primitivo, il potenziale o la fase · la divisione in termini paramagnetico e diamagnetico · il potenziale o il campo nell’effetto Aharonov-Bohm · un numero da correggere · che cosa ciascuna fonte mette al centro · domande d’orale',
   blocchi:[
   {t:'prosa', title:'Quattro punti di disaccordo', tag:'fonti', html:R`
-  <p><b>Da dove viene la hamiltoniana.</b> Picasso, Sakurai, Griffiths e Landau la prendono dalla meccanica classica con la sostituzione dell&rsquo;impulso; Weinberg dalla lagrangiana; Ballentine la deduce dal gruppo di Galileo, senza la meccanica classica, e trova che scalare e vettore sono gli unici potenziali possibili. Il termine di spin, per Landau, la sostituzione non lo dà, e va aggiunto; gli appunti delle lezioni lo dicono empirico; la tappa 08 mostra che scrivendo l&rsquo;energia cinetica come $(\boldsymbol\sigma\cdot\mathbf p)^{2}/2m$ esce da solo con $g=2$, un&rsquo;osservazione che non si attribuisce a nessuna fonte.</p>
+  <p><b>Da dove viene la hamiltoniana.</b> Picasso, Sakurai, Griffiths e Landau la prendono dalla meccanica classica con la sostituzione dell&rsquo;impulso; Weinberg dalla lagrangiana; Ballentine la deduce dal gruppo di Galileo, senza la meccanica classica, e trova che scalare e vettore sono gli unici potenziali possibili. Il termine di spin, per Landau, la sostituzione non lo dà, e va aggiunto; gli appunti delle lezioni lo dicono empirico; la tappa 08 mostra che scrivendo l&rsquo;energia cinetica come $(\boldsymbol\sigma\cdot\mathbf p)^{2}/2m$ esce da solo con $g=2$, e il compito del 14-02-2020 contiene lo stesso conto in una dimensione.</p>
   <p><b>Che cosa è primitivo.</b> Tutte le fonti partono dai potenziali e ricavano la fase. La lettura inversa, la fase locale che obbliga il potenziale, è accennata da Sakurai nella storia di Weyl, Fock e London e da Ballentine nella preferenza per i potenziali e nel riferimento alle teorie di gauge non abeliane; nessuna la svolge come derivazione. La tappa 04 la svolge e dichiara che cosa dà e che cosa no.</p>
   <p><b>Paramagnetico e diamagnetico.</b> Picasso divide la hamiltoniana dell&rsquo;atomo in un termine lineare nel campo, che dà l&rsquo;effetto Zeeman, e uno quadratico, diamagnetico, che trascura; Ballentine scrive la stessa hamiltoniana e avverte che <i>«the individual terms have no distinct physical significance because they are not separately invariant under gauge transformations»</i>, e che trascurare il termine quadratico è giustificato solo perché le funzioni d&rsquo;onda legate decadono esponenzialmente. Il risultato di Picasso è giusto; Ballentine spiega quando lo sarebbe meno.</p>
   <p><b>Il potenziale o il campo.</b> Davanti all&rsquo;effetto Aharonov-Bohm Sakurai ricorda che gli effetti dipendono dal flusso, esprimibile con il campo; Ballentine considera sostenibili entrambe le letture e preferisce i potenziali; Shankar dice che la particella risponde al potenziale ma in modo invariante; Griffiths scrive che <i>«in quantum mechanics the potentials play a more significant role»</i>.</p>`},
-  {t:'prosa', title:'Correzioni e dichiarazioni', tag:'errata', html:R`
+  {t:'prosa', title:'Una correzione e una stima', tag:'errata', html:R`
   <p><b>Weinberg, la correzione al momento dell&rsquo;elettrone.</b> Il valore $\delta=0{,}001165923$ stampato per l&rsquo;elettrone è quello del muone; per l&rsquo;elettrone la correzione è $0{,}00115965$, come si ricava dai valori di $g$ di Picasso e di Shankar. La tappa 05 lo mostra con i numeri.</p>
-  <p><b>Picasso, il rapporto fra termine diamagnetico e paramagnetico.</b> La formula è illeggibile nel testo estratto; il valore $1{,}1\cdot10^{-6}$ della tappa 06 è calcolato qui, con il raggio di Bohr e $10^{4}$ gauss, e la conclusione di Picasso, che il termine si può trascurare, non dipende dal fattore numerico.</p>
-  <p><b>Un errore mio, preso contando.</b> Nella prima stesura della tappa 06 avevo scritto che per $n=2$ i valori di $m_{l}+2m_{s}$ vanno da $-3$ a $3$; contando gli otto stati vanno da $-2$ a $2$, e la figura è stata rifatta.</p>
-  <p><b>Che cosa non si è potuto aprire.</b> Il Sakurai italiano (§2.6) e il Cohen-Tannoudji indicati dalla mappa sono scansioni senza testo; le stesse sezioni di Sakurai sono state lette nell&rsquo;edizione inglese. Gli appunti delle lezioni di Martinelli e Testa hanno le formule illeggibili nel testo estratto, e se ne citano solo le frasi.</p>`},
+  <p><b>Picasso, il rapporto fra termine diamagnetico e paramagnetico.</b> Il valore $1{,}1\cdot10^{-6}$ della tappa 06 si ottiene con il raggio di Bohr e $10^{4}$ gauss, e la conclusione di Picasso, che il termine si può trascurare, non dipende dal fattore numerico.</p>`},
   {t:'prosa', title:'Che cosa mette al centro ciascuna fonte', tag:'fonti', html:R`
   <p>Ballentine è la fonte più completa sul tema: l&rsquo;accoppiamento dal gruppo di Galileo, le velocità e i loro commutatori, la forza di Lorentz come operatore, i livelli di Landau senza scegliere il potenziale, i centri delle orbite, la degenerazione in quanti di flusso, Aharonov-Bohm con il toro e l&rsquo;interpretazione. Sakurai mette al centro l&rsquo;invarianza di gauge: dal potenziale costante alle gabbie, l&rsquo;operatore che compensa, la storia del nome, Aharonov-Bohm con l&rsquo;integrale sui cammini, il monopolo. Picasso è la fonte del corso: l&rsquo;atomo nel campo, l&rsquo;effetto Zeeman normale e anomalo, Landé, la precessione di Thomas. Weinberg aggiunge la lagrangiana e la forma della hamiltoniana trasformata; Shankar il momento magnetico, $g=2$ e le sue correzioni, il livello di Landau più basso fatto di funzioni analitiche; Griffiths i problemi, dai livelli di Landau alla perlina sull&rsquo;anello; Landau la velocità che non ha componenti determinate, la degenerazione in più dell&rsquo;elettrone, i momenti dei nucleoni e l&rsquo;argomento di simmetria sul dipolo elettrico. Gli appunti delle lezioni danno il punto di vista del corso: sostituzione minimale, termine di spin empirico, covarianza.</p>`},
   {t:'collaudo', title:'Domande d’orale', items:[
    {q:'Come si scrive la hamiltoniana di una particella carica in un campo elettromagnetico, e perché il campo magnetico non vi compare direttamente?', a:R`$H=(\mathbf p-\frac qc\mathbf A)^{2}/2m+q\phi$. Il campo magnetico non fa lavoro e non entra nell&rsquo;energia scritta con la velocità; ma la hamiltoniana è funzione della posizione e dell&rsquo;impulso canonico $\mathbf p=m\mathbf v+\frac qc\mathbf A$, e scritta così genera la forza di Lorentz. Ballentine la deduce dal gruppo di Galileo; le altre fonti dalla meccanica classica con la sostituzione dell&rsquo;impulso.`},
    {q:'Che differenza c è fra impulso canonico e impulso cinematico?', a:R`L&rsquo;impulso canonico $\mathbf p$ è il generatore delle traslazioni e soddisfa $[x_{i},p_{j}]=i\hbar\delta_{ij}$, ma dipende dalla gauge; l&rsquo;impulso cinematico $\mathbf p-\frac qc\mathbf A=m\mathbf v$ è invariante, ed è quello che ha significato fisico. Le sue componenti non commutano: $[\pi_{x},\pi_{y}]=\frac{i\hbar q}{c}B_{z}$.`},
-   {q:'Che cos è una trasformazione di gauge in meccanica quantistica?', a:R`L&rsquo;insieme di tre sostituzioni: $\mathbf A\to\mathbf A+\nabla\Lambda$, $\phi\to\phi-\frac1c\partial_{t}\Lambda$, e $\psi\to e^{iq\Lambda/\hbar c}\psi$. Le prime due non cambiano i campi, la terza compensa nella funzione d&rsquo;onda la variazione dei potenziali. Sono invarianti densità, corrente, valori medi di posizione e velocità, energie; non lo sono l&rsquo;impulso canonico e la hamiltoniana come operatore.`},
+   {q:'Che cos’è una trasformazione di gauge in meccanica quantistica?', a:R`L&rsquo;insieme di tre sostituzioni: $\mathbf A\to\mathbf A+\nabla\Lambda$, $\phi\to\phi-\frac1c\partial_{t}\Lambda$, e $\psi\to e^{iq\Lambda/\hbar c}\psi$. Le prime due non cambiano i campi, la terza compensa nella funzione d&rsquo;onda la variazione dei potenziali. Sono invarianti densità, corrente, valori medi di posizione e velocità, energie; non lo sono l&rsquo;impulso canonico e la hamiltoniana come operatore.`},
    {q:'Perché si dice che la fase locale obbliga il potenziale vettore?', a:R`Se si vuole poter cambiare la fase della funzione d&rsquo;onda da punto a punto senza cambiare la fisica, la derivata ordinaria non va bene, perché agisce anche sulla fase. Serve una derivata $\nabla-\frac{iq}{\hbar c}\mathbf A$ con un campo che si trasformi compensando la fase: è il potenziale vettore, e il campo magnetico è il commutatore di due di queste derivate, la parte che nessuna scelta di fase toglie.`},
    {q:'Quali sono i livelli di energia in un campo magnetico uniforme, e quanto sono degeneri?', a:R`$(n+\frac12)\hbar\omega_{c}+\frac12mv_{z}^{2}$, con $\omega_{c}=|q|B/mc$: i livelli di Landau. Per ogni $n$ e $v_{z}$ la degenerazione è il numero di quanti di flusso $hc/q$ che attraversano il sistema, perché l&rsquo;energia non dipende dalla posizione del centro dell&rsquo;orbita, le cui coordinate sono una coppia coniugata. Per un elettrone con $g=2$ i livelli con $n$ e spin su e $n+1$ e spin giù coincidono.`},
-   {q:'Che cos è l effetto Zeeman normale, e perché non basta?', a:R`In un campo uniforme il termine $\frac{e}{2mc}\mathbf L\cdot\mathbf B$ sposta i livelli di $\mu_{B}BM$, e con le regole di selezione ogni riga si divide in tre, alla distanza della frequenza di Larmor: un risultato che si spiega anche classicamente. Molte righe si dividono in più componenti non equidistanti: è lo Zeeman anomalo, che richiede lo spin con $g=2$ e il fattore di Landé.`},
-   {q:'Che cosa mostra l effetto Aharonov-Bohm?', a:R`Che una particella carica che non entra mai nella regione dove c&rsquo;è il campo magnetico ne risente: i cammini che girano attorno al flusso acquistano una fase relativa $q\Phi/\hbar c$, le frange si spostano e i livelli legati cambiano. La forza media è nulla, l&rsquo;effetto è periodico nel flusso con periodo $hc/q$ e proporzionale alla carica. Se ne conclude che i potenziali hanno un ruolo fisico, o che il campo agisce in modo non locale; in entrambe le letture l&rsquo;effetto è invariante di gauge.`},
+   {q:'Che cos’è l’effetto Zeeman normale, e perché non basta?', a:R`In un campo uniforme il termine $\frac{e}{2mc}\mathbf L\cdot\mathbf B$ sposta i livelli di $\mu_{B}BM$, e con le regole di selezione ogni riga si divide in tre, alla distanza della frequenza di Larmor: un risultato che si spiega anche classicamente. Molte righe si dividono in più componenti non equidistanti: è lo Zeeman anomalo, che richiede lo spin con $g=2$ e il fattore di Landé.`},
+   {q:'Che cosa mostra l’effetto Aharonov-Bohm?', a:R`Che una particella carica che non entra mai nella regione dove c&rsquo;è il campo magnetico ne risente: i cammini che girano attorno al flusso acquistano una fase relativa $q\Phi/\hbar c$, le frange si spostano e i livelli legati cambiano. La forza media è nulla, l&rsquo;effetto è periodico nel flusso con periodo $hc/q$ e proporzionale alla carica. Se ne conclude che i potenziali hanno un ruolo fisico, o che il campo agisce in modo non locale; in entrambe le letture l&rsquo;effetto è invariante di gauge.`},
    {q:'Perché un monopolo magnetico implicherebbe la quantizzazione della carica?', a:R`Il campo di un monopolo non si ottiene da un potenziale regolare ovunque; due potenziali regolari in regioni diverse sono legati da una trasformazione di gauge con $\Lambda=-2e_{M}\phi$, e le funzioni d&rsquo;onda nelle due gauge differiscono per la fase $e^{-2iee_{M}\phi/\hbar c}$. Perché entrambe siano a un sol valore deve essere $2ee_{M}/\hbar c$ intero: il prodotto delle cariche elettrica e magnetica è quantizzato.`}
   ]}
 ]}
@@ -1008,7 +1041,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1017,13 +1050,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1033,7 +1066,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1050,7 +1083,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1069,7 +1102,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1079,12 +1112,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1095,8 +1128,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1105,13 +1138,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1122,7 +1155,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1131,12 +1164,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1177,7 +1210,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

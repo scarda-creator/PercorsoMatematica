@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -269,7 +298,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -1282,7 +1311,7 @@ CONTROLLO*/
    $$\lim_{\mu\to0^-}\frac{\mu}{e^{-\mu/T}-1}=-T$$
    <p>cio&egrave; $N_0\simeq-T/\mu$, e invertendo</p>
    $$\mu\simeq-\frac{T}{N_0}$$
-   <p><b>Il potenziale chimico non &egrave; zero: &egrave; dell&rsquo;ordine di $T$ diviso il numero di Avogadro.</b> Con $N_0\sim10^{22}$ particelle e $T\sim1$ K si ha $|\mu|/k_B\sim10^{-22}$ K (<span class="str" data-str="ordini-di-grandezza">ordini di grandezza</span>). Grilli-Giardina (pag. 101) lo scrive con una notazione che dice tutto, $\mu=0^-$, e aggiunge che per $T<T_c$ «il potenziale chimico &egrave; infinitesimo e negativo».</p>
+   <p><b>Il potenziale chimico non &egrave; zero: &egrave; dell&rsquo;ordine di $T$ diviso il numero di Avogadro.</b> Con $N_0\sim10^{22}$ particelle e $T\sim1$ K si ha $|\mu|/k_B\sim10^{-22}$ K (<span class="str" data-str="ordini-di-grandezza">ordini di grandezza</span>). Grilli-Giardina (pag. 101) lo scrive con una notazione che dice tutto, $\mu=0^-$, e aggiunge che per $T\lt T_c$ «il potenziale chimico &egrave; infinitesimo e negativo».</p>
    <p>Questo numero non &egrave; una curiosit&agrave;: &egrave; ci&ograve; che rende la transizione un fenomeno di <b>limite termodinamico</b>. In un sistema con dieci particelle $|\mu|$ sarebbe un decimo di $T$, cio&egrave; una quantit&agrave; ordinaria, e non ci sarebbe nessuno spigolo in nessuna curva. La condensazione &egrave; netta solo perch&eacute; $1/N$ &egrave; indistinguibile da zero — e la tappa 04 mostrer&agrave; che &egrave; esattamente lo stesso $1/N$ a decidere se il termine del fondamentale conti o no.</p>
    <div class="note"><b>Disaccordo (e): una $\lambda_0^3$ capovolta.</b> Crisanti a pag. 295 scrive per $N/V$ l&rsquo;espressione $(2\pi\hbar^2/(mT_0))^{3/2}g_{3/2}(1)$, che &egrave; $\lambda_0^3$ e non $1/\lambda_0^3$: una densit&agrave; scritta come un volume. A pag. 284 la stessa quantit&agrave; compare giusta, $(mT_0/2\pi\hbar^2)^{3/2}g_{3/2}(1)$, con l&rsquo;osservazione «rappresentano $N/V$». &Egrave; un refuso, non un errore di conto — i risultati successivi usano la versione corretta — ma <b>il controllo che lo scova &egrave; dimensionale e costa tre secondi</b>: $\lambda$ &egrave; una lunghezza, dunque $\lambda^3$ &egrave; un volume, dunque una densit&agrave; ci va <i>divisa</i>. Chi copia la riga di pag. 295 in un compito ottiene una temperatura critica elevata a $-1$.</div>`}
   ]},
@@ -1348,7 +1377,7 @@ CONTROLLO*/
    <p>— che coincidano non &egrave; ovvio guardandole, e la ragione &egrave; l&rsquo;identit&agrave;
    $$\Gamma(3/2)=\sqrt\pi/2$$
    <p>che che trasforma $4\pi^2/\Gamma(3/2)$ in $8\pi^{3/2}$ e rende $(4\pi^2)^{2/3}$ pari a $(2\pi)^{4/3}$. <b>Il controllo numerico di coerenza fra due scritture &egrave; gratis e va sempre fatto</b>: un $\pi$ perso in un passaggio non si vede rileggendo la formula, si vede confrontando due numeri.</p>
-   <p>Crisanti aggiunge una terza lettura che negli esercizi &egrave; comoda: a temperatura fissata si pu&ograve; definire un <b>volume specifico critico</b> $v_0=\lambda^3/g_{3/2}(1)$, e «la regione di condensazione si pu&ograve; quindi definire come quella in cui $T<T_0$ oppure $v<v_0$». Sono due tagli della stessa superficie bidimensionale nello spazio $(P,v,T)$, e un problema che chieda «a quale densit&agrave; condensa a temperatura ambiente» va attaccato dalla seconda.</p>`},
+   <p>Crisanti aggiunge una terza lettura che negli esercizi &egrave; comoda: a temperatura fissata si pu&ograve; definire un <b>volume specifico critico</b> $v_0=\lambda^3/g_{3/2}(1)$, e «la regione di condensazione si pu&ograve; quindi definire come quella in cui $T\lt T_0$ oppure $v\lt v_0$». Sono due tagli della stessa superficie bidimensionale nello spazio $(P,v,T)$, e un problema che chieda «a quale densit&agrave; condensa a temperatura ambiente» va attaccato dalla seconda.</p>`},
    {label:'I numeri veri, e quanto la teoria senza interazioni azzecca', body:R`
    <p>Il caso storico &egrave; l&rsquo;<b>elio-4 liquido</b>, che ha spin nucleare ed elettronico entrambi nulli, dunque $g_s=1$. La densit&agrave; del liquido a bassa temperatura corrisponde a circa $2{,}18\times10^{28}$ atomi al metro cubo, e con $m=4{,}0026$ unit&agrave; di massa atomica la formula d&agrave; (<span class="str" data-str="ordini-di-grandezza">ordini di grandezza</span>)</p>
    $$T_c\simeq3{,}13\ \text{K}$$
@@ -1406,7 +1435,7 @@ CONTROLLO*/
    <p>Il termine aggiunto alla pressione merita invece un&rsquo;osservazione a parte, perch&eacute; contiene un risultato fisico forte. Sotto $T_c$ si ha $1-z\simeq1/N_0$, quindi $-\log(1-z)\simeq\log N_0$, e diviso per il volume:</p>
    $$\frac{\log N}{N}\to0$$
    <p>nel limite termodinamico, essendo $V$ proporzionale a $N$ a densit&agrave; fissata. <b>Il condensato non contribuisce alla pressione.</b> &Egrave; un fatto che vale la pena tenere separato dalla matematica che lo produce: le particelle nello stato di impulso nullo <i>non urtano le pareti</i>, perch&eacute; non hanno impulso da trasferire. Per lo stesso motivo non contribuiranno all&rsquo;energia, e nemmeno all&rsquo;entropia. <b>Il condensato &egrave; termodinamicamente inerte</b>, e tutto ci&ograve; che si misurer&agrave; sotto $T_c$ lo produce la sola frazione eccitata.</p>
-   <div class="note"><b>Disaccordo (d): un segno che cambia il senso.</b> Crisanti a pag. 293, riscrivendo le due equazioni all&rsquo;inizio del capitolo di approfondimento, stampa il termine del fondamentale come $\frac1V\frac{z}{z-1}$, con il denominatore invertito. Alle pag. 280 e 283 lo stesso termine &egrave; scritto giusto, $\frac1V\frac{z}{1-z}$, e tutti i conti successivi usano quello. <b>Il controllo che lo scova in due secondi &egrave; il segno</b>: per $0<z<1$ la versione stampata a pag. 293 &egrave; <i>negativa</i>, cio&egrave; direbbe che il livello fondamentale contiene un numero negativo di particelle. Un&rsquo;occupazione &egrave; un conteggio e non pu&ograve; essere negativa: quando in un conto bosonico compare un numero di particelle negativo, il primo posto dove guardare non &egrave; l&rsquo;algebra ma il vincolo $\mu\le0$ e i segni al denominatore.</div>`}
+   <div class="note"><b>Disaccordo (d): un segno che cambia il senso.</b> Crisanti a pag. 293, riscrivendo le due equazioni all&rsquo;inizio del capitolo di approfondimento, stampa il termine del fondamentale come $\frac1V\frac{z}{z-1}$, con il denominatore invertito. Alle pag. 280 e 283 lo stesso termine &egrave; scritto giusto, $\frac1V\frac{z}{1-z}$, e tutti i conti successivi usano quello. <b>Il controllo che lo scova in due secondi &egrave; il segno</b>: per $0\lt z<1$ la versione stampata a pag. 293 &egrave; <i>negativa</i>, cio&egrave; direbbe che il livello fondamentale contiene un numero negativo di particelle. Un&rsquo;occupazione &egrave; un conteggio e non pu&ograve; essere negativa: quando in un conto bosonico compare un numero di particelle negativo, il primo posto dove guardare non &egrave; l&rsquo;algebra ma il vincolo $\mu\le0$ e i segni al denominatore.</div>`}
   ]},
   {t:'plot', title:'I due addendi dell equazione, e perché con il secondo la soluzione esiste sempre',
    intro:R`I due termini che, sommati, devono dare $\lambda^3/v$: in blu la parte degli stati eccitati, $g_{3/2}(z)$, limitata da $\zeta(3/2)$; in oro la parte del livello fondamentale, $(\lambda^3/V)\,z/(1-z)$, illimitata. Per rendere le due curve confrontabili sullo stesso disegno si &egrave; scelto un sistema minuscolo, con $\lambda^3/V$ posto a $0{,}05$, cio&egrave; una ventina di celle termiche in tutto.`,
@@ -1632,7 +1661,7 @@ CONTROLLO*/
    <p>Sottraendolo si ottiene la pendenza da sopra,</p>
    $$\frac{45}{8}\frac{\zeta(5/2)}{\zeta(3/2)}-\frac{27}{16\pi}\zeta(3/2)^2\simeq-0{,}7773$$
    <p><b>La derivata del calore specifico passa da $+2{,}89$ a $-0{,}78$ attraversando $T_c$</b>, con un salto di $3{,}666$ in unit&agrave; di $Nk_B/T_c$. &Egrave; questa discontinuit&agrave; nella derivata terza dell&rsquo;energia libera — cio&egrave; nella derivata del calore specifico — la vera firma matematica della transizione.</p>
-   <div class="note"><b>Disaccordo (c): due riquadri sbagliati, e il conto di Crisanti che li smentisce.</b> A pag. 299 Crisanti riassume energia e calore specifico in due riquadri, e in entrambi compare $g_{3/2}$ dove va $g_{5/2}$: scrive $E/N=\tfrac32(vT/\lambda^3)g_{3/2}(z)$ e per $C_V/N$ l&rsquo;espressione $\tfrac{15}4(v/\lambda^3)g_{3/2}(z)-\tfrac94g_{3/2}/g_{1/2}$. Che sia $g_{5/2}$ lo dimostra il suo stesso conto di pag. 294, dove ricava $E=\tfrac32gVT\zeta(5/2)/\lambda^3$ — e $\zeta(5/2)$ &egrave; $g_{5/2}(1)$, non $g_{3/2}(1)$. C&rsquo;&egrave; un secondo errore nello stesso riquadro: la riga per $T<T_0$ del calore specifico &egrave; scritta $\tfrac{15}4(vT/\lambda^3)g_{3/2}(1)$, con una <b>$T$ di troppo</b> che la rende dimensionalmente sbagliata, perch&eacute; $C_V/N$ &egrave; adimensionale in unit&agrave; $k_B=1$ e $v/\lambda^3$ lo &egrave; gi&agrave;. Anche questa &egrave; smentita da lui stesso a pag. 295, dove scrive $C_V=\tfrac52E/T\sim T^{3/2}$. <b>Due controlli indipendenti scovano entrambi gli errori</b>: quello dimensionale, e il limite classico — con $g_{3/2}$ al primo termine e $v/\lambda^3$ pari a $1/g_{3/2}(z)$ sopra $T_c$, il primo termine varrebbe $15/4$ costante e il calore specifico ad alta temperatura tenderebbe a $15/4-9/4$ soltanto per caso, senza passare dal rapporto giusto.</div>`}
+   <div class="note"><b>Disaccordo (c): due riquadri sbagliati, e il conto di Crisanti che li smentisce.</b> A pag. 299 Crisanti riassume energia e calore specifico in due riquadri, e in entrambi compare $g_{3/2}$ dove va $g_{5/2}$: scrive $E/N=\tfrac32(vT/\lambda^3)g_{3/2}(z)$ e per $C_V/N$ l&rsquo;espressione $\tfrac{15}4(v/\lambda^3)g_{3/2}(z)-\tfrac94g_{3/2}/g_{1/2}$. Che sia $g_{5/2}$ lo dimostra il suo stesso conto di pag. 294, dove ricava $E=\tfrac32gVT\zeta(5/2)/\lambda^3$ — e $\zeta(5/2)$ &egrave; $g_{5/2}(1)$, non $g_{3/2}(1)$. C&rsquo;&egrave; un secondo errore nello stesso riquadro: la riga per $T\lt T_0$ del calore specifico &egrave; scritta $\tfrac{15}4(vT/\lambda^3)g_{3/2}(1)$, con una <b>$T$ di troppo</b> che la rende dimensionalmente sbagliata, perch&eacute; $C_V/N$ &egrave; adimensionale in unit&agrave; $k_B=1$ e $v/\lambda^3$ lo &egrave; gi&agrave;. Anche questa &egrave; smentita da lui stesso a pag. 295, dove scrive $C_V=\tfrac52E/T\sim T^{3/2}$. <b>Due controlli indipendenti scovano entrambi gli errori</b>: quello dimensionale, e il limite classico — con $g_{3/2}$ al primo termine e $v/\lambda^3$ pari a $1/g_{3/2}(z)$ sopra $T_c$, il primo termine varrebbe $15/4$ costante e il calore specifico ad alta temperatura tenderebbe a $15/4-9/4$ soltanto per caso, senza passare dal rapporto giusto.</div>`}
   ]},
   {t:'plot', title:'Il calore specifico: la cuspide in T critica, e il ritorno al valore classico',
    intro:R`Calore specifico per particella, in unit&agrave; di $k_B$, in funzione di $T/T_c$. Il tratto sotto $T_c$ &egrave; esatto, $\tfrac{15}4(\zeta(5/2)/\zeta(3/2))\,t^{3/2}$. Il tratto sopra &egrave; un raccordo che riproduce <i>esattamente</i> il valore e la pendenza in $T_c$ e il limite classico $3/2$ all&rsquo;infinito; la curva vera richiede l&rsquo;inversione numerica di $g_{3/2}$ e non ha forma chiusa.`,
@@ -1681,7 +1710,7 @@ CONTROLLO*/
    <p>Qui le fonti non concordano con se stesse, e il disaccordo &egrave; istruttivo abbastanza da meritare di essere sciolto invece di scelto.</p>
    <p><b>La tesi «primo ordine»</b> ha argomenti veri: c&rsquo;&egrave; un calore latente, c&rsquo;&egrave; un tratto orizzontale nell&rsquo;isoterma, ci sono due fasi con volumi specifici diversi, e Clapeyron funziona. Crisanti (dietro Huang) la adotta.</p>
    <p><b>La tesi contraria</b> ha un argomento che le sta accanto nella stessa pagina: a pag. 298 Crisanti riporta la classificazione moderna, «primo ordine: sono quelle che coinvolgono un calore latente... continue, o del secondo ordine: queste non sono associate ad alcun calore latente. Esempi di transizioni di fase del secondo ordine sono la transizione ferromagnetica, <b>la transizione superfluida</b>» — e la transizione superfluida &egrave; proprio questa. E il calore specifico calcolato nella tappa 07 &egrave; <b>continuo</b> in $T_c$: nessun calore latente viene assorbito attraversando $T_c$ a densit&agrave; fissata.</p>
-   <p><b>Lo scioglimento sta nel cammino.</b> Le due affermazioni parlano di due percorsi diversi nello spazio $(P,v,T)$. Attraversare la linea <b>lungo un&rsquo;isoterma</b>, comprimendo a temperatura fissata, &egrave; primo ordine: si passa da $v>v_c$ a $v<v_c$, si attraversa un tratto di coesistenza, si assorbe calore latente. Attraversare la linea <b>raffreddando a densit&agrave; fissata</b> &egrave; continuo: il parametro d&rsquo;ordine cresce da zero con continuit&agrave;, il calore specifico &egrave; continuo, e la prima discontinuit&agrave; compare nella sua derivata — cio&egrave; nella derivata terza dell&rsquo;energia libera, che nella scala di Ehrenfest &egrave; <b>terzo ordine</b>.</p>
+   <p><b>Lo scioglimento sta nel cammino.</b> Le due affermazioni parlano di due percorsi diversi nello spazio $(P,v,T)$. Attraversare la linea <b>lungo un&rsquo;isoterma</b>, comprimendo a temperatura fissata, &egrave; primo ordine: si passa da $v>v_c$ a $v\lt v_c$, si attraversa un tratto di coesistenza, si assorbe calore latente. Attraversare la linea <b>raffreddando a densit&agrave; fissata</b> &egrave; continuo: il parametro d&rsquo;ordine cresce da zero con continuit&agrave;, il calore specifico &egrave; continuo, e la prima discontinuit&agrave; compare nella sua derivata — cio&egrave; nella derivata terza dell&rsquo;energia libera, che nella scala di Ehrenfest &egrave; <b>terzo ordine</b>.</p>
    <p><b>Il fatto che rende compatibili le due letture</b> &egrave; la degenerazione della fase condensata: il condensato ha volume specifico <i>nullo</i>. Nelle transizioni ordinarie le due fasi in coesistenza hanno volumi specifici finiti e distinti, e la regione di coesistenza &egrave; una striscia bidimensionale nel piano $(P,v)$; qui una delle due &egrave; schiacciata su $v=0$, la «regione di coesistenza» degenera, e la fase condensata <i>giace sulla linea di transizione</i> invece di occupare un&rsquo;area. In una situazione degenere cos&igrave;, i criteri costruiti per il caso generico danno risposte diverse a seconda di quale si applichi — e questa &egrave; la risposta completa, non una via di mezzo.</p>
    <p><b>Che cosa scrivere all&rsquo;esame</b>, se la domanda arriva: che il calore specifico &egrave; continuo con derivata discontinua, dunque nella classificazione di Ehrenfest &egrave; del terzo ordine; che lungo un&rsquo;isoterma esiste un calore latente $L=\tfrac52(\zeta(5/2)/\zeta(3/2))T$ e la transizione si presenta come del primo ordine; e che le due cose non si contraddicono perch&eacute; la fase condensata ha volume specifico nullo. <b>Citare una sola delle due &egrave; incompleto anche quando &egrave; quella che il libro dice.</b></p>`},
    {label:'E l elio vero, che si comporta diversamente', body:R`
@@ -1800,7 +1829,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1809,13 +1838,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1825,7 +1854,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1842,7 +1871,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1861,7 +1890,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1871,12 +1900,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1887,8 +1916,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1897,13 +1926,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1914,7 +1943,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1923,12 +1952,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1969,7 +1998,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

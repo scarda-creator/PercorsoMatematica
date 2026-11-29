@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -278,7 +307,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -690,7 +719,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 03 · GLI OPERATORI, E DUE NOTAZIONI CHE NON SI MESCOLANO ---------------- */
-{ num:'03', title:'Fattorizzare la hamiltoniana: gli operatori di salita e discesa', meta:'la variabile complessa di Dirac · la fattorizzazione e il termine che resta · il commutatore fondamentale · due convenzioni e il dizionario fra loro · l operatore numero',
+{ num:'03', title:'Fattorizzare la hamiltoniana: gli operatori di salita e discesa', meta:'la variabile complessa di Dirac · la fattorizzazione e il termine che resta · il commutatore fondamentale · due convenzioni e il dizionario fra loro · l’operatore numero',
   blocchi:[
   {t:'prosa', title:'L’idea, e di chi è', tag:'costruzione', html:R`
   <p>La hamiltoniana è una somma di due quadrati. Se $p$ e $q$ fossero numeri si potrebbe scrivere $p^{2}+m^{2}\omega^{2}q^{2}=(p+im\omega q)(p-im\omega q)$ e il problema sarebbe fattorizzato. Sono operatori che non commutano, quindi quella identità è falsa — ma è falsa <b>per un termine noto</b>, e tutto il metodo sta nel calcolare quel termine invece di rinunciare.</p>
@@ -743,7 +772,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 04 · LO SPETTRO ---------------- */
-{ num:'04', title:'Lo spettro: una catena che deve finire e una che non può', meta:'la discesa termina perché l energia è positiva · la salita non termina mai · E_n = (n + 1/2) hbar omega e nessun altro · la non degenerazione e la completezza, con l argomento di Dirac',
+{ num:'04', title:'Lo spettro: una catena che deve finire e una che non può', meta:'la discesa termina perché l’energia è positiva · la salita non termina mai · E_n = (n + 1/2) hbar omega e nessun altro · la non degenerazione e la completezza, con l’argomento di Dirac',
   blocchi:[
   {t:'prosa', title:'Il meccanismo, in forma nuda', tag:'costruzione', html:R`
   <p>Sia $|E\rangle$ un autovettore di $H$ con autovalore $E$. Dal commutatore $[H,\eta]=-\hbar\omega\,\eta$ segue, in una riga,</p>
@@ -853,7 +882,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 06 · LE MATRICI, E PERCHE' LO SPAZIO DEVE ESSERE INFINITO ---------------- */
-{ num:'06', title:'Le matrici di Heisenberg, e la traccia che dimostra l infinito', meta:'la rappresentazione in cui H è diagonale · le matrici di q e p scritte per esteso · il paradosso della traccia · cosa succede troncando, e dove esattamente si rompe',
+{ num:'06', title:'Le matrici di Heisenberg, e la traccia che dimostra l’infinito', meta:'la rappresentazione in cui H è diagonale · le matrici di q e p scritte per esteso · il paradosso della traccia · cosa succede troncando, e dove esattamente si rompe',
   blocchi:[
   {t:'prosa', title:'Che cos’è «la rappresentazione di Heisenberg»', tag:'costruzione', html:R`
   <p>Picasso dà la definizione: <i>«Si dà il nome di rappresentazione di Heisenberg ad ogni rappresentazione in cui la hamiltoniana è diagonale»</i>. Per l&rsquo;oscillatore la hamiltoniana è non degenere — cosa che la tappa 04 ha stabilito con l&rsquo;argomento di Dirac — dunque la base è individuata a meno delle fasi, e le fasi le fissa la scelta $C_{n}>0$ della tappa 05.</p>
@@ -952,7 +981,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 08 · LE AUTOFUNZIONI ---------------- */
-{ num:'08', title:'Le autofunzioni, ricavate dalla gaussiana per sola applicazione dell operatore di salita', meta:'una equazione del primo ordine invece di una del secondo · la normalizzazione con l integrale gaussiano · i polinomi di Hermite e la parità · i flessi nei punti di inversione · le medie e le indeterminazioni',
+{ num:'08', title:'Le autofunzioni, ricavate dalla gaussiana per sola applicazione dell’operatore di salita', meta:'una equazione del primo ordine invece di una del secondo · la normalizzazione con l’integrale gaussiano · i polinomi di Hermite e la parità · i flessi nei punti di inversione · le medie e le indeterminazioni',
   blocchi:[
   {t:'prosa', title:'La via breve, e perché esiste', tag:'costruzione', html:R`
   <p>Fin qui non si è mai scritta una funzione d&rsquo;onda. Per ottenerle, Picasso dichiara la scelta di metodo: <i>«Un sistema per trovare queste autofunzioni è quello di risolvere l&rsquo;equazione di Schrödinger… problema non difficile che si trova affrontato su tutti i libri di meccanica quantistica. Noi seguiremo invece una via più breve che trae vantaggio dal fatto che abbiamo già risolto il problema per via astratta»</i>.</p>
@@ -994,7 +1023,7 @@ CONTROLLO*/
    $$\psi_{0}''\Big(\sqrt{\tfrac{\hbar}{m\omega}}\Big)=0$$
    <p>Il punto d&rsquo;inversione classico, dove l&rsquo;energia è tutta potenziale:</p>
    $$\frac{m\omega^{2}x^{2}}{2}=\frac{\hbar\omega}{2}\ \Longrightarrow\ x=\sqrt{\frac{\hbar}{m\omega}}$$
-   <p><b>Che coincidano non è una curiosità, è l&rsquo;equazione di Schrödinger letta come enunciato sulla curvatura.</b> Da $\psi''=\frac{2m}{\hbar^{2}}(V-E)\psi$ segue che $\psi''$ si annulla esattamente dove $V=E$ (se $\psi\neq0$ là), e che il segno di $\psi''/\psi$ cambia attraversando quel punto. Dentro la regione classicamente permessa la concavità è rivolta verso l&rsquo;asse e la funzione oscilla; fuori è rivolta via dall&rsquo;asse e la funzione decade. Picasso lo verifica esplicitamente su questo caso — <i>«per $-x_{0}<x<+x_{0}$ la concavità di $\psi_{0}(x)$ è rivolta verso il basso… mentre per $|x|>x_{0}$ la concavità è rivolta verso l&rsquo;alto»</i> — e aggiunge le due proprietà che il teorema di oscillazione pretende per lo stato fondamentale: <i>«$\psi_{0}(x)$ non ha nodi ed è una funzione pari di $x$»</i>.</p>`},
+   <p><b>Che coincidano non è una curiosità, è l&rsquo;equazione di Schrödinger letta come enunciato sulla curvatura.</b> Da $\psi''=\frac{2m}{\hbar^{2}}(V-E)\psi$ segue che $\psi''$ si annulla esattamente dove $V=E$ (se $\psi\neq0$ là), e che il segno di $\psi''/\psi$ cambia attraversando quel punto. Dentro la regione classicamente permessa la concavità è rivolta verso l&rsquo;asse e la funzione oscilla; fuori è rivolta via dall&rsquo;asse e la funzione decade. Picasso lo verifica esplicitamente su questo caso — <i>«per $-x_{0}\lt x<+x_{0}$ la concavità di $\psi_{0}(x)$ è rivolta verso il basso… mentre per $|x|>x_{0}$ la concavità è rivolta verso l&rsquo;alto»</i> — e aggiunge le due proprietà che il teorema di oscillazione pretende per lo stato fondamentale: <i>«$\psi_{0}(x)$ non ha nodi ed è una funzione pari di $x$»</i>.</p>`},
    {label:'Le medie, e le indeterminazioni livello per livello', body:R`
    <p>Con le autofunzioni esplicite i valori medi si calcolano per integrazione, e tornano quelli che la tappa 02 aveva previsto per via algebrica. Nello stato fondamentale:</p>
    $$\langle x^{2}\rangle_{0}=\frac{\hbar}{2m\omega}$$
@@ -1032,7 +1061,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 09 · LA VIA ANALITICA, E PERCHE' DA' LO STESSO ---------------- */
-{ num:'09', title:'La via analitica, la terza via, e il motivo non ovvio per cui coincidono', meta:'il comportamento asintotico e la soluzione che si butta · la formula di ricorrenza e il troncamento · dove si nasconde la condizione al contorno nel metodo algebrico · diagonalizzare la posizione nella base dell energia',
+{ num:'09', title:'La via analitica, la terza via, e il motivo non ovvio per cui coincidono', meta:'il comportamento asintotico e la soluzione che si butta · la formula di ricorrenza e il troncamento · dove si nasconde la condizione al contorno nel metodo algebrico · diagonalizzare la posizione nella base dell’energia',
   blocchi:[
   {t:'prosa', title:'Il problema di questa tappa non è il conto', tag:'architettura', html:R`
   <p>La via analitica è quella che ogni manuale fa e che il metodo algebrico ha permesso di evitare. Vale farla comunque, per due ragioni che non sono «completezza». La prima è che <b>un esame può chiederla</b>, ed è una delle due o tre volte nel corso in cui si risolve un&rsquo;equazione differenziale per serie e si usa la convergenza come condizione fisica. La seconda è più interessante, e Ballentine la formula come una domanda: <i>«The methods of this section and of the previous section are very different, and yet they lead to precisely the same energy eigenvalue spectrum. It is interesting to inquire why this is so»</i>.</p>
@@ -1148,7 +1177,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 11 · GLI STATI COERENTI: TRE DEFINIZIONI ---------------- */
-{ num:'11', title:'Gli stati coerenti: tre definizioni che sembrano diverse e sono la stessa', meta:'la domanda di Schrodinger del 1926 · lo stato fondamentale spostato nello spazio delle fasi · autovettore destro dell operatore di discesa · lo sviluppo nei livelli, con i coefficienti di Poisson',
+{ num:'11', title:'Gli stati coerenti: tre definizioni che sembrano diverse e sono la stessa', meta:'la domanda di Schrodinger del 1926 · lo stato fondamentale spostato nello spazio delle fasi · autovettore destro dell’operatore di discesa · lo sviluppo nei livelli, con i coefficienti di Poisson',
   blocchi:[
   {t:'prosa', title:'La domanda, e chi se l’è posta per primo', tag:'architettura', html:R`
   <p>La tappa 10 ha lasciato una lacuna precisa: esiste uno stato che si muova come un oscillatore classico <i>senza deformarsi</i>? Sakurai la pone nella forma più diretta — <i>«How can we construct a superposition of energy eigenstates that most closely imitates the classical oscillator? In wave-function language, we want a wave packet that bounces back and forth without spreading in shape»</i> — e dà la risposta per annuncio: <i>«It turns out that a coherent state defined by the eigenvalue equation for the non-Hermitian annihilation operator $a$, $a|\lambda\rangle=\lambda|\lambda\rangle$… does the desired job»</i>.</p>
@@ -1295,7 +1324,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 13 · L'EVOLUZIONE ---------------- */
-{ num:'13', title:'L evoluzione: il pacchetto che oscilla e non si allarga', meta:'uno stato coerente resta coerente, con etichetta ruotata · il valor medio segue la traiettoria classica · la larghezza non cambia, mai · il conto di Schrodinger come lo fa Landau',
+{ num:'13', title:'L’evoluzione: il pacchetto che oscilla e non si allarga', meta:'uno stato coerente resta coerente, con etichetta ruotata · il valor medio segue la traiettoria classica · la larghezza non cambia, mai · il conto di Schrodinger come lo fa Landau',
   blocchi:[
   {t:'prosa', title:'Il risultato, e perché giustifica il nome', tag:'costruzione', html:R`
   <p>Nello schema di Heisenberg l&rsquo;operatore di discesa evolve per sola moltiplicazione per una fase, $a(t)=a(0)e^{-i\omega t}$, come la tappa 10 ha stabilito. Nello schema di Schrödinger la conseguenza è notevole, e Shankar la enuncia dopo averla dimostrata: <i>«It is remarkable that under time evolution the coherent state remains a coherent state, but with a new label. This was one of the reasons one got interested in them in the first place.»</i></p>
@@ -1333,7 +1362,7 @@ CONTROLLO*/
              {f:'Math.pow(Math.PI,-0.5)*Math.exp(-Math.pow(x+3,2))', col:'#ff6b8a', width:2.4, label:'t = π: centro in −3'}],
      xlabel:'x', ylabel:'densità'},
     {kind:'curve', xr:[-4.5,4.5], yr:[-4.5,4.5], height:320, ticks:true,
-     title:'il centro del pacchetto nello spazio delle fasi: l orbita classica',
+     title:'il centro del pacchetto nello spazio delle fasi: l’orbita classica',
      x:'3*Math.cos(t)', y:'-3*Math.sin(t)', tr:[0,6.2832],
      xlabel:'⟨q⟩', ylabel:'⟨p⟩'}],
    leggi:R`<p><b>Che cosa guardare.</b> Le quattro curve di sinistra sono <i>la stessa curva traslata</i>: altezza identica, larghezza identica, solo il centro cambia, e si muove come $3\cos t$ — cioè con l&rsquo;ampiezza e il periodo di un oscillatore classico lasciato andare da fermo a distanza 3. A destra, il centro del pacchetto percorre la circonferenza di raggio 3 nello spazio delle fasi, che è esattamente l&rsquo;orbita classica di energia $9/2$ in queste unità.</p>
@@ -1457,7 +1486,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1466,13 +1495,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1482,7 +1511,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1499,7 +1528,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1518,7 +1547,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1528,12 +1557,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1544,8 +1573,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1554,13 +1583,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1571,7 +1600,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1580,12 +1609,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1626,7 +1655,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

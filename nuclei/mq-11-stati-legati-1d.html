@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -245,6 +274,7 @@ STRUM["matrici-di-pauli"] = {"nome":"Matrici di Pauli","riga":"Sono le tre matri
 STRUM["spazio-di-hilbert"] = {"nome":"Spazio di Hilbert","riga":"E' uno spazio vettoriale complesso con prodotto interno, completo nella norma che ne deriva e separabile, cosicche' ogni stato si scrive come somma numerabile $|\\psi\\rangle=\\sum_n c_n|n\\rangle$ con $c_n=\\langle n|\\psi\\rangle$.","serve":"E' la casa degli stati, e le tre parole della definizione fanno tre lavori diversi. Il prodotto interno da' le ampiezze, e quindi le probabilita'. La completezza garantisce che il limite di una successione di stati sia ancora uno stato: senza, uno sviluppo in serie potrebbe convergere fuori dallo spazio. La separabilita' permette di scrivere un vettore con una lista numerabile di coefficienti, cioe' di fare i conti.","esempio":"La relazione di completezza $\\sum_n|n\\rangle\\langle n|=\\hat 1$ e' lo strumento operativo piu' usato della teoria: infilata dentro un prodotto scalare lo spezza in una somma. La norma diventa $\\langle\\psi|\\psi\\rangle=\\sum_n|c_n|^{2}$, e se lo stato e' normalizzato quella somma vale uno: i moduli quadri dei coefficienti sono probabilita', e sommano a uno per costruzione.","debito":"la costruzione di $L^{2}$ come completamento, la misura di Lebesgue che serve a definirlo e il teorema di Riesz-Fischer stanno nei movimenti di Metodi; qui si usa il risultato.","controllo":[{"tipo":"somma","espr":"(1/2)**n","var":"n","da":"1","a":"oo","vale":"1","ipotesi":{"n":"positive-integer"},"dove":"esempio","appare":"sommano a uno"},{"tipo":"simbolico","dove":"esempio","appare":"\\sum_n|n\\rangle\\langle n|=\\hat 1","perche":"e' la relazione di completezza: i proiettori sugli elementi di una base ortonormale sommano all'identita'. E' la proprieta' che definisce una base completa, non un conto"}],"qui":{},"pieno":null};
 STRUM["derivazione"] = {"nome":"Derivazione (regola di Leibniz)","riga":"Un operatore lineare $D$ su un'algebra che rispetta la regola del prodotto: $D(fg)=f\\,D(g)+g\\,D(f)$. È la proprietà che isola «derivare» fra tutti gli operatori lineari possibili.","serve":"È il modo algebrico di definire la derivata senza limiti, e serve ogni volta che si vuole derivare su un oggetto dove non c'è un rapporto incrementale da fare — su una varietà astratta, su un'algebra di matrici, su un anello di polinomi. La conseguenza operativa più usata è che **una derivazione è determinata dai suoi valori sui generatori**: su $\\mathbb{R}^{n}$ basta sapere quanto vale sulle coordinate $x^{1},\\dots,x^{n}$, e da lì Leibniz e la linearità danno tutto il resto. È il motivo per cui un vettore tangente, definito come derivazione, si scrive sempre come combinazione delle $\\partial/\\partial x^{i}$: non perché lo si sia scelto, ma perché non c'è altro. Un secondo fatto, che si dimostra in due righe e si usa continuamente: la **composizione** di due derivazioni non è una derivazione (compaiono derivate seconde), ma la loro **differenza incrociata** $DE-ED$ lo è, perché i termini secondi si cancellano a coppie.","esempio":"Su $\\mathbb{R}$, l'operatore $d/dx$ verificato sul prodotto $f=x^{2}$ e $g=x^{3}$: la regola dice $x^{2}\\cdot3x^{2}+x^{3}\\cdot2x$, cioè $5x^{4}$, e la derivata diretta di $x^{5}$ dà lo stesso $5x^{4}$. Il conto è banale ed è il punto: Leibniz non aggiunge informazione su $\\mathbb{R}$, dove la derivata si sa già fare. Aggiunge informazione quando è l'unica cosa che si ha — per esempio sull'algebra delle matrici, dove $D(A)=MA-AM$ per una matrice fissata $M$ è una derivazione, e la verifica di Leibniz consiste nello sviluppare $M(AB)-(AB)M$ e riconoscerlo come somma di $A\\,D(B)$ e $D(A)\\,B$, cosa che riesce perché i due termini $AMB$ introdotti dallo sviluppo compaiono con segni opposti e si cancellano.","debito":"che le derivazioni in un punto di una varietà siano esattamente i vettori tangenti è il teorema di gd-06 e non si ripete qui; il caso delle algebre non commutative è citato come esempio e non sviluppato.","controllo":[{"tipo":"uguale","sinistra":"x**2*3*x**2+x**3*2*x","vale":"5*x**4","ipotesi":{"x":"real"},"dove":"esempio","appare":"5x^{4}"},{"tipo":"derivata","espr":"x**5","rispetto":["x"],"vale":"5*x**4","ipotesi":{"x":"real"},"dove":"esempio","appare":"derivata diretta di $x^{5}$"}]};
 STRUM["spettro"] = {"nome":"Spettro di un operatore","riga":"Lo spettro di un operatore e' l'insieme dei possibili esiti di una misura — i suoi autovalori — e puo' essere discreto (autovalori separati, autovettori in $\\mathcal H$), continuo (autovalori che riempiono un intervallo, autovettori non normalizzabili), o misto.","serve":"E' la quantita' che la fisica chiede davvero: scrivere l'hamiltoniana e trovarne lo spettro E' il problema d'esame. La distinzione discreto/continuo non e' tecnica — decide se un autostato e' uno stato preparabile (discreto) o una distribuzione che vive fuori dallo spazio di Hilbert (continuo), come l'onda piana e la delta.","esempio":"Per $\\sigma_z=\\begin{pmatrix}1&0\\\\0&-1\\end{pmatrix}$ lo spettro e' $\\{+1,-1\\}$, discreto, e i due invarianti della matrice lo riassumono senza risolvere l'equazione secolare: la somma degli autovalori e' la traccia, $\\operatorname{tr}\\sigma_z=0$, il loro prodotto e' il determinante, $\\det\\sigma_z=-1$. Per l'operatore posizione lo spettro e' tutta la retta reale, continuo, e gli autovettori sono delte di Dirac.","debito":"la costruzione rigorosa dello spettro continuo (teorema spettrale generalizzato, misura spettrale $E(\\lambda)$ di von Neumann) sta fuori da questo percorso: qui si dichiara che esiste e si lavora coi casi concreti. La separazione fra spettro continuo e spettro residuo non si tratta.","controllo":[{"tipo":"uguale","sinistra":"Matrix([[1,0],[0,-1]]).trace()","vale":"0","dove":"esempio","appare":"\\operatorname{tr}\\sigma_z=0"},{"tipo":"uguale","sinistra":"Matrix([[1,0],[0,-1]]).det()","vale":"-1","dove":"esempio","appare":"\\det\\sigma_z=-1"}],"qui":{},"pieno":null};
+STRUM["trasformata-di-fourier"] = {"nome":"Trasformata di Fourier","riga":"L'operazione $\\hat f(k)=\\int f(x)\\,e^{-ikx}\\,dx$, che riscrive una funzione come sovrapposizione di onde piane e manda la derivata in una moltiplicazione per $ik$.","serve":"È lo strumento che rende ALGEBRICA un'equazione differenziale lineare a coefficienti costanti: con $\\partial_x$ che diventa $ik$, un'equazione differenziale in $x$ diventa un'equazione algebrica in $k$, si risolve, e si antitrasforma. Le due cose da non perdere sono la convenzione dei $2\\pi$, che cambia da testo a testo e va dichiarata una volta, e Plancherel, che dice che la trasformata conserva la norma $L^{2}$ — in fisica, l'energia.","esempio":"La gaussiana $f(x)=e^{-x^{2}/2}$ ha trasformata $\\int_{-\\infty}^{+\\infty}e^{-x^{2}/2}e^{-ikx}\\,dx=\\sqrt{2\\pi}\\,e^{-k^{2}/2}$: ancora una gaussiana, tanto più larga quanto l'originale è stretta. È il caso in cui si vede meglio il principio di indeterminazione come fatto puramente matematico.","pieno":{"file":"15-distribuzioni.html","tappa":"02","come":"le proprietà, la derivata che diventa un prodotto e Plancherel, nel nucleo delle distribuzioni"},"qui":{"elettromagnetismo":{"serve":"Serve appena si scrive un'onda generica invece di una monocromatica: ogni soluzione delle equazioni di Maxwell nel vuoto è una sovrapposizione di onde piane $e^{i(\\mathbf k\\cdot\\mathbf x-\\omega t)}$, e la trasformata è il modo di scomporla. Su ciascuna componente l'equazione delle onde si riduce alla relazione di dispersione, e la propagazione diventa un far girare fasi: ogni modo viaggia da solo, e nel vuoto tutti alla stessa velocità — per questo un impulso non si deforma.","esempio":"La sostituzione $\\partial_x\\to ik$ e $\\partial_t\\to-i\\omega$ manda le derivate seconde in $(ik)^{2}=-k^{2}$ e $(-i\\omega)^{2}=-\\omega^{2}$: l'equazione delle onde diventa $\\omega^{2}=c^{2}k^{2}$, cioè un'equazione di secondo grado al posto di una differenziale, e la sua radice positiva $\\omega=ck$ è la relazione di dispersione del vuoto."}},"controllo":[{"tipo":"integrale","espr":"exp(-x**2/2)*exp(-I*k*x)","var":"x","da":"-oo","a":"oo","vale":"sqrt(2*pi)*exp(-k**2/2)","ipotesi":{"k":"real"},"dove":"esempio","appare":"\\sqrt{2\\pi}\\,e^{-k^{2}/2}"},{"tipo":"uguale","sinistra":"(I*k)**2","vale":"-k**2","ipotesi":{"k":"real"},"dove":"qui.elettromagnetismo.esempio","appare":"-k^{2}"},{"tipo":"uguale","sinistra":"(-I*w)**2","vale":"-w**2","ipotesi":{"w":"real"},"dove":"qui.elettromagnetismo.esempio","appare":"-\\omega^{2}"},{"tipo":"uguale","sinistra":"(c*k)**2","vale":"c**2*k**2","dove":"qui.elettromagnetismo.esempio","appare":"c^{2}k^{2}"}]};
 
 function schedaHTML(s){
   var q = (s.qui && s.qui[CORSO]) || s;
@@ -273,7 +303,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -498,12 +528,12 @@ CONTROLLO*/
    {q:R`Se il potenziale contiene una delta di Dirac, $V(x)=-\alpha\,\delta(x)$, quale delle due condizioni di raccordo sopravvive?`,
     a:R`Sopravvive la continuità di $\psi$, <b>non</b> quella di $\psi'$ — e il salto della derivata si calcola con lo stesso integrale di questa tappa, che ora però <i>non</i> tende a zero: $\int_{-\varepsilon}^{+\varepsilon}(-\alpha\delta(x))\psi(x)dx=-\alpha\psi(0)$ indipendentemente da $\varepsilon$. Quindi $\psi'(0^{+})-\psi'(0^{-})=-\dfrac{2m\alpha}{\hbar^{2}}\psi(0)$. È lo stesso meccanismo della barriera infinita: la delta non è limitata, l&rsquo;ipotesi del teorema cade, e il salto resta. <i>La lezione generale è che la condizione di raccordo si ricava, non si ricorda</i>: si integra l&rsquo;equazione attraverso la singolarità e si guarda quanto resta.`},
    {q:R`Nel segmento, $\psi$ è continua in $x=0$ ma $\psi'$ salta. L&rsquo;equazione di Schrödinger è dunque violata in quel punto?`,
-    a:R`No, ed è il punto delicato: l&rsquo;equazione <b>non è imposta</b> nel punto di discontinuità infinita, perché lì non ha senso — $V$ non è una funzione a valori finiti. La si impone separatamente in ciascuna regione dove $V$ è finito, e nel punto di confine si impongono le condizioni di raccordo che sopravvivono al limite. Detto in modo operativo: il problema del segmento non è «risolvere l&rsquo;equazione su tutto $\mathbb R$», è «risolverla su $(0,a)$ con $\psi(0)=\psi(a)=0$», e Picasso lo dichiara come regola generale — quelle condizioni <i>«vanno imposte tutte le volte che si vogliono trovare autofunzioni di $H$ quando $V_0=\infty$ per $|x|>a$, <b>e qualunque sia la forma di $V(x)$</b> per $|x|<a$»</i>. La parete infinita non è un pezzo del problema: è la sua frontiera.`}
+    a:R`No, ed è il punto delicato: l&rsquo;equazione <b>non è imposta</b> nel punto di discontinuità infinita, perché lì non ha senso — $V$ non è una funzione a valori finiti. La si impone separatamente in ciascuna regione dove $V$ è finito, e nel punto di confine si impongono le condizioni di raccordo che sopravvivono al limite. Detto in modo operativo: il problema del segmento non è «risolvere l&rsquo;equazione su tutto $\mathbb R$», è «risolverla su $(0,a)$ con $\psi(0)=\psi(a)=0$», e Picasso lo dichiara come regola generale — quelle condizioni <i>«vanno imposte tutte le volte che si vogliono trovare autofunzioni di $H$ quando $V_0=\infty$ per $|x|>a$, <b>e qualunque sia la forma di $V(x)$</b> per $|x|\lt a$»</i>. La parete infinita non è un pezzo del problema: è la sua frontiera.`}
   ]}
 ]},
 
 /* ---------------- 02 · REALI E A PARITA' DEFINITA ---------------- */
-{ num:'02', title:'Tre riduzioni gratuite: energia reale, autofunzioni reali, parità definita', meta:'perché si può lavorare in campo reale · l operatore di inversione spaziale costruito per intero · parità come autovalore · la completezza di pari e dispari',
+{ num:'02', title:'Tre riduzioni gratuite: energia reale, autofunzioni reali, parità definita', meta:'perché si può lavorare in campo reale · l’operatore di inversione spaziale costruito per intero · parità come autovalore · la completezza di pari e dispari',
   blocchi:[
   {t:'prosa', title:'Perché conviene spendere una tappa su questo', tag:'costruzione', html:R`
   <p>Prima di risolvere qualunque cosa conviene ridurre lo spazio in cui si cerca. Le tre riduzioni di questa tappa sono quelle che Griffiths mette, non per caso, come <i>primo problema</i> del capitolo: <i>«Prove the following three theorems: (a) for normalizable solutions, the separation constant $E$ must be real; (b) the time-independent wave function $\psi(x)$ can always be taken to be real; (c) if $V(x)$ is an even function then $\psi(x)$ can always be taken to be either even or odd»</i>. Sono tre, e insieme dicono che il problema unidimensionale si può sempre impostare <b>in campo reale e in uno dei due settori di parità</b>, cioè con metà delle incognite.</p>
@@ -548,7 +578,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 03 · IL TEOREMA DI DEGENERAZIONE ---------------- */
-{ num:'03', title:'Il teorema di degenerazione: tre commutatori, e perché un livello deve essere degenere', meta:'l enunciato algebrico e la dimostrazione in tre righe · un modello minimo 2x2 verificabile a mano · il caso libero ritrovato per due strade',
+{ num:'03', title:'Il teorema di degenerazione: tre commutatori, e perché un livello deve essere degenere', meta:'l’enunciato algebrico e la dimostrazione in tre righe · un modello minimo 2x2 verificabile a mano · il caso libero ritrovato per due strade',
   blocchi:[
   {t:'prosa', title:'Il problema: dire qualcosa sulla degenerazione senza conoscere lo spettro', tag:'costruzione', html:R`
   <p>Nella maggior parte dei problemi reali gli autovalori di un&rsquo;osservabile non si sanno calcolare. Picasso apre il paragrafo dichiarando che è questa la situazione normale, e che esistono comunque argomenti generali: <i>«in molti casi non è possibile determinare gli autovalori di un&rsquo;osservabile; ciò nonostante esistono argomenti generali che permettono di ottenere informazioni sul grado di degenerazione degli autovalori dell&rsquo;osservabile in questione»</i>, e annuncia dove li userà — <i>«avremo più volte l&rsquo;occasione di apprezzare l&rsquo;importanza di queste informazioni quando applicheremo la teoria svolta allo studio della struttura atomica e alla spettroscopia atomica»</i>. Il teorema che segue non costa niente da dimostrare ed è ciò che, in un atomo, dice <i>a priori</i> quanti stati stanno in un livello.</p>`},
@@ -593,7 +623,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 04 · LA LETTURA DELLA CURVATURA ---------------- */
-{ num:'04', title:'La lettura della curvatura: regioni di tipo I e II, e che forma ha una soluzione prima di averla calcolata', meta:'il segno di psi-secondo diviso psi · concavità verso l asse o lontano · punti di inversione e flessi · gli zeri sono semplici',
+{ num:'04', title:'La lettura della curvatura: regioni di tipo I e II, e che forma ha una soluzione prima di averla calcolata', meta:'il segno di psi-secondo diviso psi · concavità verso l’asse o lontano · punti di inversione e flessi · gli zeri sono semplici',
   blocchi:[
   {t:'prosa', title:'Il problema: un’equazione del secondo ordine dice la curvatura', tag:'costruzione', html:R`
   <p>L&rsquo;equazione di Schrödinger stazionaria, scritta nella forma della tappa 01, non dà $\psi$: dà la sua <b>curvatura</b>, punto per punto, in funzione del valore di $\psi$ lì. Dividendo per $\psi$,</p>
@@ -602,7 +632,7 @@ CONTROLLO*/
   {t:'reveal', title:'Le due regioni, e cosa fa la funzione in ciascuna', tag:'costruzione', steps:[
    {label:'La partizione dell’asse', body:R`
    <p>Fissato un valore reale di $E$ — <b>non necessariamente un autovalore</b>, e questo è il punto metodologico: si discute la forma delle soluzioni per un $E$ qualunque, e solo dopo si vede per quali $E$ la soluzione è accettabile — l&rsquo;asse delle $x$ si divide in due specie di regioni:</p>
-   <p><b>regioni di tipo I</b>, dove $V(x)<E$, cioè dove l&rsquo;energia cinetica classica sarebbe positiva; <b>regioni di tipo II</b>, dove $V(x)>E$, classicamente inaccessibili. I punti di confine, dove $V(x)=E$, sono i <b>punti di inversione</b>, perché classicamente là il moto si inverte.</p>
+   <p><b>regioni di tipo I</b>, dove $V(x)\lt E$, cioè dove l&rsquo;energia cinetica classica sarebbe positiva; <b>regioni di tipo II</b>, dove $V(x)>E$, classicamente inaccessibili. I punti di confine, dove $V(x)=E$, sono i <b>punti di inversione</b>, perché classicamente là il moto si inverte.</p>
    <p>Dall&rsquo;equazione segue immediatamente il segno del rapporto $\psi''/\psi$: <b>negativo nelle regioni di tipo I, positivo nelle regioni di tipo II.</b> Tutto il resto di questa tappa è la lettura geometrica di questa riga.</p>`},
    {label:'Nel tipo I la funzione oscilla', body:R`
    <p>Il valore di $\psi''$ misura la concavità del grafico: se $\psi''>0$ la concavità è verso l&rsquo;alto, se $\psi''<0$ verso il basso. Nelle regioni di tipo I il rapporto $\psi''/\psi$ è negativo, dunque dove $\psi>0$ si ha $\psi''<0$ (concavità verso il basso) e dove $\psi<0$ si ha $\psi''>0$ (verso l&rsquo;alto). In entrambi i casi <b>la concavità è rivolta verso l&rsquo;asse</b>: la funzione viene continuamente richiamata verso lo zero, lo attraversa, viene richiamata di nuovo. <i>Questo è il comportamento oscillante</i>, e si verifica sul caso esplicito di una regione di tipo I con $V=0$, sul seno $\sin(n\pi x/a)$ che la tappa 09 troverà come autofunzione del segmento $(0,a)$:</p>
@@ -647,13 +677,13 @@ CONTROLLO*/
   <p>Si consideri il caso in cui $V(x)\to+\infty$ per $x\to\pm\infty$: il potenziale confina da entrambi i lati, e qualunque $E$ si scelga le regioni esterne sono di tipo II. La prima domanda è quale sia l&rsquo;intervallo di energie in cui vale la pena cercare, e la risposta — <b>$E>V_{\rm min}$</b> — si ottiene in due modi che non si somigliano per niente, uno geometrico e uno variazionale. Che diano lo stesso risultato è un controllo, non una ridondanza: <i>il primo usa l&rsquo;equazione differenziale, il secondo non la usa affatto</i>.</p>`},
   {t:'reveal', title:'Prima dimostrazione: geometrica, con la tangente', tag:'costruzione', steps:[
    {label:'L’argomento di Picasso', body:R`
-   <p>Si supponga $E<V_{\rm min}$. Allora <b>tutto</b> l&rsquo;asse è una regione di tipo II. Si prenda un punto $x_0$ in cui $\psi\neq0$, e si assuma $\psi(x_0)>0$ (se fosse negativa si cambia segno a $\psi$, lecito perché l&rsquo;equazione è omogenea). Si tracci la tangente al grafico in $x_0$.</p>
+   <p>Si supponga $E\lt V_{\rm min}$. Allora <b>tutto</b> l&rsquo;asse è una regione di tipo II. Si prenda un punto $x_0$ in cui $\psi\neq0$, e si assuma $\psi(x_0)>0$ (se fosse negativa si cambia segno a $\psi$, lecito perché l&rsquo;equazione è omogenea). Si tracci la tangente al grafico in $x_0$.</p>
    <p>Siccome siamo in regione di tipo II e $\psi>0$, la concavità è rivolta verso l&rsquo;alto <i>per sempre</i>, dunque il grafico sta sempre al di sopra della sua tangente. Due casi:</p>
    <p>— se $\psi'(x_0)\ge0$, allora andando verso destra $\psi$ sta sopra una retta non decrescente e la concavità continua ad aumentarla: $\psi\to+\infty$ per $x\to+\infty$;</p>
    <p>— se $\psi'(x_0)<0$, lo stesso argomento verso <i>sinistra</i> dà $\psi\to+\infty$ per $x\to-\infty$.</p>
-   <p><b>In nessun caso $\psi$ è accettabile</b>, e Picasso chiude così: <i>«in nessun caso $\psi(x)$ è accettabile»</i>. Non esiste nessuna soluzione normalizzabile, né limitata, con $E<V_{\rm min}$.</p>`},
+   <p><b>In nessun caso $\psi$ è accettabile</b>, e Picasso chiude così: <i>«in nessun caso $\psi(x)$ è accettabile»</i>. Non esiste nessuna soluzione normalizzabile, né limitata, con $E\lt V_{\rm min}$.</p>`},
    {label:'Perché l’argomento è più forte di quanto sembri', body:R`
-   <p>Non si è usata nessuna proprietà del potenziale oltre a $V>E$ dappertutto: non la continuità, non la monotonia, non la forma. <b>La conclusione vale per qualunque $V$</b>, e questo è il motivo per cui Griffiths la propone come problema generale e non come osservazione su un caso: <i>«show that $E$ must exceed the minimum value of $V(x)$, for every normalizable solution to the time-independent Schrödinger equation»</i>, con il suggerimento che è esattamente l&rsquo;argomento qui sopra — <i>«if $E<V_{\rm min}$, then $\psi$ and its second derivative always have the same sign — argue that such a function cannot be normalized»</i>. Griffiths chiede anche l&rsquo;analogo classico, e vale dirlo: classicamente $E<V_{\rm min}$ significherebbe energia cinetica negativa, cioè impulso immaginario. <i>Il risultato quantistico è lo stesso del classico, per una ragione completamente diversa</i> — là è l&rsquo;impossibilità di una velocità immaginaria, qui è l&rsquo;impossibilità di normalizzare.</p>`}
+   <p>Non si è usata nessuna proprietà del potenziale oltre a $V>E$ dappertutto: non la continuità, non la monotonia, non la forma. <b>La conclusione vale per qualunque $V$</b>, e questo è il motivo per cui Griffiths la propone come problema generale e non come osservazione su un caso: <i>«show that $E$ must exceed the minimum value of $V(x)$, for every normalizable solution to the time-independent Schrödinger equation»</i>, con il suggerimento che è esattamente l&rsquo;argomento qui sopra — <i>«if $E\lt V_{\rm min}$, then $\psi$ and its second derivative always have the same sign — argue that such a function cannot be normalized»</i>. Griffiths chiede anche l&rsquo;analogo classico, e vale dirlo: classicamente $E\lt V_{\rm min}$ significherebbe energia cinetica negativa, cioè impulso immaginario. <i>Il risultato quantistico è lo stesso del classico, per una ragione completamente diversa</i> — là è l&rsquo;impossibilità di una velocità immaginaria, qui è l&rsquo;impossibilità di normalizzare.</p>`}
   ]},
   {t:'reveal', title:'Seconda dimostrazione: variazionale, senza toccare l’equazione', tag:'costruzione', steps:[
    {label:'Il valor medio dell’hamiltoniana', body:R`
@@ -672,11 +702,11 @@ CONTROLLO*/
    $$\psi_1=\sqrt{2/a}\sin(\pi x/a)$$
    e il valor medio dell&rsquo;energia cinetica si ottiene per parti, come integrale del quadrato della derivata:</p>
    $$\langle T\rangle=\int_{0}^{a}\frac{\hbar^{2}}{2m}\big|\psi_1'(x)\big|^{2}dx=\frac{\pi^{2}\hbar^{2}}{2ma^{2}}.$$
-   <p>Siccome $V=0$ dentro la buca, $\langle V\rangle=0$ e dunque $\langle H\rangle=\langle T\rangle$: il risultato coincide con l&rsquo;autovalore $E_1$ che la tappa 09 ricaverà in modo indipendente, risolvendo l&rsquo;equazione. <b>Che i due conti coincidano verifica entrambi</b>: il primo passa per un integrale, il secondo per una derivata seconda, e un errore in uno dei due si vedrebbe come discrepanza. E $V_{\rm min}=0<E_1$, come il teorema impone.</p>`}
+   <p>Siccome $V=0$ dentro la buca, $\langle V\rangle=0$ e dunque $\langle H\rangle=\langle T\rangle$: il risultato coincide con l&rsquo;autovalore $E_1$ che la tappa 09 ricaverà in modo indipendente, risolvendo l&rsquo;equazione. <b>Che i due conti coincidano verifica entrambi</b>: il primo passa per un integrale, il secondo per una derivata seconda, e un errore in uno dei due si vedrebbe come discrepanza. E $V_{\rm min}=0\lt E_1$, come il teorema impone.</p>`}
   ]},
   {t:'reveal', title:'Il meccanismo della quantizzazione: un problema di tiro', tag:'costruzione', steps:[
    {label:'Che cosa si può scegliere, e che cosa no', body:R`
-   <p>Sia ora $E>V_{\rm min}$. Allora esistono due punti $x_1<x_2$ tali che le regioni $x<x_1$ e $x>x_2$ sono di tipo II e in mezzo c&rsquo;è almeno una regione di tipo I. La domanda è: perché solo alcuni valori di $E$ danno una soluzione accettabile?</p>
+   <p>Sia ora $E>V_{\rm min}$. Allora esistono due punti $x_1\lt x_2$ tali che le regioni $x\lt x_1$ e $x>x_2$ sono di tipo II e in mezzo c&rsquo;è almeno una regione di tipo I. La domanda è: perché solo alcuni valori di $E$ danno una soluzione accettabile?</p>
    <p>Si parta da un punto $x_0$ nella regione II di sinistra. L&rsquo;equazione è del secondo ordine, dunque la soluzione è determinata da due dati: $\psi(x_0)$ e $\psi'(x_0)$. Il primo si può fissare a piacere, per omogeneità — moltiplicare $\psi$ per una costante dà ancora una soluzione — e si prenda $\psi(x_0)>0$. <b>Resta un solo parametro libero, $\psi'(x_0)$</b>, e con esso si deve centrare un bersaglio.</p>`},
    {label:'Il primo tiro: far decadere a sinistra', body:R`
    <p>Guardando verso $x\to-\infty$, in regione di tipo II, il comportamento dipende dal valore di $\psi'(x_0)$:</p>
@@ -709,7 +739,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 06 · IL TEOREMA DI OSCILLAZIONE ---------------- */
-{ num:'06', title:'Il teorema di oscillazione: lo stato fondamentale non ha nodi, l’n-esimo ne ha n', meta:'l argomento qualitativo dalla curvatura · la dimostrazione via ortogonalità per il primo eccitato · l enunciato generale e chi non lo dimostra · tre convenzioni di indice',
+{ num:'06', title:'Il teorema di oscillazione: lo stato fondamentale non ha nodi, l’n-esimo ne ha n', meta:'l’argomento qualitativo dalla curvatura · la dimostrazione via ortogonalità per il primo eccitato · l’enunciato generale e chi non lo dimostra · tre convenzioni di indice',
   blocchi:[
   {t:'prosa', title:'Da dove viene l’idea', tag:'costruzione', html:R`
   <p>Il problema di tiro della tappa 05 ha già suggerito il fatto: aumentando $E$ aumenta la curvatura nella regione di tipo I, dunque la funzione oscilla più in fretta, dunque attraversa l&rsquo;asse più volte. Picasso lo deduce proprio così: <i>«aumentando l&rsquo;energia... soprattutto aumenta la curvatura di $\psi(x)$ nella regione fra $x_1$ e $x_2$, per cui $\psi(x)$ in questa regione può compiere più oscillazioni»</i>, e l&rsquo;autofunzione fondamentale <i>«non si annulla mai al finito, cioè non ha nodi»</i>.</p>
@@ -720,7 +750,7 @@ CONTROLLO*/
    $$\int_{0}^{a}\psi_1(x)\psi_2(x)\,dx=0.$$
    <p>— qui scritta senza coniugati, perché la tappa 02 ha mostrato che si possono prendere funzioni reali, ed esibita su un caso concreto, le prime due autofunzioni del segmento, che la tappa 09 numera da uno: lì il fondamentale è $\psi_1$ e il primo eccitato $\psi_2$. <b>Se $\psi_0$ ha segno definito e l&rsquo;integrale del prodotto è nullo, allora $\psi_1$ non può avere segno definito</b>: l&rsquo;integrale di un prodotto fra una funzione positiva e una funzione di segno costante sarebbe diverso da zero. Dunque $\psi_1$ cambia segno, dunque ha almeno un nodo. Picasso lo chiude in una riga: <i>«siccome $\psi_0(x)$ ha un segno definito, l&rsquo;integrale può essere nullo solo se $\psi_1(x)$ non ha un segno definito»</i>.</p>`},
    {label:'Che cosa resta non dimostrato, e chi lo dichiara', body:R`
-   <p>L&rsquo;argomento dà «almeno un nodo», non «esattamente uno», e non si estende per induzione senza lavoro. L&rsquo;enunciato completo è il <b>teorema di oscillazione</b>: se $E_0<E_1<\dots<E_n<\dots$ sono gli autovalori discreti ordinati e $\psi_0,\psi_1,\dots$ le corrispondenti autofunzioni, allora $\psi_0$ non ha nodi, $\psi_1$ ne ha uno, e in generale $\psi_n$ ne ha $n$ (contati all&rsquo;interno del dominio).</p>
+   <p>L&rsquo;argomento dà «almeno un nodo», non «esattamente uno», e non si estende per induzione senza lavoro. L&rsquo;enunciato completo è il <b>teorema di oscillazione</b>: se $E_0\lt E_1<\dots\lt E_n<\dots$ sono gli autovalori discreti ordinati e $\psi_0,\psi_1,\dots$ le corrispondenti autofunzioni, allora $\psi_0$ non ha nodi, $\psi_1$ ne ha uno, e in generale $\psi_n$ ne ha $n$ (contati all&rsquo;interno del dominio).</p>
    <p><b>Picasso lo enuncia e dichiara di non dimostrarlo</b> — <i>«la validità di questo teorema, che non dimostriamo, è generale»</i> — e aggiunge due precisazioni che valgono più di molte dimostrazioni: la generalità non è ristretta al caso in cui $V$ abbia un solo minimo; e <i>«se $H$ possiede sia autovalori discreti che continui il teorema di oscillazione si applica però soltanto alle autofunzioni corrispondenti agli autovalori discreti»</i>. Nello stesso punto dichiara anche l&rsquo;ipotesi nascosta: <i>«è implicito nella formulazione di questo teorema che gli autovalori propri della hamiltoniana sono non degeneri, come dimostreremo fra poco»</i> — cioè il teorema di oscillazione <b>poggia</b> su quello della tappa 07, e non viceversa.</p>
    <p>Landau lo enuncia nella stessa forma e con lo stesso silenzio sulla dimostrazione, chiamandolo <i>«teorema delle oscillazioni»</i>, e dichiarando l&rsquo;ipotesi sul potenziale che Picasso lascia implicita: <i>«partiamo dal presupposto che, per $x\to\pm\infty$, la funzione $U(x)$ tenda a dei limiti finiti (ma non si richiede che sia monotona)»</i>. <b>Quell&rsquo;ipotesi è esattamente ciò che la tappa 11 romperà</b>, ed è la ragione per cui vale la pena averla letta qui invece di darla per scontata.</p>`},
    {label:'Tre convenzioni di indice, e un errore d’esame', body:R`
@@ -754,7 +784,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 07 · IL TEOREMA DI NON DEGENERAZIONE ---------------- */
-{ num:'07', title:'Il teorema di non degenerazione, dimostrato: il wronskiano, e perché basta un solo lato', meta:'la dimostrazione per intero · la costante del wronskiano e dove si annulla · l affinamento che salva lo spettro continuo · parità obbligata e alternanza',
+{ num:'07', title:'Il teorema di non degenerazione, dimostrato: il wronskiano, e perché basta un solo lato', meta:'la dimostrazione per intero · la costante del wronskiano e dove si annulla · l’affinamento che salva lo spettro continuo · parità obbligata e alternanza',
   blocchi:[
   {t:'prosa', title:'L’enunciato, e perché è questo il cuore del movimento', tag:'costruzione', html:R`
   <p><b>Teorema di non degenerazione.</b> Per ogni sistema unidimensionale, gli autovalori <i>discreti</i> della hamiltoniana sono non degeneri.</p>
@@ -822,7 +852,7 @@ CONTROLLO*/
    <tr><td>II</td><td>I &nbsp;(oppure I, II)</td><td>continuo</td><td>non degenere</td></tr>
    <tr><td>I</td><td>I</td><td>continuo</td><td>doppiamente degenere</td></tr>
    </tbody></table>
-   <p>La prima e la seconda riga si distinguono per l&rsquo;esistenza, in mezzo, di almeno una regione di tipo I: se tutto l&rsquo;asse è di tipo II non c&rsquo;è nulla ($E<V_{\rm min}$, tappa 05); se c&rsquo;è una regione di tipo I in mezzo e due di tipo II ai lati, si è nel caso degli stati legati.</p>`},
+   <p>La prima e la seconda riga si distinguono per l&rsquo;esistenza, in mezzo, di almeno una regione di tipo I: se tutto l&rsquo;asse è di tipo II non c&rsquo;è nulla ($E\lt V_{\rm min}$, tappa 05); se c&rsquo;è una regione di tipo I in mezzo e due di tipo II ai lati, si è nel caso degli stati legati.</p>`},
    {label:'Riga 2: due decadimenti, dunque discreto e non degenere', body:R`
    <p>Entrambe le regioni esterne sono di tipo II: la soluzione deve decadere ai due estremi. La tappa 05 ha mostrato che questo si può fare solo per valori isolati di $E$ — <b>spettro discreto</b> — e la tappa 07 che allora il wronskiano si annulla — <b>non degenere</b>. È il caso di tutti gli stati legati di questo movimento: il segmento e la buca finita sotto il bordo, e lo sarà dell&rsquo;oscillatore armonico.</p>
    <p>Nel caso particolare in cui $V\to+\infty$ da entrambi i lati, questa è la <i>sola</i> riga possibile, per qualunque $E$: lo spettro è interamente discreto e, per l&rsquo;argomento di completezza della tappa 05, infinito.</p>`},
@@ -830,7 +860,7 @@ CONTROLLO*/
    <p>Un potenziale che cresce senza limite per $x\to-\infty$ e tende a zero a $+\infty$, con $E>0$: a sinistra regione di tipo II, a destra di tipo I. Ora <b>non c&rsquo;è nessun bersaglio a destra</b>: la soluzione generale asintotica a destra è una combinazione di onde piane, e <i>ogni</i> combinazione resta limitata. Picasso lo dice con enfasi: <i>«contrariamente ai casi precedentemente discussi, non c&rsquo;è più il problema di trovare una soluzione che si comporti "bene" anche per $x\to+\infty$: nessuna $\psi(x)$ tende a zero per $x\to+\infty$, ma tutte le soluzioni restano limitate»</i>. Dunque <b>ogni $E>0$ è autovalore improprio: lo spettro è continuo.</b></p>
    <p>E la degenerazione? Qui serve l&rsquo;affinamento della tappa 07: le soluzioni accettabili <i>svaniscono</i> a $-\infty$, cioè da un lato — e tanto basta per annullare il wronskiano. Dunque <b>non degenere</b>, e Picasso lo argomenta anche in modo diretto: <i>«si capisce che è possibile per ogni $E$ trovare una soluzione della (7.11) che tende a zero per $x\to-\infty$, ma non più di una, a meno di un fattore»</i>. Landau dà la stessa cosa scrivendo le due forme asintotiche: a destra <i>«soluzioni del tipo onda piana stazionaria»</i> con
    $$k=\sqrt{2mE}/\hbar,$$
-   a sinistra <i>«la soluzione non tendente all&rsquo;infinito»</i> — una sola delle due esponenziali — e commenta che <i>«la funzione d&rsquo;onda diminuisce esponenzialmente all&rsquo;interno della regione dove $E<U$»</i>.</p>`},
+   a sinistra <i>«la soluzione non tendente all&rsquo;infinito»</i> — una sola delle due esponenziali — e commenta che <i>«la funzione d&rsquo;onda diminuisce esponenzialmente all&rsquo;interno della regione dove $E\lt U$»</i>.</p>`},
    {label:'Riga 4: nessun vincolo, dunque doppiamente degenere', body:R`
    <p>Un potenziale che tende a limiti finiti $V_1$ e $V_2$ ai due estremi, con $E>\max(V_1,V_2)$: entrambe le regioni esterne sono di tipo I. Ora le soluzioni asintotiche sono combinazioni di onde piane da <i>entrambi</i> i lati, e si verifica che ciascuna di esse risolve l&rsquo;equazione asintotica:</p>
    $$-\frac{\hbar^{2}}{2m}\frac{d^{2}}{dx^{2}}e^{-ik'x}+V_{2}e^{-ik'x}=\Big(V_{2}+\frac{\hbar^{2}k'^{2}}{2m}\Big)e^{-ik'x}$$
@@ -844,7 +874,7 @@ CONTROLLO*/
   ]},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Una buca rettangolare finita ha, al variare di $E$, quali righe della tabella?`,
-    a:R`<b>Due</b>, e il confine è il bordo della buca. Per $0<E<V_0$ (misurando l&rsquo;energia dal fondo, come fa Picasso) le due regioni esterne sono di tipo II: riga 2, spettro discreto e non degenere, in numero finito. Per $E>V_0$ entrambe le regioni esterne diventano di tipo I: riga 4, spettro continuo e doppiamente degenere. <i>Lo stesso potenziale porta due righe diverse della tabella in due intervalli di energia diversi</i>, e questo è esattamente ciò che il programma chiede quando dice «buca rettangolare di potenziale, spettro discreto <b>e spettro continuo</b>»: non sono due problemi, è un problema con due regimi, e la tabella dice quale vale dove.`},
+    a:R`<b>Due</b>, e il confine è il bordo della buca. Per $0\lt E\lt V_0$ (misurando l&rsquo;energia dal fondo, come fa Picasso) le due regioni esterne sono di tipo II: riga 2, spettro discreto e non degenere, in numero finito. Per $E>V_0$ entrambe le regioni esterne diventano di tipo I: riga 4, spettro continuo e doppiamente degenere. <i>Lo stesso potenziale porta due righe diverse della tabella in due intervalli di energia diversi</i>, e questo è esattamente ciò che il programma chiede quando dice «buca rettangolare di potenziale, spettro discreto <b>e spettro continuo</b>»: non sono due problemi, è un problema con due regimi, e la tabella dice quale vale dove.`},
    {q:R`La tabella si basa sul tipo di regione all&rsquo;infinito. Che ipotesi sta usando sul potenziale, e non dice?`,
     a:R`Sta usando che <b>$V(x)$ tenda a un limite</b> (finito o infinito) per $x\to\pm\infty$, in modo che «il tipo di regione all&rsquo;infinito» sia una cosa ben definita. Landau la dichiara esplicitamente quando enuncia il teorema di oscillazione — <i>«partiamo dal presupposto che, per $x\to\pm\infty$, la funzione $U(x)$ tenda a dei limiti finiti»</i> — e Picasso la nomina solo in negativo, escludendo il caso periodico. <i>Un potenziale che oscilla all&rsquo;infinito senza tendere a niente, e senza essere periodico, non è coperto da nessuna riga</i>, e la tappa 11 mostra che in quel caso succede qualcosa che la tabella non prevede: un autovalore discreto dentro il continuo. <b>L&rsquo;ipotesi tacita non è una pignoleria: è il luogo dove la classificazione si rompe.</b>`}
   ]}
@@ -855,7 +885,7 @@ CONTROLLO*/
   blocchi:[
   {t:'prosa', title:'Il problema, e perché si risolve in dieci righe', tag:'costruzione', html:R`
   <p>È il caso più semplice della riga 2 della tabella, e tutto ciò che le tappe precedenti hanno stabilito si applica senza modifiche: lo spettro sarà discreto, infinito, non degenere, con parità alternate rispetto al centro e con $\psi_n$ dotata di $n-1$ nodi interni. <b>Non c&rsquo;è niente da scoprire; c&rsquo;è da calcolare.</b> Picasso dichiara proprio questo quando sceglie di non ricavarlo come limite della buca finita: <i>«potremmo partire dal caso già discusso in cui $V_0$ è finito e poi passare al limite $V_0\to\infty$, però è più istruttivo trattare il problema ex novo»</i>.</p>
-  <p>Il potenziale è nullo in $(0,a)$ e infinito fuori, e la condizione al contorno è quella che la tappa 01 ha giustificato: <b>$\psi$ continua, dunque nulla agli estremi, e nessuna condizione sulla derivata.</b> Picasso la enuncia come regola generale, e vale ripetere la parte che si dimentica: quelle condizioni <i>«vanno imposte tutte le volte che si vogliono trovare autofunzioni di $H$ quando $V_0=\infty$ per $|x|>a$, e qualunque sia la forma di $V(x)$ per $|x|<a$»</i> — anche, per esempio, per un oscillatore armonico confinato in una scatola. La parete infinita non è parte del potenziale da risolvere: è il bordo del dominio.</p>`},
+  <p>Il potenziale è nullo in $(0,a)$ e infinito fuori, e la condizione al contorno è quella che la tappa 01 ha giustificato: <b>$\psi$ continua, dunque nulla agli estremi, e nessuna condizione sulla derivata.</b> Picasso la enuncia come regola generale, e vale ripetere la parte che si dimentica: quelle condizioni <i>«vanno imposte tutte le volte che si vogliono trovare autofunzioni di $H$ quando $V_0=\infty$ per $|x|>a$, e qualunque sia la forma di $V(x)$ per $|x|\lt a$»</i> — anche, per esempio, per un oscillatore armonico confinato in una scatola. La parete infinita non è parte del potenziale da risolvere: è il bordo del dominio.</p>`},
   {t:'reveal', title:'Autovalori e autofunzioni', tag:'costruzione', steps:[
    {label:'La soluzione generale e le due condizioni', body:R`
    <p>Dentro il segmento $V=0$, dunque</p>
@@ -875,7 +905,7 @@ CONTROLLO*/
    <p>e lo stesso valore serve per tutti i livelli, $A_{n}=\sqrt{2/a}\quad\forall\,n$, perché l&rsquo;integrale generale vale</p>
    $$\int_{0}^{a}\frac{2}{a}\sin^{2}\Big(\frac{n\pi x}{a}\Big)dx=1\quad\forall\,n\text{ intero}$$
    <p>— la media di $\sin^{2}$ su un numero intero di semiperiodi è $1/2$, qualunque sia quel numero. La fase di $A$ non ha significato fisico e si prende reale positiva. Dunque</p>
-   $$\psi_n(x)=\sqrt{\frac{2}{a}}\,\sin\Big(\frac{n\pi x}{a}\Big),\qquad 0<x<a.$$`}
+   $$\psi_n(x)=\sqrt{\frac{2}{a}}\,\sin\Big(\frac{n\pi x}{a}\Big),\qquad 0\lt x\lt a.$$`}
   ]},
   {t:'reveal', title:'Le quattro proprietà, e quali sono generali', tag:'costruzione', steps:[
    {label:'Parità e nodi', body:R`
@@ -885,7 +915,7 @@ CONTROLLO*/
    $$\int_{0}^{a}\psi_1(x)\psi_2(x)\,dx=0.$$
    <p>Griffiths segnala il punto in cui l&rsquo;argomento <i>non</i> funziona, e la domanda retorica vale come esercizio: <i>«note that this argument does not work if $m=n$. (Can you spot the point at which it fails?)»</i> — fallisce perché il denominatore $m-n$ si annulla, e in quel caso il valore è $1$ per normalizzazione. Le due cose insieme si scrivono con la delta di Kronecker: l&rsquo;integrale di $\psi_m\psi_n$ vale uno se gli indici coincidono e zero altrimenti, dunque <b>le autofunzioni sono ortonormali</b>.</p>`},
    {label:'Completezza, e che cosa è davvero', body:R`
-   <p>La quarta proprietà è che ogni funzione sul segmento si sviluppa nelle $\psi_n$. Griffiths dichiara di non dimostrarla e dice che cos&rsquo;è: <i>«I&rsquo;m not about to prove the completeness of the functions $\sin(n\pi x/a)$, but if you&rsquo;ve studied advanced calculus you will recognize that [it] is nothing but the Fourier series for $f(x)$»</i>. <b>La completezza delle autofunzioni del segmento è la completezza del sistema dei seni, cioè la serie di Fourier di seni</b>, e non è un fatto di meccanica quantistica: è lo stesso teorema che serve per sviluppare un&rsquo;onda su una corda vibrante fissata agli estremi, ed è la serie di Fourier già costruita in Metodi.</p>
+   <p>La quarta proprietà è che ogni funzione sul segmento si sviluppa nelle $\psi_n$. Griffiths dichiara di non dimostrarla e dice che cos&rsquo;è: <i>«I&rsquo;m not about to prove the completeness of the functions $\sin(n\pi x/a)$, but if you&rsquo;ve studied advanced calculus you will recognize that [it] is nothing but the Fourier series for $f(x)$»</i>. <b>La completezza delle autofunzioni del segmento è la completezza del sistema dei seni, cioè la serie di Fourier di seni</b>, e non è un fatto di meccanica quantistica: è lo stesso teorema che serve per sviluppare un&rsquo;onda su una corda vibrante fissata agli estremi, ed è la <span class="str" data-str="trasformata-di-fourier">serie di Fourier</span> già costruita in Metodi.</p>
    <p>I coefficienti si estraggono con quello che Griffiths chiama <i>«Fourier&rsquo;s trick»</i>: si moltiplica lo sviluppo per $\psi_m$ e si integra, e l&rsquo;ortonormalità uccide tutti i termini tranne uno, lasciando $c_n=\int_0^a\psi_n(x)f(x)dx$.</p>
    <p>Griffiths è anche esplicito su quante di queste quattro proprietà siano peculiari del segmento: <i>«these four properties are extremely powerful, and they are not peculiar to the infinite square well. The first is true whenever the potential itself is a symmetric function; the second is universal, regardless of the shape of the potential»</i>. <b>Tradotto nei teoremi di questo movimento</b>: la prima è la parità obbligata della tappa 07 (vale per $V$ pari), la seconda è il teorema di oscillazione della tappa 06 (vale sempre), la terza e la quarta sono proprietà generali di ogni osservabile autoaggiunta.</p>`}
   ]},
@@ -939,8 +969,8 @@ CONTROLLO*/
 { num:'10', title:'La buca di profondità finita: la condizione trascendente, sei livelli numerici, e due convenzioni che sembrano diverse', meta:'il raccordo che diventa un determinante · la soluzione grafica sulla circonferenza · il dizionario fra Picasso e Griffiths · sempre almeno uno stato legato · il limite di profondità infinita che ritrova il segmento',
   blocchi:[
   {t:'prosa', title:'Il problema, e la convenzione di Picasso', tag:'costruzione', html:R`
-  <p>Il potenziale è nullo in $(-a,+a)$ e vale $V_0>0$ fuori. Si cercano gli <b>stati legati</b>, dunque $0<E<V_0$: energia sopra il fondo (tappa 05) e sotto il bordo, perché altrimenti le regioni esterne diventerebbero di tipo I e si passerebbe alla riga 4 della tabella. Dentro la buca la regione è di tipo I, e la soluzione oscilla:</p>
-  $$\psi(x)=A\cos kx+A'\sin kx,\qquad k=\frac{\sqrt{2mE}}{\hbar},\qquad |x|<a.$$
+  <p>Il potenziale è nullo in $(-a,+a)$ e vale $V_0>0$ fuori. Si cercano gli <b>stati legati</b>, dunque $0\lt E\lt V_0$: energia sopra il fondo (tappa 05) e sotto il bordo, perché altrimenti le regioni esterne diventerebbero di tipo I e si passerebbe alla riga 4 della tabella. Dentro la buca la regione è di tipo I, e la soluzione oscilla:</p>
+  $$\psi(x)=A\cos kx+A'\sin kx,\qquad k=\frac{\sqrt{2mE}}{\hbar},\qquad |x|\lt a.$$
   <p>Fuori le regioni sono di tipo II, e la soluzione è una combinazione di esponenziali reali con</p>
   $$\kappa=\frac{\sqrt{2m(V_0-E)}}{\hbar}.$$
   <p>La prima richiesta è l&rsquo;appartenenza a $L^{2}$, e <b>consuma metà dei coefficienti esterni</b>: a destra sopravvive solo $e^{-\kappa x}$, a sinistra solo $e^{+\kappa x}$. È il conteggio della tappa 05 fatto in forma algebrica.</p>`},
@@ -948,7 +978,7 @@ CONTROLLO*/
    {label:'Usare il teorema prima di calcolare', body:R`
    <p>Il potenziale è pari, e l&rsquo;energia che si cerca è un autovalore discreto: per la tappa 07 l&rsquo;autofunzione ha <b>parità definita</b>. Picasso lo usa immediatamente: <i>«prima di imporre le condizioni di continuità osserviamo che $V(x)$ è pari in $x$. Quindi, siccome gli autovalori discreti sono non degeneri, gli stati legati hanno parità definita»</i>, e Griffiths fa lo stesso dichiarando il risparmio: <i>«we can save a little time by noting that this potential is an even function, so we can assume with no loss of generality that the solutions are either even or odd. The advantage of this is that we need only impose the boundary conditions on one side»</i>.</p>
    <p><b>Il risparmio è di un fattore due su tutto il conto</b>, e non è una furbizia di calcolo: è il teorema di non degenerazione che si paga da sé. Per gli stati pari si prende $A'=0$ dentro, e lo stesso coefficiente $B$ nelle due code:</p>
-   $$\psi(x)=\begin{cases}Be^{+\kappa x},&x<-a\\ A\cos kx,&-a<x<+a\\ Be^{-\kappa x},&x>+a.\end{cases}$$`},
+   $$\psi(x)=\begin{cases}Be^{+\kappa x},&x<-a\\ A\cos kx,&-a\lt x<+a\\ Be^{-\kappa x},&x>+a.\end{cases}$$`},
    {label:'Due equazioni lineari omogenee, e il determinante', body:R`
    <p>Si impongono le due condizioni di raccordo della tappa 01 — $\psi$ e $\psi'$ continue, perché il salto del potenziale è finito — nel solo punto $x=+a$:</p>
    $$A\cos ka=Be^{-\kappa a},\qquad kA\sin ka=\kappa Be^{-\kappa a}.$$
@@ -993,7 +1023,7 @@ CONTROLLO*/
    <p>Dalla figura si leggono due fatti generali. Il primo: <b>la circonferenza, per qualunque raggio, interseca sempre il primo ramo di $\xi\tan\xi$</b>, perché quel ramo parte dall&rsquo;origine. Dunque esiste <i>sempre</i> almeno uno stato legato, pari, per quanto poco profonda o stretta sia la buca. Picasso: <i>«qualunque sia il valore di $V_0$ e di $a$, esiste sempre almeno uno stato legato»</i>; Griffiths, con la buca scritta nell&rsquo;altra convenzione: <i>«it is interesting to note, however, that there is always one bound state, no matter how "weak" the well becomes»</i>. <b>È un risultato specificamente unidimensionale</b>: in tre dimensioni una buca sufficientemente debole non lega niente, ed è la ragione per cui il deutone esiste appena e un sistema neutrone-neutrone non esiste.</p>
    <p>Il secondo: il primo ramo di $-\xi/\tan\xi$ parte da $\xi=\pi/2$, dunque la circonferenza lo raggiunge solo se il raggio supera $\pi/2$. La condizione per l&rsquo;esistenza di almeno uno stato <i>dispari</i> è quindi $2mV_0a^{2}/\hbar^{2}>\pi^{2}/4$. Picasso la scrive esattamente così; Griffiths la scrive come $z_0<\pi/2$ per il caso in cui lo stato dispari scompare. <b>Sono la stessa soglia</b>, ed è il punto in cui conviene fare il dizionario fra le due convenzioni.</p>`},
    {label:'Il dizionario fra Picasso e Griffiths, e perché serve', body:R`
-   <p>Le due fonti impostano la stessa buca in modo diverso, e un lettore che passi dall&rsquo;una all&rsquo;altra senza accorgersene ottiene formule che sembrano incompatibili. <b>Picasso</b> pone $V=0$ dentro e $V=V_0>0$ fuori, cerca $0<E<V_0$, e trova $k\tan ka=\kappa$. <b>Griffiths</b> pone $V=-V_0$ dentro e $V=0$ fuori, cerca $E<0$, e trova</p>
+   <p>Le due fonti impostano la stessa buca in modo diverso, e un lettore che passi dall&rsquo;una all&rsquo;altra senza accorgersene ottiene formule che sembrano incompatibili. <b>Picasso</b> pone $V=0$ dentro e $V=V_0>0$ fuori, cerca $0\lt E\lt V_0$, e trova $k\tan ka=\kappa$. <b>Griffiths</b> pone $V=-V_0$ dentro e $V=0$ fuori, cerca $E<0$, e trova</p>
    $$\tan z=\sqrt{\Big(\frac{z_0}{z}\Big)^{2}-1},\qquad z=la,\quad z_0=\frac{a}{\hbar}\sqrt{2mV_0},$$
    <p>dove $l=\sqrt{2m(E+V_0)}/\hbar$ è il numero d&rsquo;onda interno e $\kappa_{\rm G}=\sqrt{-2mE}/\hbar$ quello esterno. Le due condizioni sono <i>la stessa</i>, e il dizionario è immediato: l&rsquo;energia di Griffiths è quella di Picasso traslata di $V_0$, dunque il suo $l$ è il $k$ di Picasso e il suo $\kappa_{\rm G}$ è il $\kappa$ di Picasso; quindi $z=\xi$, $z_0=\xi_{\rm max}$. Moltiplicando la relazione di Griffiths per $z$ e quadrando:</p>
    $$\Big(z\sqrt{\Big(\frac{z_0}{z}\Big)^{2}-1}\Big)^{2}=z_{0}^{2}-z^{2},$$
@@ -1025,7 +1055,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 11 · LO STATO LEGATO CHE LO SCHEMA NON PREVEDE ---------------- */
-{ num:'11', title:'Uno stato legato dentro il continuo: dove lo schema usava un’ipotesi senza dirlo', meta:'von Neumann e Wigner · la costruzione di Stillinger e Herrick · il potenziale ricavato dalla funzione d onda e non viceversa · la coda oscillante · perché non ha analogo classico',
+{ num:'11', title:'Uno stato legato dentro il continuo: dove lo schema usava un’ipotesi senza dirlo', meta:'von Neumann e Wigner · la costruzione di Stillinger e Herrick · il potenziale ricavato dalla funzione d’onda e non viceversa · la coda oscillante · perché non ha analogo classico',
   blocchi:[
   {t:'prosa', title:'L’ipotesi tacita, e perché vale la pena romperla', tag:'costruzione', html:R`
   <p>Lo schema della tappa 08 associa a ogni coppia di «tipi di regione all&rsquo;infinito» un tipo di spettro, e nella riga 4 dice: se entrambe le regioni esterne sono di tipo I, lo spettro è continuo e doppiamente degenere. In particolare <b>sopra il valore asintotico del potenziale non ci sono livelli discreti</b>, perché una funzione che oscilla a entrambi gli estremi non è normalizzabile.</p>
@@ -1082,7 +1112,7 @@ CONTROLLO*/
 ]},
 
 /* ---------------- 12 · BILANCIO ---------------- */
-{ num:'12', title:'Bilancio: che cosa resta in mano, e in che ordine si usa', meta:'i quattro strumenti riusabili · la catena logica dei teoremi, nell ordine giusto · dove tutto questo riappare in fisica · che cosa ciascuna fonte ha dato e nessun altra',
+{ num:'12', title:'Bilancio: che cosa resta in mano, e in che ordine si usa', meta:'i quattro strumenti riusabili · la catena logica dei teoremi, nell’ordine giusto · dove tutto questo riappare in fisica · che cosa ciascuna fonte ha dato e nessun altra',
   blocchi:[
   {t:'prosa', title:'La catena logica, nell’ordine in cui va ricostruita', tag:'architettura', html:R`
   <p>Il contenuto di questo movimento non è una lista di risultati: è una <b>catena</b>, e se la si ricostruisce nell&rsquo;ordine sbagliato si ottengono argomenti circolari. L&rsquo;ordine è questo, e in un orale è ciò che distingue chi ha capito da chi ricorda.</p>
@@ -1135,7 +1165,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1144,13 +1174,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1160,7 +1190,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1177,7 +1207,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1196,7 +1226,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1206,12 +1236,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1222,8 +1252,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1232,13 +1262,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1249,7 +1279,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1258,12 +1288,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1304,7 +1334,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

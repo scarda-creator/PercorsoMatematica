@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -246,7 +275,6 @@ STRUM["gruppo-di-lie"] = {"nome":"Gruppo di Lie","riga":"Una varieta differenzia
 STRUM["grado-di-una-mappa"] = {"nome":"Grado di una mappa","riga":"Per una mappa liscia $F:M\\to N$ fra varietà compatte connesse della stessa dimensione, il grado è il numero di preimmagini di un valore regolare, contate con il segno dell&rsquo;orientazione; non dipende dal valore regolare scelto, e non cambia sotto deformazione continua.","serve":"È il prototipo dei numeri interi che la geometria estrae da una mappa: siccome un intero non può variare con continuità, due mappe di grado diverso non si deformano l&rsquo;una nell&rsquo;altra. Da qui l&rsquo;indice degli zeri di un campo, il teorema di Poincaré-Hopf, e in fisica i numeri quantici topologici, come il numero di avvolgimento di un vortice.","esempio":"La mappa $z\\mapsto z^2$ della circonferenza in sé ha grado $2$: ogni punto ha due preimmagini, $\\pm\\sqrt w$, e la mappa le percorre entrambe nel verso positivo. La mappa $z\\mapsto\\bar z$ ha grado $-1$: una preimmagine, percorsa al contrario. Una mappa costante ha grado $0$: quasi ogni punto non ha preimmagini.","pieno":{"file":"gd-08-valori-regolari.html","tappa":"05","come":"il numero di preimmagini localmente costante sui valori regolari, nella dimostrazione geometrica del teorema fondamentale dell'algebra"},"controllo":[{"tipo":"simbolico","dove":"esempio","appare":"\\pm\\sqrt w","perche":"le due radici quadrate di w, preimmagini di w per z^2: una descrizione, non un conto da ridurre"}]};
 STRUM["poincare-hopf"] = {"nome":"Teorema di Poincaré-Hopf","riga":"Su una varietà compatta, per un campo vettoriale con zeri isolati, la somma degli indici degli zeri è la caratteristica di Eulero: $\\sum_p\\operatorname{ind}_p(X)=\\chi(M)$.","serve":"Lega un dato locale, il comportamento del campo vicino a ciascuno zero, a un numero globale che dipende solo dalla forma della varietà. La conseguenza è che il numero di zeri, contati con il loro indice, non dipende dal campo scelto: lo decide la superficie. La palla pelosa ne è il caso più semplice — $\\chi(S^2)=2\\neq0$, quindi qualche zero c&rsquo;è — e il toro, con $\\chi=0$, ammette campi mai nulli.","esempio":"Sulla sfera il campo che scorre dai poli lungo i meridiani ha due zeri, una sorgente al polo sud e un pozzo al polo nord, di indice $1$ ciascuno: somma $2$. Si può anche costruire un campo con un solo zero di indice $2$. La somma non cambia, ed è $\\chi(S^2)$.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"08","come":"l'esercizio del campo su S^2 con un solo zero di indice 2, e il teorema enunciato come la ragione che sta dietro"},"controllo":[{"tipo":"simbolico","dove":"riga","appare":"\\sum_p\\operatorname{ind}_p(X)=\\chi(M)","perche":"enunciato del teorema, citato e non dimostrato nel corso"},{"tipo":"simbolico","dove":"serve","appare":"\\chi(S^2)=2\\neq0","perche":"valore della caratteristica di Eulero della sfera, enunciato"}]};
 STRUM["compattezza"] = {"nome":"Compattezza","riga":"Ogni ricoprimento aperto ammette un sottoricoprimento finito: è la proprietà che permette di passare da «vale vicino a ogni punto» a «vale su tutto», con un numero finito di passi.","serve":"È l'ipotesi che rende globali le conclusioni locali, ed è per questo che ricorre in ogni dimostrazione di geometria differenziale. In $\\mathbb{R}^n$ equivale a chiuso e limitato (Heine-Borel), ma su una varietà quell'equivalenza non si può usare come definizione, perché «limitato» richiede una distanza e una varietà non ne ha una privilegiata. La conseguenza che si usa più spesso è negativa: gli unici sottoinsiemi di $\\mathbb{R}^n$ che sono **insieme** aperti e compatti sono $\\emptyset$ e nient'altro — ed è l'argomento per cui una varietà compatta non può essere coperta da una sola carta.","esempio":"L'intervallo $(0,1)$ non è compatto, e si vede esibendo un ricoprimento senza sottoricoprimento finito: gli aperti $A_n=\\left(\\tfrac1n,1\\right)$ per $n\\ge2$ ricoprono $(0,1)$, perché ogni $x\\gt0$ sta in $A_n$ appena $\\tfrac1n\\lt x$, cioè appena $n\\gt1/x$. Ma una sottofamiglia finita $A_{n_1},\\dots,A_{n_k}$ ha un indice massimo $N$, quindi la sua unione è $\\left(\\tfrac1N,1\\right)$, e il punto $x=\\tfrac1{2N}$ resta fuori: è positivo, dunque sta in $(0,1)$, ed è minore di $\\tfrac1N$. Il conto che regge l'argomento è $\\lim_{n\\to\\infty}\\tfrac1n=0$: gli $A_n$ si avvicinano a coprire tutto, ma nessuno di essi contiene un intorno di $0$, e servirebbero tutti. Chiudendo l'intervallo, $[0,1]$ diventa compatto e quel ricoprimento smette di essere un ricoprimento — $0$ non sta in nessun $A_n$.","debito":"la dimostrazione del teorema di Heine-Borel e la teoria generale degli spazi compatti stanno fuori dal percorso: qui c'è l'uso che se ne fa. Nel corso di Diverio la compattezza entra come ipotesi (sfera, gruppi di Lie compatti) e come conclusione della locale compattezza delle varietà.","controllo":[{"tipo":"limite","espr":"1/n","var":"n","a":"oo","vale":"0","ipotesi":{"n":"positive"},"dove":"esempio","appare":"\\lim_{n\\to\\infty}\\tfrac1n=0"},{"tipo":"disuguaglianza","sinistra":"1/(2*N)","destra":"1/N","relazione":"<","ipotesi":{"N":"positive"},"dove":"esempio","appare":"minore di $\\tfrac1N$"}]};
-STRUM["omeomorfismo"] = {"nome":"Omeomorfismo","riga":"Una biiezione continua con inversa continua: due spazi omeomorfi sono lo stesso spazio scritto in due modi, per tutto ciò che la topologia sa vedere.","serve":"È la nozione di «uguale» che si usa quando si dice che una varietà è localmente come $\\mathbb{R}^n$. La richiesta che anche l'inversa sia continua non è pignoleria: senza di essa una biiezione continua può incollare cose lontane — l'applicazione $t\\mapsto(\\cos 2\\pi t,\\sin 2\\pi t)$ da $[0,1)$ alla circonferenza è continua e biunivoca, ma la sua inversa spezza la circonferenza in un punto, e infatti $[0,1)$ e $S^1$ non sono lo stesso spazio (uno è compatto, l'altro no). Le proprietà che si conservano per omeomorfismo — compattezza, connessione, dimensione, gruppo fondamentale — sono esattamente quelle di cui si può parlare su una varietà senza aver scelto una carta.","esempio":"L'intervallo aperto $(0,1)$ e la semiretta $(0,+\\infty)$ sono omeomorfi tramite $f(x)=\\dfrac{x}{1-x}$: è continua su $(0,1)$, manda $0^+$ in $0^+$ e $1^-$ in $+\\infty$, e la sua inversa è $g(y)=\\dfrac{y}{1+y}$, anch'essa continua. Che siano davvero una l'inversa dell'altra si verifica componendo: $g(f(x))=\\dfrac{x/(1-x)}{1+x/(1-x)}=x$. Ne segue che $(0,1)$ è omeomorfo anche a tutto $\\mathbb{R}$ (componendo con $y\\mapsto\\ln y$), il che dice una cosa che all'inizio sorprende: **la lunghezza non è una proprietà topologica**. Non lo è nemmeno l'essere limitato; lo è invece la compattezza, ed è per questo che $[0,1]$ non è omeomorfo a nessuno dei due.","debito":"nessun movimento del percorso tratta la topologia generale come argomento a sé: qui c'è ciò che serve per leggere la definizione di varietà. La classificazione di quali spazi sono omeomorfi a quali è il mestiere della topologia algebrica, e nel corso di Diverio entra solo per la numerabilità del gruppo fondamentale.","controllo":[{"tipo":"uguale","sinistra":"(x/(1-x))/(1+x/(1-x))","vale":"x","ipotesi":{"x":"positive"},"dove":"esempio","appare":"=x"}]};
 STRUM["fibrazione"] = {"nome":"Fibrazione","riga":"Una $\\pi:E\\to B$ e' una fibrazione (localmente banale) se ogni $b\\in B$ ha un intorno $U$ con $\\pi^{-1}(U)\\cong U\\times F$ in modo compatibile con $\\pi$: tutte le fibre si somigliano, e localmente lo spazio e' un prodotto.","serve":"E' la nozione che separa il LOCALE dal GLOBALE, ed e' il motivo per cui esiste la geometria dei fibrati. Localmente una fibrazione non dice niente: e' un prodotto, e un prodotto non ha geometria. Tutta l'informazione sta in COME le banalizzazioni locali si incollano sulle sovrapposizioni — il cociclo — e quella informazione puo' impedire che il prodotto sia globale. Il fibrato tangente di $S^2$ e' localmente $U\\times\\mathbb{R}^2$ e globalmente non e' $S^2\\times\\mathbb{R}^2$: la differenza e' il teorema della palla pelosa. Nel percorso serve ogni volta che si legge «localmente banale». (Lo si dichiara: la classificazione dei fibrati tramite i cocicli, e il fatto che due cocicli coomologhi diano fibrati isomorfi, e' teoria dei fibrati e sta fuori dal percorso: qui si usa la nozione, non la classificazione. Il caso del fibrato tangente, dove tutto questo si vede in concreto, e' trattato in gd-07.)","esempio":"Il nastro di Moebius e' una fibrazione su $S^1$ con fibra l'intervallo $(-1,1)$. Tagliandolo lungo un meridiano si ottiene un rettangolo $[0,2\\pi]\\times(-1,1)$ — localmente e' un prodotto, e due carte bastano. Ma reincollando i due bordi con un mezzo giro, la banalizzazione non si chiude: percorrendo la base una volta la fibra torna su se stessa ROVESCIATA. Il cilindro $S^1\\times(-1,1)$ ha la stessa base e la stessa fibra e non e' omeomorfo al nastro, e l'unica differenza e' il segno con cui si incolla: $+1$ per il cilindro, $-1$ per il nastro. Il cilindro e' orientabile, il nastro no.","controllo":[{"tipo":"simbolico","dove":"riga","appare":"\\pi^{-1}(U)\\cong U\\times F","perche":"e' la condizione di banalita' locale che DEFINISCE la fibrazione: si impone, non si ricava"},{"tipo":"simbolico","dove":"esempio","appare":"S^1\\times(-1,1)","perche":"e' la notazione del cilindro come prodotto: un nome per l'oggetto con cui si fa il confronto"}],"pieno":{"file":"gd-11-fibrazione-hopf.html","tappa":"01","come":"la fibrazione di Hopf costruita come quoziente di S^3 per l'azione delle fasi, con le fibre cerchi e il perche' non e' un prodotto"}};
 
 function schedaHTML(s){
@@ -276,7 +304,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -319,10 +347,6 @@ MOVIMENTO*/
 [
  {"tipo": "simbolico", "dove": "07", "appare": "X(af+bg)=aXf+bXg", "perche": "definizione o notazione introdotta, non un conto"},
  {"tipo": "simbolico", "dove": "07", "appare": "f\\,Dg+g\\,Df\\Big\\}", "perche": "definizione o notazione introdotta, non un conto"},
- {"tipo": "simbolico", "dove": "08", "appare": "\\dim S^{1}=1", "perche": "definizione o notazione introdotta, non un conto"},
- {"tipo": "uguale", "sinistra": "1+1", "vale": "2", "dove": "08", "appare": "1+1=2"},
- {"tipo": "uguale", "sinistra": "1-2+1", "vale": "0", "dove": "08", "appare": "1-2+1=0"},
- {"tipo": "simbolico", "dove": "08", "appare": "\\pi^{-1}(p)=T_{M,p}", "perche": "definizione o notazione introdotta, non un conto"},
  {"tipo": "uguale", "sinistra": "simplify((Matrix([sin(th)*cos(ph),sin(th)*sin(ph),cos(th)]).jacobian([th,ph])[:,1].T*Matrix([sin(th)*cos(ph),sin(th)*sin(ph),cos(th)]).jacobian([th,ph])[:,1])[0])", "vale": "sin(th)**2", "ipotesi": {"th": "real", "ph": "real"}, "dove": "04", "appare": "\\sin^{2}\\theta"},
  {"tipo": "uguale", "sinistra": "simplify((Matrix([sin(th)*cos(ph),sin(th)*sin(ph),cos(th)]).jacobian([th,ph])[:,0].T*Matrix([sin(th)*cos(ph),sin(th)*sin(ph),cos(th)]).jacobian([th,ph])[:,1])[0])", "vale": "0", "ipotesi": {"th": "real", "ph": "real"}, "dove": "04", "appare": "<b>Sono ortogonali</b>"},
  {"tipo": "uguale", "sinistra": "Matrix([sin(th)*cos(ph),sin(th)*sin(ph),cos(th)]).jacobian([th,ph])[0,1]", "vale": "-sin(ph)*sin(th)", "ipotesi": {"th": "real", "ph": "real"}, "dove": "04", "appare": "(-\\sin\\varphi\\sin\\theta,\\ \\cos\\varphi\\sin\\theta,\\ 0)"},
@@ -601,64 +625,8 @@ CONTROLLO*/
   <p><b>È il modo algebrico di dire «il fibrato non è banale»</b>, ed è anche il ponte con il teorema di Serre-Swan, che identifica i fibrati vettoriali su una varietà compatta con i moduli proiettivi finitamente generati sulle sue funzioni. <b>Non serve per l&rsquo;esame</b>, ma dice perché gli algebristi si interessano di questo movimento: la geometria di $M$ è leggibile nell&rsquo;algebra di $C^{\infty}(M)$, e i fibrati diventano moduli.</p>`}
 ]},
 
-/* ---------------- 08 · ESERCIZI ---------------- */
-{ num:'08', title:'Esercizi — tocca a te', meta:'il fibrato tangente della circonferenza · un campo su S^2 con un solo zero · e il cociclo verificato a mano',
-  blocchi:[
-  {t:'esercizio', title:'1 · Il fibrato tangente di S^1, e quello di S^2',
-   src:'il primo caso e calcolabile, il secondo e un teorema',
-   testo:R`Mostra che $TS^{1}\cong S^{1}\times\mathbb{R}$ esibendo un riferimento globale. Poi spiega perché lo stesso argomento non può funzionare per $S^{2}$, e che cosa si può dire di $TS^{2}$.`,
-   steps:[
-    {label:'La circonferenza', body:R`
-    <p>Sulla circonferenza esiste un campo di vettori tangenti <b>mai nullo</b>: quello che in ogni punto punta nel verso antiorario con modulo costante. In coordinate ambiente, nel punto $(\cos\theta,\sin\theta)$ vale $(-\sin\theta,\cos\theta)$ — è la derivata della parametrizzazione, e non si annulla mai perché $\sin$ e $\cos$ non si annullano insieme.</p>
-    <p>Si può scriverlo anche nella carta angolare: è semplicemente $\partial/\partial\theta$, il campo coordinato dell'angolo. L'angolo non è una funzione globale sulla circonferenza — salta di $2\pi$ tornando al punto di partenza — ma il <i>campo</i> che ne deriva sì, perché la derivata di un salto costante è nulla. <b>È il primo esempio di un oggetto globale costruito da una coordinata che globale non è</b>, situazione che ricorrerà con le forme differenziali.</p>
-   <p>Quel singolo campo è già un riferimento globale, perché $\dim S^{1}=1$: in ogni punto genera tutto lo spazio tangente. Quindi la mappa $(\theta,\lambda)\mapsto\lambda\,\partial_\theta$ è un diffeomorfismo $S^{1}\times\mathbb{R}\to TS^{1}$, e <b>$S^{1}$ è parallelizzabile</b> — è il Problem 3-4 di Lee. Geometricamente $TS^{1}$ è un <i>cilindro</i>, ed è una delle poche volte in cui un fibrato tangente si disegna.</p>
-   <figure class="fig-nota">
-    <img src="gd-06-fig-09.svg" alt="Le rette tangenti a S^1 in R^2 si incrociano; rese disgiunte diventano un cilindro">
-    <figcaption><b>Che cosa guardare, ed è il punto che il disegno nell&rsquo;ambiente nasconde.</b> A sinistra le rette tangenti a $S^{1}$ disegnate dentro $\mathbb{R}^{2}$ <b>si incrociano</b> — ma quegli incroci non esistono nel fibrato: $T_{S^1,p}$ e $T_{S^1,q}$ sono spazi <i>diversi</i>, e due vettori applicati in punti diversi non si incontrano mai. A destra le stesse rette rese disgiunte, come il fibrato le vede davvero: un cilindro. <b>L&rsquo;incrocio è un artefatto dell&rsquo;immersione</b>, non una proprietà di $TS^{1}$.
-    <span class="fonte">Figura di S. Diverio, note sullo spazio tangente 2026/27, ri-colorata.</span></figcaption>
-   </figure>`},
-    {label:'La sfera, e perche cambia tutto', body:R`
-    <p>Per $S^{2}$ servirebbero <b>due</b> campi indipendenti in ogni punto, e già uno solo mai nullo non esiste: è il teorema della palla pelosa. La ragione strutturale per cui il toro è parallelizzabile e la sfera no è che il toro è un gruppo — il quoziente $\mathbb{R}^{2}/\mathbb{Z}^{2}$, su cui i campi invarianti danno sempre un riferimento globale — mentre la sfera di dimensione due non porta nessuna struttura di gruppo di Lie. <b>Quindi $TS^{2}$ non è banale</b>, e nessuna scelta di carte può renderlo tale — non è un difetto della costruzione, è una proprietà della sfera.</p>
-    <p>Quello che si può dire è che $TS^{2}$ è comunque una varietà liscia di dimensione $4$, e che è banale <i>localmente</i>: sopra ogni carta è un prodotto. <b>Un fibrato è sempre localmente banale per definizione</b>, e la domanda interessante è solo se lo sia globalmente. <b>La differenza fra locale e globale è l'intero contenuto della teoria dei fibrati</b>, ed è anche il motivo per cui in fisica i campi di gauge non sono semplicemente funzioni.</p>
-    <p><b>Un fatto che sorprende</b>, e che conviene conoscere: di tutte le sfere, solo $S^{1}$, $S^{3}$ e $S^{7}$ sono parallelizzabili. I tre numeri corrispondono a complessi, quaternioni e ottonioni — le uniche algebre di divisione reali. Le prime due sono facili da capire una volta detto: $S^{1}$ è il gruppo dei complessi di modulo uno, $S^{3}$ quello dei quaternioni unitari, e su un gruppo i campi invarianti danno un riferimento globale. $S^{7}$ non è un gruppo — gli ottonioni non sono associativi — eppure è parallelizzabile lo stesso, ed è il caso che rende il teorema difficile. <b>Una domanda che sembra di geometria differenziale elementare ha una risposta che dipende dall'algebra</b>.</p>`}
-   ]},
-  {t:'plot', title:'Il fibrato tangente della circonferenza e un cilindro',
-   intro:R`$TS^{1}$ disegnato come superficie in $\mathbb{R}^{3}$: la base è la circonferenza $\theta$, e sopra ogni punto la retta verticale è lo spazio tangente $T_{S^{1},\theta}\cong\mathbb{R}$. Trascina per ruotare.`,
-   plots:[
-    {kind:'param3d', x:'cos(u)', y:'sin(u)', z:'v',
-     ur:[0,6.2832], vr:[-1.5,1.5], nu:34, nv:14, yaw:0.65, pitch:0.4, alpha:0.85, height:340,
-     title:'base circolare, fibra verticale: il prodotto S^1 x R'}
-   ],
-   leggi:R`<p><b>È uno dei pochissimi fibrati tangenti che si possono disegnare</b>, e vale la pena guardarlo bene perché fissa l'immagine giusta. La circonferenza in basso è la varietà $M$; ogni retta verticale è uno spazio tangente, e tutti insieme formano una superficie di dimensione $1+1=2$.</p>
-   <p>La figura mostra anche perché «banale» significa <i>prodotto</i>: il cilindro è letteralmente $S^{1}\times\mathbb{R}$, e per dirlo bisogna poter scegliere, in modo coerente su tutto il giro, quale direzione chiamare «positiva» sulla fibra. <b>Quella scelta coerente è il campo mai nullo</b>, e nel caso della circonferenza esiste.</p>
-   <p><b>Se non esistesse, il risultato sarebbe un nastro di Möbius invece di un cilindro</b>: stesse fibre, stessa base, incollamento diverso — con due carte sulla circonferenza, transizione $+1$ su un pezzo dell&rsquo;intersezione e $-1$ sull&rsquo;altro. È il primo esempio di due fibrati con la stessa base e la stessa fibra che non sono isomorfi. <b>Tutta la teoria dei fibrati nasce da questa distinzione</b>, e la sfera è il caso in cui l'ostruzione non si può disegnare ma si dimostra.</p>`},
-  {t:'esercizio', title:'2 · Un campo su S^2 con un solo zero',
-   src:'il complemento del teorema della palla pelosa',
-   testo:R`Il teorema dice che ogni campo su $S^{2}$ si annulla da qualche parte. Costruisci un campo che si annulli in <b>un solo punto</b>, e spiega perché non è in contraddizione.`,
-   steps:[
-    {label:'La costruzione', body:R`
-    <p>Si prende la carta stereografica dal polo nord, che è un <span class="str" data-str="omeomorfismo">omeomorfismo</span> $\varphi_N:S^{2}\setminus\{N\}\to\mathbb{R}^{2}$, e si trasporta sulla sfera il campo <b>costante</b> $\partial/\partial u^{1}$ di $\mathbb{R}^{2}$. Il campo risultante è liscio e mai nullo su tutta la sfera meno il polo nord. È l&rsquo;Esercizio 11 del foglio 4 di Diverio, e il Problem 8-13 di Lee.</p>
-    <p>Nel polo nord il campo <i>non è definito</i>, ma si può estendere ponendolo uguale a zero: nella carta dal polo sud il campo trasportato ha componenti date dalla prima colonna della jacobiana dell&rsquo;inversione, che tendono a zero come $1/|u|^2$ avvicinandosi a $N$, e l&rsquo;estensione è liscia. <b>Quindi esiste un campo con esattamente uno zero</b>, e il teorema è rispettato — dice che ce n'è almeno uno, non che ce ne siano molti.</p>`},
-    {label:'Il conto che sta dietro, e il teorema vero', body:R`
-    <p>Il risultato generale, di cui la palla pelosa è un corollario, è il <b>teorema di Poincaré-Hopf</b>: per un campo con zeri isolati su una varietà compatta, la somma degli <i>indici</i> degli zeri vale la <span class="str" data-str="caratteristica-di-eulero">caratteristica di Eulero</span> $\chi(M)$.</p>
-    <p>Per la sfera $\chi=2$: quindi la somma degli indici deve fare $2$, e in particolare <b>non può essere vuota</b> — un campo senza zeri avrebbe somma zero. Il campo costruito qui ha un solo zero, di indice $2$: attorno al polo nord le frecce compiono due giri, come le linee di un dipolo. Sul toro, dove $\chi=0$, la somma può essere vuota, e infatti esistono campi mai nulli — <b>il toro è parallelizzabile</b>.</p>
-    <p><b>È lo stesso numero che dà il conto dei punti critici della funzione altezza</b>: sulla sfera un massimo e un minimo, $1+1=2$; sul toro un massimo, un minimo e due selle, $1-2+1=0$. <b>Due conti completamente diversi — uno sugli zeri di un campo, uno sui punti critici di una funzione — danno lo stesso numero</b>, ed è il tipo di coincidenza che rivela un invariante topologico profondo.</p>`}
-   ]},
-  {t:'collaudo', title:'Controlla di aver capito', html:R`
-  <ol>
-  <li>Perché $TM$ ha dimensione $2n$ e non $n$?</li>
-  <li>La proiezione $\pi:TM\to M$ è una sommersione. Che cosa sono le sue fibre?</li>
-  <li>Che cosa significa esattamente la condizione di cociclo, e che cosa succederebbe se fallisse?</li>
-  </ol>`,
-   sol:R`<ol>
-   <li>Perché un punto di $TM$ è una <b>coppia</b>: un punto $p$ di $M$ ($n$ parametri) e un vettore in $T_{M,p}$ (altri $n$ parametri, le componenti). <b>Non si sta raddoppiando la varietà</b>: si sta registrando, per ogni posizione, anche una velocità. In meccanica è esattamente lo spazio degli stati di un sistema lagrangiano — posizioni e velocità — e la dimensione $2n$ è quella dello spazio delle fasi.</li>
-   <li>Le fibre $\pi^{-1}(p)=T_{M,p}$ sono gli spazi tangenti, di dimensione $n=2n-n$, come il teorema del rango prescrive — e che $\pi$ sia una sommersione si vede subito in carta indotta, dove è la proiezione $(x,v)\mapsto x$ sulle prime $n$ coordinate. <b>Sono anche spazi vettoriali</b>, e questa struttura in più — che non tutte le sommersioni hanno — è ciò che rende $TM$ un <i>fibrato vettoriale</i> e non solo un fibrato.</li>
-   <li>La condizione di cociclo è $g_{\alpha\gamma}=g_{\alpha\beta}\,g_{\beta\gamma}$ sulle triple intersezioni, dove $g_{\alpha\beta}$ sono le jacobiane delle transizioni. <b>Dice che incollare passando per una carta intermedia dà lo stesso risultato che incollare direttamente</b> — cioè che la relazione con cui si incollano i pezzi è transitiva. Se fallisse, il risultato dell'incollamento dipenderebbe dal percorso seguito fra le carte, e l'oggetto globale non esisterebbe. <b>Per il fibrato tangente la condizione è automatica</b>, perché discende dalla regola della catena; ma quando si costruiscono fibrati a mano — e in teoria di gauge si fa — va verificata, ed è lì che nascono le ostruzioni.</li>
-   </ol>`}
-]},
-
-/* ---------------- 09 · IL SENSO ---------------- */
-{ num:'09', title:'Il senso, e le rotte', meta:'cosa apre, e dove i fibrati diventano fisica',
+/* ---------------- 08 · IL SENSO ---------------- */
+{ num:'08', title:'Il senso, e le rotte', meta:'cosa apre, e dove i fibrati diventano fisica',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> Un fibrato è <b>localmente banale e globalmente no</b>, e la differenza è misurata dai dati di incollamento. È il primo oggetto del corso in cui la topologia globale ha conseguenze concrete e calcolabili: sulla sfera <i>non si può</i> pettinare, e non per mancanza di abilità.</p>
@@ -692,7 +660,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -701,13 +669,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -717,7 +685,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -734,7 +702,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -753,7 +721,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -763,12 +731,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -779,8 +747,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -789,13 +757,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -806,7 +774,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -815,12 +783,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -861,7 +829,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -240,9 +269,6 @@ STRUM["quoziente-topologico"] = {"nome":"Topologia quoziente","riga":"Si incolla
 STRUM["compattezza"] = {"nome":"Compattezza","riga":"Ogni ricoprimento aperto ammette un sottoricoprimento finito: è la proprietà che permette di passare da «vale vicino a ogni punto» a «vale su tutto», con un numero finito di passi.","serve":"È l'ipotesi che rende globali le conclusioni locali, ed è per questo che ricorre in ogni dimostrazione di geometria differenziale. In $\\mathbb{R}^n$ equivale a chiuso e limitato (Heine-Borel), ma su una varietà quell'equivalenza non si può usare come definizione, perché «limitato» richiede una distanza e una varietà non ne ha una privilegiata. La conseguenza che si usa più spesso è negativa: gli unici sottoinsiemi di $\\mathbb{R}^n$ che sono **insieme** aperti e compatti sono $\\emptyset$ e nient'altro — ed è l'argomento per cui una varietà compatta non può essere coperta da una sola carta.","esempio":"L'intervallo $(0,1)$ non è compatto, e si vede esibendo un ricoprimento senza sottoricoprimento finito: gli aperti $A_n=\\left(\\tfrac1n,1\\right)$ per $n\\ge2$ ricoprono $(0,1)$, perché ogni $x\\gt0$ sta in $A_n$ appena $\\tfrac1n\\lt x$, cioè appena $n\\gt1/x$. Ma una sottofamiglia finita $A_{n_1},\\dots,A_{n_k}$ ha un indice massimo $N$, quindi la sua unione è $\\left(\\tfrac1N,1\\right)$, e il punto $x=\\tfrac1{2N}$ resta fuori: è positivo, dunque sta in $(0,1)$, ed è minore di $\\tfrac1N$. Il conto che regge l'argomento è $\\lim_{n\\to\\infty}\\tfrac1n=0$: gli $A_n$ si avvicinano a coprire tutto, ma nessuno di essi contiene un intorno di $0$, e servirebbero tutti. Chiudendo l'intervallo, $[0,1]$ diventa compatto e quel ricoprimento smette di essere un ricoprimento — $0$ non sta in nessun $A_n$.","debito":"la dimostrazione del teorema di Heine-Borel e la teoria generale degli spazi compatti stanno fuori dal percorso: qui c'è l'uso che se ne fa. Nel corso di Diverio la compattezza entra come ipotesi (sfera, gruppi di Lie compatti) e come conclusione della locale compattezza delle varietà.","controllo":[{"tipo":"limite","espr":"1/n","var":"n","a":"oo","vale":"0","ipotesi":{"n":"positive"},"dove":"esempio","appare":"\\lim_{n\\to\\infty}\\tfrac1n=0"},{"tipo":"disuguaglianza","sinistra":"1/(2*N)","destra":"1/N","relazione":"<","ipotesi":{"N":"positive"},"dove":"esempio","appare":"minore di $\\tfrac1N$"}]};
 STRUM["rivestimento"] = {"nome":"Rivestimento","riga":"Una mappa continua suriettiva $\\pi:E\\to B$ è un rivestimento se ogni punto di $B$ ha un intorno $U$ la cui controimmagine è un&rsquo;unione disgiunta di aperti, ciascuno portato da $\\pi$ omeomorficamente su $U$.","serve":"Descrive gli spazi che localmente sono copie di un altro e globalmente si avvolgono attorno ad esso. È il modo in cui il corso incontra la topologia globale senza calcolarla: $S^n$ riveste due volte lo spazio proiettivo, $SU(2)$ riveste due volte $SO(3)$, e in Metodi la funzione logaritmo diventa monodroma sul suo rivestimento. Un laccio della base si solleva in un cammino che può non chiudersi, ed è da lì che vengono gli spin seminteri.","esempio":"La mappa $t\\mapsto e^{2\\pi it}$ dalla retta alla circonferenza: ogni arco piccolo di $S^1$ ha per controimmagine infinite copie disgiunte, una per ogni intero, ciascuna portata sull&rsquo;arco senza strappi: le preimmagini di un punto differiscono per interi, perché $e^{2\\pi i(t+1)}=e^{2\\pi it}$. Il laccio che fa un giro su $S^1$ si solleva al segmento da $0$ a $1$, che non si chiude: è il motivo per cui $S^1$ ha un buco e la retta no.","pieno":{"file":"tp-05-il-quoziente.html","tappa":"07","come":"la proiezione dalla sfera allo spazio proiettivo reale, con la verifica che è un rivestimento doppio e non solo un quoziente"},"controllo":[{"tipo":"uguale","sinistra":"simplify(exp(2*pi*I*(t+1))-exp(2*pi*I*t))","vale":"0","ipotesi":{"t":"real"},"dove":"esempio","appare":"e^{2\\pi i(t+1)}=e^{2\\pi it}","nota":"periodicita': t e t+1 hanno la stessa immagine"}]};
 STRUM["semplicemente-connesso"] = {"nome":"Semplicemente connesso","riga":"Uno spazio e' semplicemente connesso se e' connesso per archi e ogni cammino chiuso si contrae a un punto restando nello spazio: in simboli, $\\pi_1(X,x_0)=\\{e\\}$.","serve":"Separa due domande che «un pezzo solo» confonde. La connessione per archi dice che si va da ogni punto a ogni altro; la semplice connessione dice che due strade con gli stessi estremi si deformano l'una nell'altra, cioe' che lo spazio non ha buchi attorno a cui girare. E' la seconda a decidere quando un oggetto definito localmente si estende a tutto lo spazio senza ambiguita': un potenziale per un campo irrotazionale in Analisi Vettoriale, una primitiva di una funzione olomorfa in Metodi, un ramo del logaritmo. In Geometria Differenziale e' cio' che distingue $SU(2)$ da $SO(3)$: hanno la stessa algebra di Lie, ma solo il primo e' semplicemente connesso, ed e' il motivo per cui esiste lo spin semintero.","esempio":"Il piano bucato $\\mathbb{R}^2\\setminus\\{0\\}$ e' connesso per archi ma non semplicemente connesso: un cappio attorno all'origine non si contrae senza passare per il buco, e $\\pi_1$ conta i giri, $\\pi_1(\\mathbb{R}^2\\setminus\\{0\\})\\cong\\mathbb{Z}$. La sfera $S^2$ invece lo e': un cappio si contrae scivolando sulla superficie. Lo stesso accade una dimensione sopra: $S^3$, che e' $SU(2)$, e' semplicemente connessa, mentre $\\mathbb{RP}^3$, che e' $SO(3)$, ha $\\pi_1\\cong\\mathbb{Z}/2$ — un giro completo di rotazione non si contrae, due si'. (Lo si dichiara: le affermazioni sui gruppi fondamentali sono enunciate e non dimostrate: richiedono la teoria dei rivestimenti, che non e' nel percorso per scelta dichiarata di Giuseppe. La scheda e' costruita sopra quelle del gruppo fondamentale e dell'omotopia, e non le rispiega.)","pieno":{"file":"00-topologia.html","tappa":"07","come":"il ponte fra connesso e semplicemente connesso nel nucleo di topologia di Analisi Vettoriale, con il piano bucato come esempio e il motivo per cui decide l'esistenza dei potenziali"},"controllo":[{"tipo":"simbolico","dove":"riga","appare":"\\pi_1(X,x_0)=\\{e\\}","perche":"e' la definizione (gruppo fondamentale banale), non un conto"},{"tipo":"simbolico","dove":"esempio","appare":"\\pi_1(\\mathbb{R}^2\\setminus\\{0\\})\\cong\\mathbb{Z}","perche":"teorema della teoria dei rivestimenti, enunciato e non dimostrato: il debito e' dichiarato"},{"tipo":"simbolico","dove":"esempio","appare":"\\pi_1\\cong\\mathbb{Z}/2","perche":"il gruppo fondamentale di RP^3 = SO(3), enunciato e non dimostrato: il debito e' dichiarato"}]};
-STRUM["parentesi-di-lie"] = {"nome":"Parentesi di Lie","riga":"$[X,Y]f=X(Yf)-Y(Xf)$: il commutatore di due campi vettoriali, che resta un campo vettoriale perche i termini del secondo ordine si cancellano.","serve":"a misurare se due flussi commutano. Trascinare un punto lungo $X$ e poi lungo $Y$ non da in generale lo stesso risultato dell'ordine inverso, e $[X,Y]$ e il difetto di chiusura di quel quadratino al primo ordine non banale. Da qui due usi: $[X,Y]=0$ se e solo se i flussi commutano, e quindi se e solo se i due campi si possono usare come coordinate; e la parentesi fa dei campi vettoriali un'algebra di Lie, la struttura che ricompare dentro ogni gruppo di simmetria.","esempio":"Siano $X=y\\dfrac{\\partial}{\\partial x}$ e $Y=x\\dfrac{\\partial}{\\partial y}$, i due tagli elementari del piano, e si calcoli su $f=x^2y$. Da una parte $Yf=x\\cdot x^2=x^3$ e dunque $X(Yf)=y\\cdot3x^2=3x^2y$; dall'altra $Xf=y\\cdot2xy=2xy^2$ e dunque $Y(Xf)=x\\cdot4xy=4x^2y$. La differenza e $3x^2y-4x^2y=-x^2y$. Lo stesso valore si ottiene applicando a $f$ il campo $[X,Y]=y\\dfrac{\\partial}{\\partial y}-x\\dfrac{\\partial}{\\partial x}$, cioe $y\\cdot x^2-x\\cdot 2xy=-x^2y$: le due strade coincidono, e il risultato e del primo ordine, perche i termini in $\\partial^2$ si sono cancellati.","pieno":{"file":"gd-12-parentesi-lie.html","tappa":"01","come":"la parentesi come commutatore, e perche resta del primo ordine"},"controllo":[{"tipo":"uguale","sinistra":"x*diff(x**2*y,y)","vale":"x**3","dove":"esempio","appare":"Yf=x\\cdot x^2=x^3"},{"tipo":"uguale","sinistra":"y*diff(x**2*y,x)","vale":"2*x*y**2","dove":"esempio","appare":"Xf=y\\cdot2xy=2xy^2"},{"tipo":"uguale","sinistra":"y*diff(x*diff(x**2*y,y),x)","vale":"3*x**2*y","dove":"esempio","appare":"X(Yf)=y\\cdot3x^2=3x^2y"},{"tipo":"uguale","sinistra":"x*diff(y*diff(x**2*y,x),y)","vale":"4*x**2*y","dove":"esempio","appare":"Y(Xf)=x\\cdot4xy=4x^2y"},{"tipo":"uguale","sinistra":"3*x**2*y-4*x**2*y","vale":"-x**2*y","dove":"esempio","appare":"3x^2y-4x^2y=-x^2y"},{"tipo":"uguale","sinistra":"y*diff(x**2*y,y)-x*diff(x**2*y,x)","vale":"-x**2*y","dove":"esempio","appare":"y\\cdot x^2-x\\cdot 2xy=-x^2y"}]};
-STRUM["orientabilita"] = {"nome":"Orientabilità","riga":"Una varietà è orientabile se ammette un atlante in cui tutte le funzioni di transizione hanno jacobiano a determinante positivo; scegliere un tale atlante è orientarla.","serve":"Dice se ha senso, su tutta la varietà, distinguere un verso di rotazione o un lato. Per una superficie in $\\mathbb{R}^3$ equivale a scegliere con continuità un versore normale, che è la nozione di Analisi Vettoriale dietro i flussi e il teorema di Stokes. Le superfici compatte senza bordo dentro $\\mathbb{R}^3$ sono sempre orientabili, ed è per questo che il piano proiettivo, che non lo è, in $\\mathbb{R}^3$ non entra senza intersecarsi.","esempio":"Il nastro di Möbius non è orientabile: percorrendo l&rsquo;anima centrale il versore normale torna al punto di partenza rovesciato, e nessuna scelta continua lo evita. In termini di carte, ogni atlante ha almeno una transizione con jacobiano negativo, come la riflessione $(x,y)\\mapsto(x,-y)$, il cui jacobiano ha determinante $-1$: è il «rovesciamento» del normale scritto in coordinate. La sfera e il toro sono orientabili; il piano proiettivo $\\mathbb{RP}^2$ no, perché contiene un nastro di Möbius.","debito":"nel corso di Geometria Differenziale l&rsquo;orientazione è citata e usata, non costruita: le forme di volume e il teorema di Stokes su varietà, dove servirebbe davvero, stanno oltre il programma. Il caso concreto delle superfici in $\\mathbb{R}^3$ è in Analisi Vettoriale, al flusso.","controllo":[{"tipo":"uguale","sinistra":"Matrix([[1,0],[0,-1]]).det()","vale":"-1","dove":"esempio","appare":"determinante $-1$","nota":"jacobiano della riflessione (x,y) -> (x,-y)"}]};
-STRUM["omeomorfismo"] = {"nome":"Omeomorfismo","riga":"Una biiezione continua con inversa continua: due spazi omeomorfi sono lo stesso spazio scritto in due modi, per tutto ciò che la topologia sa vedere.","serve":"È la nozione di «uguale» che si usa quando si dice che una varietà è localmente come $\\mathbb{R}^n$. La richiesta che anche l'inversa sia continua non è pignoleria: senza di essa una biiezione continua può incollare cose lontane — l'applicazione $t\\mapsto(\\cos 2\\pi t,\\sin 2\\pi t)$ da $[0,1)$ alla circonferenza è continua e biunivoca, ma la sua inversa spezza la circonferenza in un punto, e infatti $[0,1)$ e $S^1$ non sono lo stesso spazio (uno è compatto, l'altro no). Le proprietà che si conservano per omeomorfismo — compattezza, connessione, dimensione, gruppo fondamentale — sono esattamente quelle di cui si può parlare su una varietà senza aver scelto una carta.","esempio":"L'intervallo aperto $(0,1)$ e la semiretta $(0,+\\infty)$ sono omeomorfi tramite $f(x)=\\dfrac{x}{1-x}$: è continua su $(0,1)$, manda $0^+$ in $0^+$ e $1^-$ in $+\\infty$, e la sua inversa è $g(y)=\\dfrac{y}{1+y}$, anch'essa continua. Che siano davvero una l'inversa dell'altra si verifica componendo: $g(f(x))=\\dfrac{x/(1-x)}{1+x/(1-x)}=x$. Ne segue che $(0,1)$ è omeomorfo anche a tutto $\\mathbb{R}$ (componendo con $y\\mapsto\\ln y$), il che dice una cosa che all'inizio sorprende: **la lunghezza non è una proprietà topologica**. Non lo è nemmeno l'essere limitato; lo è invece la compattezza, ed è per questo che $[0,1]$ non è omeomorfo a nessuno dei due.","debito":"nessun movimento del percorso tratta la topologia generale come argomento a sé: qui c'è ciò che serve per leggere la definizione di varietà. La classificazione di quali spazi sono omeomorfi a quali è il mestiere della topologia algebrica, e nel corso di Diverio entra solo per la numerabilità del gruppo fondamentale.","controllo":[{"tipo":"uguale","sinistra":"(x/(1-x))/(1+x/(1-x))","vale":"x","ipotesi":{"x":"positive"},"dove":"esempio","appare":"=x"}]};
 
 function schedaHTML(s){
   var q = (s.qui && s.qui[CORSO]) || s;
@@ -271,7 +297,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -319,11 +345,6 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "(Matrix([[0,1],[1,0]])*Matrix([[0,-I],[I,0]])-Matrix([[0,-I],[I,0]])*Matrix([[0,1],[1,0]]))[0,0]", "vale": "2*I", "dove": "08", "appare": "2i\\sigma_3"},
  {"tipo": "uguale", "sinistra": "3*(3-1)/2", "vale": "3", "dove": "08", "appare": "\\frac{n(n-1)}{2}"},
  {"tipo": "uguale", "sinistra": "2**2-1", "vale": "3", "dove": "08", "appare": "n^{2}-1"},
- {"tipo": "uguale", "sinistra": "Matrix([[0,-1],[1,0]]).exp()[0,0]", "vale": "cos(1)", "dove": "09", "appare": "\\cos1"},
- {"tipo": "uguale", "sinistra": "(exp(t*Matrix([[0,-1],[1,0]]))*exp(s*Matrix([[0,-1],[1,0]])))[0,0]", "vale": "cos(s+t)", "ipotesi": {"t": "real", "s": "real"}, "dove": "09", "appare": "\\cos(s+t)"},
- {"tipo": "simbolico", "dove": "09", "appare": "e^{(s+t)J}", "perche": "e' l'identita' che il testo dell'esercizio chiede di CONTROLLARE, non un risultato gia' ottenuto: il controllo vero e' l'asserzione sull'entrata del prodotto, che vale cos(s+t)"},
- {"tipo": "uguale", "sinistra": "Matrix([[0,-1],[1,0]]).trace()", "vale": "0", "dove": "09", "appare": "traccia nulla"},
- {"tipo": "uguale", "sinistra": "(4-1)*4/2", "vale": "6", "dove": "09", "appare": "dimensione $6$"},
  {"tipo": "simbolico", "dove": "01", "appare": "O(n)=\\{A^{T}A=I\\}", "perche": "e' l'equazione che definisce il gruppo ortogonale, cioe' il dato di partenza dell'esempio: non un risultato"},
  {"tipo": "simbolico", "dove": "06", "appare": "\\gamma_v(s+t)=\\gamma_v(s)\\,\\gamma_v(t)", "perche": "e' la proprieta' di omomorfismo della curva integrale, enunciata per un campo invariante generico: un teorema su oggetti non specificati"},
  {"tipo": "simbolico", "dove": "01", "appare": "L_g(h)=gh", "perche": "e' la definizione della traslazione sinistra: si battezza una mappa, non si calcola"},
@@ -643,51 +664,8 @@ CONTROLLO*/
    <b>Il grafico è la traduzione fisica della differenza topologica</b> fra $S^3$ e $\mathbb{RP}^3$: in $SU(2)$ il cammino che corrisponde a $2\pi$ collega $I$ a $-I$ — due punti <i>diversi</i> del gruppo, che però danno la stessa rotazione — mentre il cammino di $4\pi$ è un vero laccio chiuso e contraibile. <b>Il segno meno non è una convenzione di calcolo: è la memoria del fatto che si è percorso solo metà del rivestimento.</b>`}
 ]},
 
-/* ---------------- 09 · ESERCIZI ---------------- */
-{ num:'09', title:'Esercizi — tocca a te', meta:'l’esponenziale calcolato a mano · la legge di gruppo verificata · e il conto delle dimensioni',
-  blocchi:[
-  {t:'esercizio', title:'1 · L’esponenziale di una matrice, senza formule magiche',
-   src:'il conto che rende concreto il passaggio dallalgebra al gruppo',
-   testo:R`Sia $J=\begin{pmatrix}0&-1\\1&0\end{pmatrix}$. Calcola $e^{J}$ sommando la serie, verifica che appartiene a $SO(2)$, e controlla la legge $e^{sJ}e^{tJ}=e^{(s+t)J}$ — che per matrici generiche è falsa.`,
-   steps:[
-    {label:'La serie, raccolta a coppie', body:R`
-    <p>Il punto è che $J$ elevata al quadrato dà l&rsquo;opposto dell&rsquo;identità, quindi le potenze si ripetono con periodo quattro. Separando la serie esponenziale nei termini di indice pari e dispari, i primi ricostruiscono la serie del coseno moltiplicata per l&rsquo;identità e i secondi quella del seno moltiplicata per $J$. <b>Si ottiene la matrice di rotazione di un angolo pari al parametro</b>, e per il parametro uguale a uno l&rsquo;entrata in alto a sinistra vale $\cos1$.</p>
-    <p><b>Questo è il meccanismo generale dell&rsquo;esponenziale</b>, ed è utile riconoscerlo: quando la matrice soddisfa un&rsquo;equazione algebrica semplice, le potenze alte si riducono alle basse e la serie si somma in forma chiusa. È la stessa ragione per cui l&rsquo;esponenziale delle matrici di Pauli dà seni e coseni, e per cui l&rsquo;esponenziale di una matrice nilpotente è un polinomio.</p>
-    <p><b>La verifica di appartenenza</b>: il determinante della matrice ottenuta vale uno per l&rsquo;identità fondamentale fra seno e coseno, e le colonne sono ortonormali. Quindi $e^{J}$ sta in $SO(2)$, come deve, perché $J$ è antisimmetrica — e l&rsquo;antisimmetria è esattamente la condizione che definisce $\mathfrak{so}(2)$. <b>Si noti che $J$ ha traccia nulla</b>: è il caso particolare della regola secondo cui il determinante dell&rsquo;esponenziale è l&rsquo;esponenziale della traccia, che qui dà uno.</p>`},
-    {label:'La legge di gruppo, e perche in generale non vale', body:R`
-    <p>Moltiplicando le due matrici di rotazione e usando le formule di addizione si trova che l&rsquo;entrata in alto a sinistra del prodotto vale $\cos(s+t)$, cioè quella dell&rsquo;esponenziale della somma. <b>La legge vale</b>, ed era garantita perché le due matrici commutano fra loro — sono multipli della stessa $J$.</p>
-    <p><b>Per due matrici qualunque la legge è falsa</b>, e questo è il punto dell&rsquo;esercizio. Il prodotto $e^{A}e^{B}$ non è $e^{A+B}$ se $A$ e $B$ non commutano, e la correzione al primo ordine è governata dal commutatore: è la formula di Baker-Campbell-Hausdorff, il cui primo termine correttivo è metà della <span class="str" data-str="parentesi-di-lie">parentesi di Lie</span>. <b>La non commutatività del gruppo è la parentesi dell&rsquo;algebra</b>, e questo esercizio è il caso in cui la parentesi si annulla e quindi non si vede nulla.</p>
-    <p><b>Conseguenza fisica immediata</b>: comporre due rotazioni attorno ad assi diversi non equivale a ruotare attorno alla somma dei generatori, ed è il motivo per cui le rotazioni nello spazio non si sommano come i vettori. Per le traslazioni invece sì, perché il gruppo è commutativo — <b>e la differenza fra i due casi è tutta nell&rsquo;algebra di Lie</b>.</p>`}
-   ]},
-  {t:'esercizio', title:'2 · Contare le dimensioni senza parametrizzare',
-   src:'il metodo che funziona per ogni gruppo di matrici, e si fa a mente',
-   testo:R`Determina la dimensione di $SO(4)$, di $U(n)$ e di $SL(2,\mathbb{R})$ contando le equazioni indipendenti, e verifica in ciascun caso che il risultato coincida con la dimensione dello spazio delle matrici che formano l'algebra.`,
-   steps:[
-    {label:'Il metodo, e i tre casi', body:R`
-    <p>La regola è quella dei valori regolari: se il gruppo è la controimmagine di un valore regolare, la sua dimensione è quella dello spazio di partenza meno quella dello spazio d&rsquo;arrivo. Per $SO(n)$ lo spazio di partenza sono le matrici $n\times n$ e l&rsquo;arrivo sono le matrici <i>simmetriche</i>, perché $A^{T}A$ è sempre simmetrica. Quindi la dimensione è $n^{2}$ meno $\frac{n(n+1)}{2}$, cioè $\frac{n(n-1)}{2}$, e per $n=4$ si ottiene <b>dimensione $6$</b>.</p>
-    <p><b>Per $U(n)$</b> la condizione è che il prodotto della matrice per la sua aggiunta sia l&rsquo;identità, e il risultato è sempre hermitiano: le matrici hermitiane $n\times n$ formano uno spazio reale di dimensione $n^{2}$, e le matrici complesse uno di dimensione reale $2n^{2}$. La differenza è $n^{2}$. <b>Per $SU(n)$</b> si aggiunge la condizione sul determinante, che toglie una dimensione reale: resta $n^{2}-1$.</p>
-    <p><b>Per $SL(2,\mathbb{R})$</b> la sola condizione è che il determinante valga uno, cioè una equazione reale su quattro parametri reali: dimensione tre. È lo stesso numero di $SO(3)$ e $SU(2)$, e le tre algebre <i>non</i> sono isomorfe — $\mathfrak{sl}_2(\mathbb{R})$ ha una struttura diversa, e il gruppo non è compatto. <b>La dimensione non classifica</b>, ed è utile saperlo prima di dedurre troppo da un conto di parametri.</p>`},
-    {label:'Il controllo dal lato dell’algebra', body:R`
-    <p>Ogni conto si può rifare guardando l&rsquo;algebra, ed è il controllo che conviene sempre fare. L&rsquo;algebra si ottiene derivando la condizione lungo una curva che parte dall&rsquo;identità: per $SO(n)$ si trova che la matrice tangente dev&rsquo;essere <b>antisimmetrica</b>, e le antisimmetriche $n\times n$ formano uno spazio di dimensione $\frac{n(n-1)}{2}$ — lo stesso numero.</p>
-    <p><b>Per $U(n)$</b> la derivazione dà le matrici <b>antihermitiane</b>, di dimensione reale $n^{2}$; per $SU(n)$ si aggiunge la traccia nulla, che toglie uno. <b>Per $SL(n)$</b> si ottengono le matrici a traccia nulla, perché la derivata del determinante nell&rsquo;identità è la traccia. <b>Quest&rsquo;ultimo fatto vale la pena ricordarlo a sé</b>: è la formula di Jacobi, ed è il motivo per cui la condizione «determinante uno» si linearizza in «traccia zero».</p>
-    <p><b>Che i due conti coincidano non è una coincidenza ma il teorema del valore regolare</b>: lo spazio tangente alla fibra è il nucleo del differenziale, e contare il nucleo è contare le equazioni linearizzate. <b>Il conto sull&rsquo;algebra è però più sicuro</b>, perché la linearizzazione si fa senza doversi chiedere se il valore sia regolare.</p>`}
-   ]},
-  {t:'esercizio', title:'3 · Perche SO(3) non e omeomorfo a S^3',
-   src:'lesercizio che separa le due varieta senza topologia algebrica',
-   testo:R`Senza usare il gruppo fondamentale, trova una differenza fra $S^{3}$ e $\mathbb{RP}^{3}$ che si possa constatare con gli strumenti del corso. Poi spiega perché i due gruppi hanno la stessa algebra pur non essendo la stessa varietà.`,
-   steps:[
-    {label:'Una differenza constatabile', body:R`
-    <p>La via più diretta è l&rsquo;<span class="str" data-str="orientabilita">orientabilità</span> e la struttura del rivestimento: $S^{3}$ ammette una mappa di due a uno <i>su</i> $\mathbb{RP}^{3}$ — l&rsquo;identificazione antipodale — mentre non esiste nessuna mappa di due a uno da $\mathbb{RP}^{3}$ su $S^{3}$ che sia un rivestimento. <b>La relazione fra i due spazi non è simmetrica</b>, e già questo mostra che non sono lo stesso oggetto, perché un <span class="str" data-str="omeomorfismo">omeomorfismo</span> renderebbe ogni proprietà simmetrica.</p>
-    <p><b>Una seconda via, più concreta</b>: in $\mathbb{RP}^{3}$ esiste una curva chiusa il cui «doppio» è contraibile mentre lei non lo è, e questo si constata fisicamente con il trucco della cintura o della tazza d&rsquo;acqua — ruotando di $2\pi$ il braccio si resta attorcigliati, ruotando di $4\pi$ ci si scioglie. <b>Non è una dimostrazione formale, ma è un esperimento ripetibile</b>, ed è il motivo per cui questa differenza topologica è la più tangibile di tutta la matematica.</p>`},
-    {label:'Perche l’algebra non vede la differenza', body:R`
-    <p>L&rsquo;algebra di Lie è lo spazio tangente all&rsquo;identità: un oggetto <b>puramente locale</b>. Due gruppi che coincidono in un intorno dell&rsquo;identità hanno la stessa algebra, e il rivestimento $SU(2)\to SO(3)$ è proprio un diffeomorfismo vicino all&rsquo;identità — i due fogli si separano solo globalmente, quando si percorre un cammino intero.</p>
-    <p><b>La morale del movimento, e vale anche fuori di qui</b>: l&rsquo;algebra di Lie determina il gruppo solo localmente. Fissata un&rsquo;algebra, esiste <i>un solo</i> gruppo semplicemente connesso che la realizza — qui $SU(2)$ — e tutti gli altri si ottengono quozientandolo per un sottogruppo discreto del centro. <b>$SO(3)$ è $SU(2)$ quozientato per $\{\pm I\}$</b>, ed è tutta la differenza fra i due.</p>
-    <p><b>La conseguenza in fisica è che le rappresentazioni non coincidono.</b> Le rappresentazioni dell&rsquo;algebra sono le stesse per i due gruppi — sono quelle etichettate dallo spin, intero e semintero — ma solo quelle di spin intero scendono a $SO(3)$. <b>Lo spin semintero esiste perché la natura rappresenta il gruppo semplicemente connesso</b>, non quello delle rotazioni vere, e questo è il contenuto fisico del conto di questa tappa.</p>`}
-   ]}
-]},
-
-/* ---------------- 10 · IL SENSO ---------------- */
-{ num:'10', title:'Il senso, e le rotte', meta:'cosa lascia in mano, e dove i gruppi di Lie sono il linguaggio',
+/* ---------------- 09 · IL SENSO ---------------- */
+{ num:'09', title:'Il senso, e le rotte', meta:'cosa lascia in mano, e dove i gruppi di Lie sono il linguaggio',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> Un gruppo di Lie è un oggetto infinito e curvo, ma tutta la sua struttura infinitesima sta in uno <b>spazio vettoriale di dimensione finita con una parentesi</b>. Questo è ciò che rende le simmetrie continue calcolabili: invece di studiare varietà, si studiano algebre — e le algebre di Lie semplici sono state <b>classificate completamente</b> (Killing e Cartan, fine Ottocento), un risultato che non ha analogo per le varietà.</p>
@@ -721,7 +699,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -730,13 +708,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -746,7 +724,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -763,7 +741,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -782,7 +760,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -792,12 +770,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -808,8 +786,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -818,13 +796,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -835,7 +813,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -844,12 +822,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -890,7 +868,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

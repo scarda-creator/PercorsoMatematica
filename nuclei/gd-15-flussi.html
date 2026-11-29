@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -268,7 +297,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -355,9 +384,6 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "simplify(-y*diff(log(sqrt(x**2+y**2)),x)+x*diff(log(sqrt(x**2+y**2)),y))", "vale": "0", "ipotesi": {"x": "positive", "y": "real"}, "dove": "09", "appare": "Y(u)=0"},
  {"tipo": "uguale", "sinistra": "simplify(x*diff(atan(y/x),x)+y*diff(atan(y/x),y))", "vale": "0", "ipotesi": {"x": "positive", "y": "real"}, "dove": "09", "appare": "X(v)=0"},
  {"tipo": "uguale", "sinistra": "simplify(-y*diff(atan(y/x),x)+x*diff(atan(y/x),y))", "vale": "1", "ipotesi": {"x": "positive", "y": "real"}, "dove": "09", "appare": "Y(v)=1"},
- {"tipo": "uguale", "sinistra": "exp(-2)*exp(2)", "vale": "1", "dove": "10", "appare": "\\Phi_{-t}\\circ\\Phi_t"},
- {"tipo": "uguale", "sinistra": "diff(x0*exp(t),t).subs(t,0)", "vale": "x0", "ipotesi": {"x0": "positive", "t": "real"}, "dove": "10", "appare": "il generatore e $x\\,\\partial_x$"},
- {"tipo": "uguale", "sinistra": "(exp(t*Matrix([[1,0],[0,2]])))[1,1]", "vale": "exp(2*t)", "ipotesi": {"t": "real"}, "dove": "10", "appare": "e^{2t}"},
  {"tipo": "simbolico", "dove": "01", "appare": "\\Phi:\\mathbb{R}\\times M\\to M", "perche": "e' la notazione del flusso globale: una definizione di dominio, non un conto"},
  {"tipo": "simbolico", "dove": "01", "appare": "\\frac{d}{dt}\\Phi_t(p)=X\\big(\\Phi_t(p)\\big)", "perche": "e' l'equazione differenziale che DEFINISCE il flusso di X: la condizione imposta, non un risultato calcolato"},
  {"tipo": "uguale", "sinistra": "diff(Matrix([cos(t), sin(t)]),t)", "vale": "Matrix([-sin(t), cos(t)])", "ipotesi": {"t": "real"}, "nota": "la velocita' di (cos t, sin t) e' il campo X=(-y,x) calcolato in quel punto: e' la curva integrale per p=(1,0)", "dove": "08", "appare": "\\Phi_t(1,0)=(\\cos t,\\ \\sin t)"},
@@ -615,7 +641,7 @@ CONTROLLO*/
   <p>Un campo si dice <b>completo</b> quando genera un flusso globale, cioè quando ogni curva integrale massimale è definita per ogni tempo (Abate, Definizione 3.3.6: il dominio è tutto $\mathbb{R}\times M$). Lee lo dice con franchezza: guardando un campo non si capisce se è completo, e quando l'equazione non si risolve servono criteri generali. I criteri sono tre, e discendono tutti da un lemma solo.</p>`},
   {t:'prosa', title:'Il Lemma del Tempo Uniforme, dimostrato', tag:'teorema', html:R`
   <p><b>Lemma del Tempo Uniforme</b> (Lee 9.15). Se esiste $\epsilon>0$ tale che <i>per ogni</i> punto la curva integrale sia definita almeno su $(-\epsilon,\epsilon)$, allora il campo è <b>completo</b>.</p>
-  <p><b>Dimostrazione.</b> Se per qualche $p$ l'intervallo massimale fosse limitato a destra, sia $b$ il suo estremo superiore, e si scelga un tempo $t_0$ con $b-\epsilon<t_0<b$; si ponga $q=\Phi_{t_0}(p)$. Per ipotesi la curva da $q$ esiste almeno per $|t|<\epsilon$, e allora la curva che vale $\Phi_t(p)$ fino a $b$ e $\Phi_{t-t_0}(q)$ per $t_0-\epsilon<t<t_0+\epsilon$ è ben definita — sulla sovrapposizione le due espressioni coincidono per la legge di gruppo — ed è una curva integrale da $p$ che arriva fino a $t_0+\epsilon>b$. Contraddizione con la massimalità. <b>Il punto è l'uniformità</b>: un tempo di esistenza che non si assottiglia da punto a punto permette di ripartire sempre con un passo della stessa lunghezza.</p>
+  <p><b>Dimostrazione.</b> Se per qualche $p$ l'intervallo massimale fosse limitato a destra, sia $b$ il suo estremo superiore, e si scelga un tempo $t_0$ con $b-\epsilon\lt t_0\lt b$; si ponga $q=\Phi_{t_0}(p)$. Per ipotesi la curva da $q$ esiste almeno per $|t|<\epsilon$, e allora la curva che vale $\Phi_t(p)$ fino a $b$ e $\Phi_{t-t_0}(q)$ per $t_0-\epsilon\lt t\lt t_0+\epsilon$ è ben definita — sulla sovrapposizione le due espressioni coincidono per la legge di gruppo — ed è una curva integrale da $p$ che arriva fino a $t_0+\epsilon>b$. Contraddizione con la massimalità. <b>Il punto è l'uniformità</b>: un tempo di esistenza che non si assottiglia da punto a punto permette di ripartire sempre con un passo della stessa lunghezza.</p>
   <p>Manetti (Lemma 7.3) presenta lo stesso argomento nella forma costruttiva, che è quella da ricordare: per arrivare al tempo $t$ si sceglie $N$ con $|t/N|<\epsilon$ e si compone il flusso con se stesso $N$ volte, $\Phi_t=\Phi_{t/N}\circ\cdots\circ\Phi_{t/N}$. Nella forma di Diverio, con passi di mezzo epsilon, $\Phi_{n\epsilon/2}=(\Phi_{\epsilon/2})^{n}$, e <b>si copre tutto $\mathbb{R}$ a passi finiti</b>.</p>`},
   {t:'prosa', title:'I tre criteri che coprono quasi tutti i casi utili', tag:'regola operativa', html:R`
   <ul>
@@ -760,48 +786,8 @@ CONTROLLO*/
   <p>E la prova del 14/09 contiene il caso positivo. I campi $X=x\,\partial_x+y\,\partial_y$ e $Y=-y\,\partial_x+x\,\partial_y$ commutano e sono indipendenti fuori dall'origine, quindi devono esistere coordinate che li raddrizzano entrambi: sono $u=\log r$ e $v=\vartheta$, con $r=\sqrt{x^2+y^2}$ e $\vartheta=\arctan(y/x)$ sul semipiano $x>0$. Il controllo si fa applicando i campi alle funzioni coordinate: $X(u)=1$, $Y(u)=0$, $X(v)=0$, $Y(v)=1$. <b>Il logaritmo complesso $\log z=\log r+i\vartheta$ è la carta che raddrizza simultaneamente la dilatazione e la rotazione</b>, e il gruppo $CO^+(2)$ della prova, letto in quella carta, diventa la traslazione del piano $(u,v)$.</p>`}
 ]},
 
-/* ---------------- 10 · ESERCIZI ---------------- */
-{ num:'10', title:'Esercizi — tocca a te', meta:'dal flusso al campo e ritorno · il flusso di una matrice · e un campo non completo da riparare',
-  blocchi:[
-  {t:'esercizio', title:'1 · Risalire dal flusso al campo che lo genera',
-   src:'il conto inverso, che e quello che si sbaglia piu spesso',
-   testo:R`È data la famiglia di mappe $\Phi_t(x)=xe^{t}$ su $\mathbb{R}$. Verifica che è un flusso, trova il campo che la genera, e controlla che l'inversa di $\Phi_t$ sia $\Phi_{-t}$.`,
-   steps:[
-    {label:'Le tre verifiche', body:R`
-    <p><b>Al tempo zero</b> la mappa è l&rsquo;identità, perché l&rsquo;esponenziale di zero vale uno. <b>La proprietà di gruppo</b> segue dalla proprietà dell&rsquo;esponenziale: applicando prima il tempo $s$ e poi il tempo $t$ si moltiplica per il prodotto dei due esponenziali, che è l&rsquo;esponenziale della somma. <b>L&rsquo;inversa</b> si legge dalla stessa proprietà: componendo il tempo $t$ con il tempo opposto si ottiene l&rsquo;identità, e infatti il prodotto dei due esponenziali vale $1$ — il che è il conto dietro la scrittura $\Phi_{-t}\circ\Phi_t$.</p>
-    <p><b>Il campo si ottiene derivando in $t=0$</b>, ed è la definizione di generatore infinitesimale: la derivata rispetto al tempo della posizione, valutata all&rsquo;istante iniziale, vale $x_0$. Quindi <b>il generatore e $x\,\partial_x$</b>, cioè il campo di dilatazione. <b>Si noti l&rsquo;ordine delle operazioni</b>: si deriva rispetto al tempo tenendo fermo il punto di partenza, non rispetto alla posizione. Invertire i due è l&rsquo;errore tipico e produce il campo sbagliato.</p>`},
-    {label:'Che cosa dice il segno del campo', body:R`
-    <p>Il campo $x\,\partial_x$ punta verso l&rsquo;esterno a destra dell&rsquo;origine e verso l&rsquo;esterno a sinistra — cioè si allontana sempre dall&rsquo;origine — e si annulla nell&rsquo;origine stessa, che è quindi un <b>punto fisso del flusso</b>. Coerentemente, $\Phi_t(0)$ vale zero per ogni $t$.</p>
-    <p><b>Gli zeri del campo sono esattamente i punti fissi del flusso</b>, ed è una corrispondenza che vale sempre: la curva integrale da un punto dove il campo si annulla è costante, per unicità. <b>È il primo strumento della teoria qualitativa</b> — si trovano gli zeri, si linearizza attorno a ciascuno, e si legge il comportamento locale dal segno degli autovalori. Qui l&rsquo;autovalore è $+1$ e l&rsquo;origine è un punto fisso <i>repulsivo</i>.</p>`}
-   ]},
-  {t:'esercizio', title:'2 · Il flusso di un campo lineare, in due dimensioni',
-   src:'il caso in cui esponenziale di matrice e flusso sono la stessa cosa',
-   testo:R`Sia $A=\begin{pmatrix}1&0\\0&2\end{pmatrix}$ e si consideri il campo lineare $\dot{\mathbf x}=A\mathbf x$ su $\mathbb{R}^{2}$. Scrivi il flusso, di' se è completo, e descrivi le orbite.`,
-   steps:[
-    {label:'Il flusso, e la completezza', body:R`
-    <p>Il flusso è l&rsquo;esponenziale della matrice moltiplicata per il tempo, applicato al dato iniziale. Essendo $A$ diagonale, l&rsquo;esponenziale si calcola entrata per entrata: la prima coordinata viene moltiplicata per $e^{t}$ e la seconda per <b>$e^{2t}$</b>. <b>Il flusso è definito per ogni tempo reale e ogni punto</b>, quindi il campo è completo — come dev&rsquo;essere per ogni campo lineare, la cui crescita al più esponenziale non raggiunge l&rsquo;infinito in tempo finito.</p>
-    <p><b>La verifica della proprietà di gruppo è gratuita</b>: componendo due volte si moltiplicano gli esponenziali, e per una matrice fissata le due esponenziali commutano sempre. <b>Questo è il caso in cui esponenziale di matrice e flusso coincidono letteralmente</b>, ed è il motivo per cui i due argomenti si studiano insieme: lo stesso oggetto è un sottogruppo a un parametro se lo si guarda dal gruppo delle matrici invertibili, e un flusso se lo si guarda dal piano su cui agisce.</p>`},
-    {label:'Le orbite, e il nodo improprio', body:R`
-    <p>Eliminando il tempo fra le due coordinate si trova che le orbite sono le curve del tipo «seconda coordinata proporzionale al quadrato della prima», cioè <b>parabole</b> tangenti all&rsquo;asse lento. Gli assi coordinati sono orbite a sé — le semirette — e l&rsquo;origine è l&rsquo;unico punto fisso.</p>
-    <p><b>La forma delle orbite è governata dal rapporto degli autovalori</b>, non dai loro valori: se fossero stati uguali le orbite sarebbero state rette per l&rsquo;origine, se fossero stati di segno opposto sarebbero state iperboli e l&rsquo;origine una sella. <b>Qui entrambi sono positivi e diversi, e la configurazione si chiama nodo improprio</b>: tutto scappa dall&rsquo;origine, ma più in fretta lungo la direzione con autovalore maggiore, e per questo le traiettorie si incurvano verso quell&rsquo;asse.</p>
-    <p><b>La lettura in termini di flusso</b>: la mappa $\Phi_t$ è una dilatazione anisotropa, e la sua matrice jacobiana ha determinante $e^{3t}$, che cresce. <b>Il flusso non conserva le aree</b> — a differenza dei flussi hamiltoniani, dove il determinante resta $1$ per ogni tempo — e quel determinante è l&rsquo;esponenziale dell&rsquo;integrale della divergenza del campo, che qui vale $3$. È la formula di Liouville, ed è la ragione per cui in meccanica la divergenza nulla del campo hamiltoniano equivale alla conservazione del volume nello spazio delle fasi.</p>`}
-   ]},
-  {t:'esercizio', title:'3 · Rendere completo un campo che non lo e',
-   src:'la tecnica della funzione bump, applicata invece che solo nominata',
-   testo:R`Il campo $X=x^{2}\partial_x$ su $\mathbb{R}$ non è completo. Costruisci un campo completo che coincida con $X$ sull'intervallo $[-1,1]$, e spiega che cosa si è perso.`,
-   steps:[
-    {label:'La costruzione', body:R`
-    <p>Si prende una funzione bump $\chi$ — liscia, identicamente $1$ su $[-1,1]$, identicamente nulla fuori da $[-2,2]$, con valori in $[0,1]$ — che si costruisce a partire dalla funzione $e^{-1/t}$, liscia ma non analitica. Si pone allora $\tilde X=\chi\,X$, cioè si moltiplica il coefficiente del campo per la bump.</p>
-    <p><b>Il nuovo campo ha supporto compatto</b>, contenuto in $[-2,2]$, quindi è completo per il primo dei tre criteri. Fuori dal supporto è il campo nullo e le curve integrali sono costanti; dentro, il supporto è compatto e fornisce l&rsquo;$\epsilon$ uniforme. <b>E su $[-1,1]$ coincide con $X$</b>, perché lì la bump vale uno: le curve integrali che restano in quell&rsquo;intervallo sono esattamente quelle di partenza.</p>`},
-    {label:'Che cosa si e perso, e perche la tecnica vale comunque', body:R`
-    <p>Si è perso il comportamento all&rsquo;esterno: le soluzioni che prima esplodevano ora si fermano, rallentando fino a diventare costanti oltre $2$. <b>Il campo modificato non risponde più alla domanda originale</b>, e sarebbe un errore usarlo per studiare l&rsquo;esplosione.</p>
-    <p><b>Ma la tecnica è centrale in geometria, e vale la pena capire a che cosa serve davvero.</b> Serve quando ciò che interessa è <i>locale</i> — un intorno di un punto, una carta, una sottovarietà — e serve un oggetto <i>globale</i> per poter applicare i teoremi. Si prende l&rsquo;oggetto locale, lo si moltiplica per una bump, e si ottiene un oggetto globale che coincide con quello di partenza dove serve. È l&rsquo;operazione che si fa ogni volta che si dice «si estende con una partizione dell&rsquo;unità», ed è quella che l&rsquo;Esercizio 3.26 di Abate usa per dimostrare che i diffeomorfismi di una varietà connessa agiscono transitivamente: un campo a supporto compatto nella palla, il cui flusso al tempo $1$ porta un punto dato in un altro.</p>
-    <p><b>Il prezzo è sempre lo stesso e va dichiarato</b>: l&rsquo;oggetto globale non è canonico, dipende dalla bump scelta. Ciò che si dimostra con esso deve quindi riguardare solo la regione in cui coincide con l&rsquo;originale, oppure essere indipendente dalla scelta. <b>Chi dimentica questo prezzo dimostra teoremi falsi</b>, ed è la ragione per cui gli enunciati con le partizioni dell&rsquo;unità sono sempre formulati con cura.</p>`}
-   ]}
-]},
-
-/* ---------------- 11 · IL SENSO ---------------- */
-{ num:'11', title:'Il senso, e le rotte', meta:'cosa lascia in mano, e dove il flusso e il linguaggio naturale',
+/* ---------------- 10 · IL SENSO ---------------- */
+{ num:'10', title:'Il senso, e le rotte', meta:'cosa lascia in mano, e dove il flusso e il linguaggio naturale',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> Un campo vettoriale e un gruppo a un parametro di diffeomorfismi sono <b>lo stesso oggetto</b> visto in due modi: infinitesimo e finito. Passare dall'uno all'altro è integrare o derivare, e quasi tutta la fisica teorica consiste nel fare quel passaggio in un verso o nell'altro — dai generatori alle trasformazioni, e viceversa.</p>
@@ -835,7 +821,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -844,13 +830,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -860,7 +846,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -877,7 +863,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -896,7 +882,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -906,12 +892,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -922,8 +908,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -932,13 +918,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -949,7 +935,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -958,12 +944,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1004,7 +990,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

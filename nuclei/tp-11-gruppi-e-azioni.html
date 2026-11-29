@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -269,7 +298,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -294,14 +323,14 @@ id:        tp-11 — gruppi e azioni: la simmetria come struttura
 identita:  una simmetria non e' una trasformazione sola ma l'insieme di tutte quelle che lasciano invariato qualcosa, e quell'insieme ha una struttura che non dipende da che cosa trasforma: si compone, ha un'identita', ogni elemento si disfa. Qui si costruisce quella struttura - gruppo, sottogruppo, omomorfismo, nucleo, sottogruppo normale, quoziente - e la si fa agire su un insieme, perche' in fisica un gruppo non si incontra mai da solo: si incontra mentre muove qualcosa (punti dello spazio, stati, particelle). Ogni definizione ha il suo esempio fisico: le traslazioni, le rotazioni, il gruppo di Galilei letto come gruppo e non come fisica, le permutazioni di N particelle col loro segno
 copre:     3.1 — Gruppi, omomorfismi, sottogruppi normali e quozienti; azioni, orbite, stabilizzatori;...
 serve:     tp-05 (tp-05-il-quoziente.html)
-apre:      tp-12 (tp-12-rappresentazioni-e-schur.html), tp-14 (da costruire), tp-10 (tp-10-anelli-ideali-germi.html)
+apre:      tp-12 (tp-12-rappresentazioni-e-schur.html), tp-14 (tp-14-gruppo-fondamentale.html), tp-10 (tp-10-anelli-ideali-germi.html)
 strumenti: gruppo · omomorfismo · gruppo-delle-permutazioni · gruppo-di-lie · classe-di-equivalenza · quoziente-topologico
 fonti:     Landau-Lifsic 3, cap. XII, §§91-92
 fonti:     Lee cap. 7 (omomorfismi e azioni)
 fonti:     Ballentine §3.2 e §17.1
 coordinate: Landau-Lifsic, Fisica Teorica 3, Meccanica quantistica (Editori Riuniti-MIR 1976) pp. 419-427 · Lee, Introduction to Smooth Manifolds (2a ed.) pp. 151-157, 161-169 · Ballentine, Quantum Mechanics: A Modern Development pp. 65-71, 470-472
 profondita: non e' un corso di algebra: si prende la catena che serve a leggere mq-07, mq-09 e mq-22 senza parole mai definite, e si dimostra cio' che li' si usa (il nucleo e' normale, il primo teorema di isomorfismo, il segno e' un omomorfismo, la formula orbita-stabilizzatore per i gruppi finiti). Fuori: teoremi di Sylow, gruppi risolubili, classificazione dei gruppi finiti - nessun movimento della navicella li usa. Il gruppo di Galilei entra come esempio della struttura: la sua fisica e' di mq-07 e qui non si rifa'.
-generata:  2026-11-09 da mappa.json — non modificare a mano, si cambia la mappa
+generata:  2026-11-10 da mappa.json — non modificare a mano, si cambia la mappa
 MOVIMENTO*/
 
 /*CONTROLLO
@@ -597,9 +626,9 @@ CONTROLLO*/
   <p>Si scrivono in <b>notazione a cicli</b>: $(1\,2\,3)$ è la permutazione che manda $1\to2$, $2\to3$, $3\to1$; $(1\,2)$ scambia $1$ e $2$ e lascia fermo il resto, e si chiama <b>trasposizione</b>. Il prodotto $\sigma\tau$ si legge come composizione di funzioni, quindi da destra: prima $\tau$, poi $\sigma$. Con questa convenzione $(1\,2)(2\,3)=(1\,2\,3)$, mentre $(2\,3)(1\,2)=(1\,3\,2)$: le due permutazioni sono diverse, e $S_3$ è il più piccolo gruppo non commutativo. Lo si vede seguendo l'$1$: nel primo prodotto $(2\,3)$ lo lascia fermo e $(1\,2)$ lo manda in $2$; nel secondo $(1\,2)$ lo manda in $2$ e $(2\,3)$ lo manda in $3$.</p>
   <p>Ogni permutazione è un prodotto di cicli disgiunti, e ogni ciclo è un prodotto di trasposizioni: $(a_1\,a_2\,\cdots\,a_k)=(a_1\,a_k)\cdots(a_1\,a_3)(a_1\,a_2)$. Quindi <b>le trasposizioni generano $S_N$</b>: ogni riordinamento di $N$ oggetti si ottiene scambiandoli a due a due.</p>`},
   {t:'reveal', title:'Il segno è un omomorfismo', tag:'teorema', steps:[
-   {label:'La definizione', body:R`<p>Si pone $$\operatorname{sgn}\sigma=\prod_{i<j}\frac{\sigma(j)-\sigma(i)}{j-i}.$$ Ogni coppia $\{i,j\}$ compare una volta, e quando $\{i,j\}$ percorre tutte le coppie anche $\{\sigma(i),\sigma(j)\}$ le percorre tutte; quindi numeratore e denominatore contengono gli stessi fattori a meno del segno, e il prodotto vale $\pm1$: vale $-1$ elevato al numero di <b>inversioni</b>, le coppie $i<j$ con $\sigma(i)>\sigma(j)$. È la stessa cosa che chiedersi come cambia il polinomio $\Delta=\prod_{i<j}(x_j-x_i)$ quando si permutano le variabili.</p>`},
+   {label:'La definizione', body:R`<p>Si pone $$\operatorname{sgn}\sigma=\prod_{i\lt j}\frac{\sigma(j)-\sigma(i)}{j-i}.$$ Ogni coppia $\{i,j\}$ compare una volta, e quando $\{i,j\}$ percorre tutte le coppie anche $\{\sigma(i),\sigma(j)\}$ le percorre tutte; quindi numeratore e denominatore contengono gli stessi fattori a meno del segno, e il prodotto vale $\pm1$: vale $-1$ elevato al numero di <b>inversioni</b>, le coppie $i\lt j$ con $\sigma(i)>\sigma(j)$. È la stessa cosa che chiedersi come cambia il polinomio $\Delta=\prod_{i\lt j}(x_j-x_i)$ quando si permutano le variabili.</p>`},
    {label:'Due conti su S_3', body:R`<p>Per $\sigma=(1\,2\,3)$, cioè $\sigma(1)=2$, $\sigma(2)=3$, $\sigma(3)=1$, le tre coppie danno $\frac{3-2}{2-1}\cdot\frac{1-2}{3-1}\cdot\frac{1-3}{3-2}$, e quindi $$\operatorname{sgn}(1\,2\,3)=+1.$$ Per lo scambio $\tau=(1\,2)$ le coppie danno $\frac{1-2}{2-1}\cdot\frac{3-2}{3-1}\cdot\frac{3-1}{3-2}$, e quindi $$\operatorname{sgn}(1\,2)=-1.$$ In generale una trasposizione ha segno $-1$ e un ciclo di lunghezza $k$ ha segno $(-1)^{k-1}$, perché è prodotto di $k-1$ trasposizioni — purché il segno sia moltiplicativo, che è il passo successivo.</p>`},
-   {label:'sgn(στ) = sgn σ · sgn τ', body:R`<p>Si spezza il prodotto inserendo un fattore uguale sopra e sotto: $$\operatorname{sgn}(\sigma\tau)=\prod_{i<j}\frac{\sigma(\tau(j))-\sigma(\tau(i))}{\tau(j)-\tau(i)}\cdot\prod_{i<j}\frac{\tau(j)-\tau(i)}{j-i}.$$ Il secondo prodotto è $\operatorname{sgn}\tau$. Nel primo, il fattore $\frac{\sigma(q)-\sigma(p)}{q-p}$ non cambia scambiando $p$ e $q$, quindi dipende solo dalla coppia non ordinata $\{p,q\}=\{\tau(i),\tau(j)\}$; e quando $\{i,j\}$ percorre tutte le coppie, $\{\tau(i),\tau(j)\}$ le percorre tutte una volta. Il primo prodotto è quindi $\operatorname{sgn}\sigma$. Dunque $\operatorname{sgn}:S_N\to\{\pm1\}$ è un omomorfismo, e il suo nucleo $A_N$, le permutazioni pari, è un sottogruppo normale di indice $2$.</p>`}
+   {label:'sgn(στ) = sgn σ · sgn τ', body:R`<p>Si spezza il prodotto inserendo un fattore uguale sopra e sotto: $$\operatorname{sgn}(\sigma\tau)=\prod_{i\lt j}\frac{\sigma(\tau(j))-\sigma(\tau(i))}{\tau(j)-\tau(i)}\cdot\prod_{i\lt j}\frac{\tau(j)-\tau(i)}{j-i}.$$ Il secondo prodotto è $\operatorname{sgn}\tau$. Nel primo, il fattore $\frac{\sigma(q)-\sigma(p)}{q-p}$ non cambia scambiando $p$ e $q$, quindi dipende solo dalla coppia non ordinata $\{p,q\}=\{\tau(i),\tau(j)\}$; e quando $\{i,j\}$ percorre tutte le coppie, $\{\tau(i),\tau(j)\}$ le percorre tutte una volta. Il primo prodotto è quindi $\operatorname{sgn}\sigma$. Dunque $\operatorname{sgn}:S_N\to\{\pm1\}$ è un omomorfismo, e il suo nucleo $A_N$, le permutazioni pari, è un sottogruppo normale di indice $2$.</p>`}
   ]},
   {t:'plot', title:'S_3 come simmetrie del triangolo equilatero',
    intro:R`Le sei permutazioni dei vertici $1,2,3$ sono esattamente le sei isometrie del triangolo: tre rotazioni e tre riflessioni.`,
@@ -690,7 +719,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -699,13 +728,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -715,7 +744,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -732,7 +761,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -751,7 +780,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -761,12 +790,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -777,8 +806,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -787,13 +816,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -804,7 +833,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -813,12 +842,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -859,7 +888,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

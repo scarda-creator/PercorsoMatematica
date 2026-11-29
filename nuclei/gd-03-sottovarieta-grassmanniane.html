@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -245,7 +274,6 @@ STRUM["base-numerabile"] = {"nome":"Base numerabile","riga":"Uno spazio è a bas
 STRUM["hausdorff"] = {"nome":"Hausdorff","riga":"Uno spazio è di Hausdorff (assioma $T_2$, o separato) quando due punti distinti qualunque si possono racchiudere in due aperti disgiunti.","serve":"a dare senso univoco alla parola «limite»: in uno spazio di Hausdorff una successione non può convergere a due punti diversi, quindi scrivere $\\lim_n x_n=p$ individua un solo $p$. La conseguenza che si usa più spesso in geometria differenziale è però un'altra e più forte: Hausdorff è l'ipotesi che converte «compatto» in «chiuso» — ogni sottoinsieme compatto di uno spazio di Hausdorff è chiuso — ed è per questo che la separazione è la prima delle tre clausole della definizione di varietà topologica, accanto a «localmente euclideo» e «a base numerabile». Attenzione al verso: il sottospazio la eredita sempre (gli aperti disgiunti dell'ambiente si intersecano col sottospazio e restano disgiunti), mentre il quoziente può romperla, perché la sua topologia guarda in uscita.","esempio":"Ogni spazio metrico è di Hausdorff, e lo si vede col punto medio. Su $\\mathbb{R}$, presi $p=0$ e $q=8$, la distanza è $D=8$ e si pone $\\varepsilon=\\tfrac{8-0}{2}=4$: le palle aperte $B(0,4)=(-4,4)$ e $B(8,4)=(4,12)$ sono disgiunte. Se un punto $z$ stesse in entrambe, la disuguaglianza triangolare darebbe $D\\le d(0,z)+d(z,8)\\lt\\varepsilon+\\varepsilon=4+4=8=D$, cioè $8\\lt 8$, assurdo. Il margine è il più stretto possibile: le due palle si toccano nell'unico punto $0+4=8-4=4$, che però, essendo aperte, non appartiene a nessuna delle due.","pieno":{"file":"tp-06-hausdorff-e-separazione.html","tappa":"01","come":"la definizione di Hausdorff nella forma diretta, perché non è ridondante rispetto a «localmente euclideo», e il fatto che il sottospazio la eredita"},"controllo":[{"tipo":"uguale","sinistra":"(8-0)/2","vale":"4","dove":"esempio","appare":"\\tfrac{8-0}{2}=4"},{"tipo":"uguale","sinistra":"4+4","vale":"8","dove":"esempio","appare":"4+4=8"},{"tipo":"uguale","sinistra":"0+4","vale":"4","dove":"esempio","appare":"0+4=8-4=4"},{"tipo":"uguale","sinistra":"8-4","vale":"4","dove":"esempio","appare":"0+4=8-4=4"},{"tipo":"simbolico","dove":"serve","appare":"\\lim_n x_n=p","perche":"definizione o notazione introdotta, non un conto"}]};
 STRUM["gruppo-di-lie"] = {"nome":"Gruppo di Lie","riga":"Una varieta differenziabile che e anche un gruppo, e in cui il prodotto $(g,h)\\mapsto gh$ e l'inverso $g\\mapsto g^{-1}$ sono applicazioni lisce.","serve":"a trattare insieme due strutture che di solito si studiano separate: la simmetria (il gruppo) e il calcolo differenziale (la varieta). La conseguenza che si usa di piu e l'omogeneita: le traslazioni $L_g(x)=gx$ sono diffeomorfismi, quindi ogni punto ha un intorno diffeomorfo a quello dell'identita, e tutto cio che si dimostra nell'identita si trasporta ovunque gratis. Da qui seguono due fatti usati continuamente: ogni gruppo di Lie e parallelizzabile, e per conoscerne la geometria infinitesima basta lo spazio tangente in un punto solo, che si chiama la sua algebra di Lie.","esempio":"Il gruppo delle rotazioni del piano $SO(2)$ e la circonferenza. Una sua matrice e $R(\\theta)=\\begin{pmatrix}\\cos\\theta & -\\sin\\theta\\\\ \\sin\\theta & \\cos\\theta\\end{pmatrix}$, e che il determinante valga $1$ si verifica subito: $\\cos^2\\theta+\\sin^2\\theta=1$. Il prodotto e liscio perche in coordinate e l'addizione degli angoli — svolgendo la riga in alto del prodotto $R(\\alpha)R(\\varphi)$ si trova $\\cos\\alpha\\cos\\varphi-\\sin\\alpha\\sin\\varphi=\\cos(\\alpha+\\varphi)$ e $\\sin\\alpha\\cos\\varphi+\\cos\\alpha\\sin\\varphi=\\sin(\\alpha+\\varphi)$, cioe $R(\\alpha)R(\\varphi)=R(\\alpha+\\varphi)$ — e l'inverso e $R(-\\theta)$, liscio in $\\theta$. La varieta sottostante e $S^1$, di dimensione $1$.","pieno":{"file":"gd-14-gruppi-di-lie.html","tappa":"01","come":"i gruppi di matrici, la traslazione che rende tutto omogeneo, e l'algebra di Lie come tangente all'identita"},"controllo":[{"tipo":"uguale","sinistra":"cos(theta)**2+sin(theta)**2","vale":"1","dove":"esempio","appare":"\\cos^2\\theta+\\sin^2\\theta=1"},{"tipo":"uguale","sinistra":"cos(alpha)*cos(varphi)-sin(alpha)*sin(varphi)","vale":"cos(alpha+varphi)","dove":"esempio","appare":"\\cos\\alpha\\cos\\varphi-\\sin\\alpha\\sin\\varphi=\\cos(\\alpha+\\varphi)"},{"tipo":"uguale","sinistra":"sin(alpha)*cos(varphi)+cos(alpha)*sin(varphi)","vale":"sin(alpha+varphi)","dove":"esempio","appare":"\\sin\\alpha\\cos\\varphi+\\cos\\alpha\\sin\\varphi=\\sin(\\alpha+\\varphi)"}]};
 STRUM["compattezza"] = {"nome":"Compattezza","riga":"Ogni ricoprimento aperto ammette un sottoricoprimento finito: è la proprietà che permette di passare da «vale vicino a ogni punto» a «vale su tutto», con un numero finito di passi.","serve":"È l'ipotesi che rende globali le conclusioni locali, ed è per questo che ricorre in ogni dimostrazione di geometria differenziale. In $\\mathbb{R}^n$ equivale a chiuso e limitato (Heine-Borel), ma su una varietà quell'equivalenza non si può usare come definizione, perché «limitato» richiede una distanza e una varietà non ne ha una privilegiata. La conseguenza che si usa più spesso è negativa: gli unici sottoinsiemi di $\\mathbb{R}^n$ che sono **insieme** aperti e compatti sono $\\emptyset$ e nient'altro — ed è l'argomento per cui una varietà compatta non può essere coperta da una sola carta.","esempio":"L'intervallo $(0,1)$ non è compatto, e si vede esibendo un ricoprimento senza sottoricoprimento finito: gli aperti $A_n=\\left(\\tfrac1n,1\\right)$ per $n\\ge2$ ricoprono $(0,1)$, perché ogni $x\\gt0$ sta in $A_n$ appena $\\tfrac1n\\lt x$, cioè appena $n\\gt1/x$. Ma una sottofamiglia finita $A_{n_1},\\dots,A_{n_k}$ ha un indice massimo $N$, quindi la sua unione è $\\left(\\tfrac1N,1\\right)$, e il punto $x=\\tfrac1{2N}$ resta fuori: è positivo, dunque sta in $(0,1)$, ed è minore di $\\tfrac1N$. Il conto che regge l'argomento è $\\lim_{n\\to\\infty}\\tfrac1n=0$: gli $A_n$ si avvicinano a coprire tutto, ma nessuno di essi contiene un intorno di $0$, e servirebbero tutti. Chiudendo l'intervallo, $[0,1]$ diventa compatto e quel ricoprimento smette di essere un ricoprimento — $0$ non sta in nessun $A_n$.","debito":"la dimostrazione del teorema di Heine-Borel e la teoria generale degli spazi compatti stanno fuori dal percorso: qui c'è l'uso che se ne fa. Nel corso di Diverio la compattezza entra come ipotesi (sfera, gruppi di Lie compatti) e come conclusione della locale compattezza delle varietà.","controllo":[{"tipo":"limite","espr":"1/n","var":"n","a":"oo","vale":"0","ipotesi":{"n":"positive"},"dove":"esempio","appare":"\\lim_{n\\to\\infty}\\tfrac1n=0"},{"tipo":"disuguaglianza","sinistra":"1/(2*N)","destra":"1/N","relazione":"<","ipotesi":{"N":"positive"},"dove":"esempio","appare":"minore di $\\tfrac1N$"}]};
-STRUM["omeomorfismo"] = {"nome":"Omeomorfismo","riga":"Una biiezione continua con inversa continua: due spazi omeomorfi sono lo stesso spazio scritto in due modi, per tutto ciò che la topologia sa vedere.","serve":"È la nozione di «uguale» che si usa quando si dice che una varietà è localmente come $\\mathbb{R}^n$. La richiesta che anche l'inversa sia continua non è pignoleria: senza di essa una biiezione continua può incollare cose lontane — l'applicazione $t\\mapsto(\\cos 2\\pi t,\\sin 2\\pi t)$ da $[0,1)$ alla circonferenza è continua e biunivoca, ma la sua inversa spezza la circonferenza in un punto, e infatti $[0,1)$ e $S^1$ non sono lo stesso spazio (uno è compatto, l'altro no). Le proprietà che si conservano per omeomorfismo — compattezza, connessione, dimensione, gruppo fondamentale — sono esattamente quelle di cui si può parlare su una varietà senza aver scelto una carta.","esempio":"L'intervallo aperto $(0,1)$ e la semiretta $(0,+\\infty)$ sono omeomorfi tramite $f(x)=\\dfrac{x}{1-x}$: è continua su $(0,1)$, manda $0^+$ in $0^+$ e $1^-$ in $+\\infty$, e la sua inversa è $g(y)=\\dfrac{y}{1+y}$, anch'essa continua. Che siano davvero una l'inversa dell'altra si verifica componendo: $g(f(x))=\\dfrac{x/(1-x)}{1+x/(1-x)}=x$. Ne segue che $(0,1)$ è omeomorfo anche a tutto $\\mathbb{R}$ (componendo con $y\\mapsto\\ln y$), il che dice una cosa che all'inizio sorprende: **la lunghezza non è una proprietà topologica**. Non lo è nemmeno l'essere limitato; lo è invece la compattezza, ed è per questo che $[0,1]$ non è omeomorfo a nessuno dei due.","debito":"nessun movimento del percorso tratta la topologia generale come argomento a sé: qui c'è ciò che serve per leggere la definizione di varietà. La classificazione di quali spazi sono omeomorfi a quali è il mestiere della topologia algebrica, e nel corso di Diverio entra solo per la numerabilità del gruppo fondamentale.","controllo":[{"tipo":"uguale","sinistra":"(x/(1-x))/(1+x/(1-x))","vale":"x","ipotesi":{"x":"positive"},"dove":"esempio","appare":"=x"}]};
 
 function schedaHTML(s){
   var q = (s.qui && s.qui[CORSO]) || s;
@@ -274,7 +302,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -320,15 +348,6 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "n**2-n*(n+1)/2", "vale": "n*(n-1)/2", "ipotesi": {"n": "integer"}, "dove": "03", "appare": "\\dim O(n)=n^{2}-\\frac{n(n+1)}{2}=\\frac{n(n-1)}{2}."},
  {"tipo": "simbolico", "dove": "03", "appare": "x^{3}=y^{3}", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
  {"tipo": "simbolico", "dove": "03", "appare": "x^{2}+y^{2}+z^{2}=-1", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "simbolico", "dove": "10", "appare": "F(x,y,z)=\\left(\\sqrt{x^{2}+y^{2}}-R\\right)^{2}+z^{2}=r^{2}.", "perche": "definizione o notazione introdotta, non un conto"},
- {"tipo": "uguale", "sinistra": "3-1", "vale": "2", "dove": "10", "appare": "\\dim=3-1=2."},
- {"tipo": "simbolico", "dove": "10", "appare": "S=\\{(x,y)\\in\\mathbb{R}^{2}:y^{2}=x^{2}\\}", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "simbolico", "dove": "10", "appare": "T=\\{(x,y):y^{3}=x^{3}\\}", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "uguale", "sinistra": "Matrix([diff(y**2-x**2,x),diff(y**2-x**2,y)])", "vale": "Matrix([-2*x,2*y])", "dove": "10", "appare": "\\nabla F=(-2x,2y)"},
- {"tipo": "uguale", "sinistra": "Matrix([diff(y**3-x**3,x),diff(y**3-x**3,y)])", "vale": "Matrix([-3*x**2,3*y**2])", "dove": "10", "appare": "\\nabla F=(-3x^{2},3y^{2})"},
- {"tipo": "simbolico", "dove": "10", "appare": "y^{2}=x^{2}", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "simbolico", "dove": "10", "appare": "y^{3}=x^{3}", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "simbolico", "dove": "10", "appare": "\\mathbb{R}^{n}=V_0\\oplus W_0", "perche": "definizione o notazione introdotta, non un conto"},
  {"tipo": "somma", "espr": "i", "var": "i", "da": "1", "a": "k", "vale": "k*(k+1)/2", "ipotesi": {"k": "positive"}, "dove": "08", "appare": "\\dim V_k(\\mathbb{R}^n)=nk-\\tfrac{k(k+1)}2"},
  {"tipo": "uguale", "sinistra": "4*2-2*(2+1)/2", "vale": "5", "dove": "08", "appare": "\\dim V_2(\\mathbb{R}^4)=8-3=5"},
  {"tipo": "uguale", "sinistra": "2*(4-2)+2*(2-1)/2", "vale": "5", "dove": "08", "appare": "\\dim G(2,4)+\\dim O(2)=4+1=5"},
@@ -643,70 +662,8 @@ CONTROLLO*/
   <p>Attenzione a non generalizzare troppo in fretta: <b>una sola equazione basta solo per $G(2,4)$</b>. In generale la condizione di decomponibilità è un <i>sistema</i> di equazioni quadratiche — le relazioni di Grassmann nella forma dell&rsquo;Esercizio 1.99 di Abate, una per ogni $\beta$ in una base di $\textstyle\bigwedge^{k-1}V^{*}$ — e la Grassmanniana è la loro intersezione comune, non un&rsquo;ipersuperficie. $G(2,4)$ è fortunato perché la sua dimensione $4$ in $\mathbb{P}^5$ ha codimensione esattamente $1$: lì le relazioni si riducono a una. Già per $G(2,5)$ si vive in $\mathbb{P}^9$ con dimensione $6$, codimensione $3$, e tre quadriche indipendenti sono necessarie. <b>La morale operativa</b>: il conteggio delle equazioni che definiscono la Grassmanniana come varietà proiettiva non è $1$ ma $\binom{n}{k}-1-k(n-k)$, e quando questo numero supera l&rsquo;uno il criterio del valore regolare applicato alla singola relazione non basta più — si torna alla carta invariante, che la dimensione la dà sempre e in una riga. È il motivo per cui la costruzione per carte resta primaria e Plücker è il ponte, non la definizione.</p>`}
 ]},
 
-/* ---------------- 10 · ESERCIZI ---------------- */
-{ num:'10', title:'Esercizi — tocca a te', meta:'riconoscere una sottovarieta con il rango · il toro come luogo di zeri · un caso che fallisce',
-  blocchi:[
-  {t:'esercizio', title:'1 · Il toro come insieme di livello',
-   src:'il caso in cui la funzione giusta non e ovvia',
-   testo:R`Mostra che il toro di rivoluzione in $\mathbb{R}^{3}$, ottenuto ruotando attorno all'asse $z$ una circonferenza di raggio $r$ centrata a distanza $R>r$ dall'asse, è una sottovarietà liscia di dimensione $2$. Trova la funzione $F$ di cui è insieme di livello e verifica il rango.`,
-   steps:[
-    {label:'La funzione', body:R`
-    <p>Un punto sta sul toro quando la sua distanza dalla circonferenza centrale vale $r$. La distanza dall'asse $z$ è $\sqrt{x^{2}+y^{2}}$, quindi la condizione è</p>
-    $$F(x,y,z)=\left(\sqrt{x^{2}+y^{2}}-R\right)^{2}+z^{2}=r^{2}.$$
-    <p><b>La radice quadrata è il punto delicato</b>, e vale la pena fermarsi: $F$ non è liscia dove $x=y=0$, cioè sull'asse di rotazione, perché lì $\sqrt{x^{2}+y^{2}}$ ha un punto angoloso esattamente come $|t|$ nell'origine. Ma quei punti <i>non stanno sul toro</i> (perché $R>r$), quindi si può restringere $F$ all'aperto $\mathbb{R}^{3}$ meno l'asse, dove è perfettamente liscia. <b>Restringere il dominio a un aperto che contiene l'insieme è una mossa lecita e spesso necessaria</b>: la varietà non cambia, e la funzione diventa trattabile.</p>`},
-    {label:'Il rango', body:R`
-    <p>Posto $\rho=\sqrt{x^{2}+y^{2}}$, si calcola</p>
-    $$\nabla F=\left(\frac{2(\rho-R)x}{\rho},\ \frac{2(\rho-R)y}{\rho},\ 2z\right).$$
-    <p>Si annulla solo se $z=0$ e $\rho=R$, cioè sulla circonferenza centrale — che <b>non appartiene al toro</b>, perché lì $F=0\ne r^{2}$. Quindi il rango è $1$ ovunque sul toro, e</p>
-    $$\dim=3-1=2.$$
-    <p><b>Lo schema si ripete identico a quello del cono e dell'iperboloide</b>: il gradiente si annulla in qualche punto, e tutto dipende da <i>dove</i>. Qui la condizione $R>r$ — un'ipotesi geometrica innocua — è esattamente ciò che tiene i punti critici fuori dall'insieme. <b>Con $R=r$ il toro si autointerseca sull'asse e smette di essere una varietà</b>, ed è il caso che conviene provare a disegnare per capire perché l'ipotesi serve.</p>
-    <p><b>Un'ultima osservazione che lega questo esercizio al resto del corso.</b> Lo stesso toro era stato costruito, nel primo movimento, come quoziente $\mathbb{R}^{2}/\mathbb{Z}^{2}$ — senza nessuno spazio ambiente e senza nessuna equazione. Qui arriva come luogo di zeri dentro $\mathbb{R}^{3}$. <b>I due oggetti sono diffeomorfi</b>, e la differenza è tutta nel modo in cui li si è ottenuti: uno per incollamento, l'altro per vincolo. Sapere che si tratta dello stesso toro permette di scegliere la descrizione più comoda per ciascuna domanda — le carte del quoziente per parlare di campi e flussi, l'equazione per calcolare aree o verificare che sia una sottovarietà.</p>`}
-   ]},
-  {t:'plot', title:'Toro, cono e iperboloide: la stessa domanda, tre risposte',
-   intro:R`I tre luoghi di zeri discussi nel movimento, con la sezione nel piano $(\rho,z)$ dove $\rho=\sqrt{x^{2}+y^{2}}$. Il toro è una circonferenza che non tocca l'asse, il cono passa per l'origine, l'iperboloide la evita. Il toro è quello di rivoluzione della Fig. 4.1 di Lee, visto in sezione.`,
-   plots:[
-    {kind:'contour', f:'pow(sqrt(x*x+1e-9)-2,2)+y*y', xr:[0,4], yr:[-2,2], height:300,
-     levels:[0.25], col:'#5eead4', label:'toro: (rho-R)^2+z^2 = r^2',
-     title:'sezione del toro: una circonferenza lontana dall’asse'},
-    {kind:'contour', f:'x*x-y*y', xr:[-3,3], yr:[-3,3], height:300,
-     levels:[0], col:'#ff6b6b', label:'cono: rho^2 - z^2 = 0',
-     overlays:[{f:'x*x-y*y', levels:[1], col:'#d8a13a', label:'iperboloide: = 1'}],
-     title:'cono (rosso) e iperboloide (oro): differiscono per una costante'}
-   ],
-   leggi:R`<p><b>Nel pannello di destra sta tutto l'argomento del movimento.</b> Le due curve vengono dalla stessa funzione $F=\rho^{2}-z^{2}$: cambia solo il livello. Il gradiente di $F$ si annulla nell'origine in entrambi i casi — ma l'origine appartiene al livello zero (il cono) e non al livello uno (l'iperboloide). <b>Una costante decide se l'insieme è liscio.</b></p>
-   <p>E si vede anche la forma del guasto: il livello zero è una <i>croce</i>, due rette che si incrociano, e nel punto d'incrocio nessun intorno somiglia a un intervallo. Il livello uno è una coppia di rami disgiunti e lisci — due componenti connesse, ciascuna una varietà, e nel caso tridimensionale le due falde dell'iperboloide a due falde.</p>
-   <p>Il pannello di sinistra mostra perché il toro funziona: la sezione è una circonferenza che <b>non tocca l'asse</b> $\rho=0$, ed è esattamente l'ipotesi $R>r$. Avvicinando i due raggi la circonferenza si avvicina all'asse, e per $R=r$ lo tocca: a quel punto il toro si strozza e il punto di contatto diventa singolare, come il vertice del cono. <b>Tre figure, un solo criterio</b>, e la differenza sta sempre in dove cadono i punti critici.</p>`},
-  {t:'esercizio', title:'2 · Un caso in cui il criterio fallisce, e la risposta e comunque si',
-   src:'per non credere che il criterio sia una condizione necessaria',
-   testo:R`Considera $S=\{(x,y)\in\mathbb{R}^{2}:y^{2}=x^{2}\}$ e $T=\{(x,y):y^{3}=x^{3}\}$. Applica il criterio del rango a entrambi e poi guarda gli insiemi. Che cosa si conclude?`,
-   steps:[
-    {label:'I due conti', body:R`
-    <p>Per $S$: $F=y^{2}-x^{2}$, $\nabla F=(-2x,2y)$, che si annulla nell'origine — e l'origine sta in $S$, perché $0=0$. Il criterio tace: non dice né che $S$ è una varietà né che non lo è.</p>
-    <p>Per $T$: $F=y^{3}-x^{3}$, $\nabla F=(-3x^{2},3y^{2})$, che si annulla anch'esso nell'origine, e anche qui l'origine sta nell'insieme. Il criterio tace di nuovo.</p>`},
-    {label:'Ma gli insiemi sono diversissimi', body:R`
-    <p>$S$ è l'unione delle due rette $y=x$ e $y=-x$ — perché $y^{2}=x^{2}$ equivale a $y=\pm x$ — e <b>non è una varietà</b>, perché l'origine ha un intorno che, tolto il punto, si spezza in <i>quattro</i> componenti — i quattro bracci della croce — mentre un intervallo bucato ne ha soltanto due.</p>
-    <p>$T$ invece è semplicemente la retta $y=x$ — perché la funzione cubo è iniettiva sui reali, quindi $y^{3}=x^{3}$ implica $y=x$ — e <b>una retta è una varietà liscia</b> quanto si vuole.</p>
-    <p><b>La morale, e va imparata una volta per tutte</b>: quando il criterio del rango fallisce non si è dimostrato niente. Si è solo scoperto che <i>quella</i> descrizione dell'insieme non è abbastanza buona. Bisogna guardare l'insieme — cercando un'altra funzione, o un argomento topologico diretto. <b>Un criterio sufficiente usato come necessario è la fonte più comune di errori in questo capitolo.</b></p>`}
-   ]},
-  {t:'collaudo', title:'Controlla di aver capito', html:R`
-  <ol>
-  <li>Qual è la dimensione di $G(k,n)$, e perché la formula è simmetrica scambiando $k$ con $n-k$?</li>
-  <li>$O(n)$ è <span class="str" data-str="compattezza">compatto</span>, $GL(n)$ no: come si vede, e che cosa c'entra con il criterio del rango?</li>
-  <li>Perché una sottovarietà di $\mathbb{R}^{n}$ è automaticamente di Hausdorff e a base numerabile?</li>
-  <li>Le carte della grassmanniana sono <span class="str" data-str="omeomorfismo">omeomorfismi</span> su aperti euclidei: che cosa rappresentano concretamente quelle coordinate?</li>
-  </ol>`,
-   sol:R`<ol>
-   <li>$\dim G(k,n)=k(n-k)$. La simmetria non è casuale: a ogni sottospazio di dimensione $k$ corrisponde il suo <b>ortogonale</b>, di dimensione $n-k$, e la corrispondenza è biunivoca e liscia. <b>$G(k,n)$ e $G(n-k,n)$ sono diffeomorfe</b>, e la formula lo registra. Per $G(1,n)\cong\mathbb{RP}^{n-1}$ si ritrova $\dim=n-1$, come dev'essere.</li>
-   <li>$O(n)$ è <b>chiuso</b> (è controimmagine di un punto, e $F$ è continua) e <b>limitato</b> (le colonne sono versori, quindi ogni entrata è al più $1$ in modulo): per Heine-Borel è compatto. $GL(n)$ è aperto e non limitato, quindi non lo è. <b>Il criterio del rango non dice niente sulla compattezza</b> — dà la struttura liscia e la dimensione, e le proprietà topologiche globali vanno guardate a parte. È una divisione del lavoro che conviene tenere chiara.</li>
-   <li>Perché entrambe le proprietà si <b>ereditano ai sottospazi</b>: un sottoinsieme di uno spazio di Hausdorff è di Hausdorff con la topologia indotta, e un sottospazio di uno spazio a base numerabile ha base numerabile. <b>È il vantaggio pratico delle sottovarietà</b>: due terzi della definizione di varietà topologica sono gratis, e resta da verificare solo il locale euclideo. Per le varietà astratte come la grassmanniana, invece, vanno dimostrate tutte e tre.</li>
-   <li>Rappresentano il sottospazio come <b>grafico di un'applicazione lineare</b>. Fissata una decomposizione $\mathbb{R}^{n}=V_0\oplus W_0$ con $\dim V_0=k$, i sottospazi «vicini» a $V_0$ — quelli che intersecano $W_0$ solo nell'origine — sono tutti e soli i grafici di applicazioni lineari $L:V_0\to W_0$. In simboli, la carta è
-   $$\mathcal{U}_{V_0}=\{V\in G(k,n)\ :\ V\cap W_0=\{0\}\},\qquad \forall V\in\mathcal{U}_{V_0}\ \ \exists!\,L\in\mathrm{Hom}(V_0,W_0)\ :\ V=\Gamma_L:=\{v+Lv\ :\ v\in V_0\},$$
-   e l&rsquo;unicità di $L$ — il $\exists!$ — è ciò che rende la carta una biiezione $\mathcal{U}_{V_0}\to\mathrm{Hom}(V_0,W_0)\cong\mathbb{R}^{k(n-k)}$ e non una semplice surgezione. Le coordinate della carta sono <b>le entrate della matrice di $L$</b>, che sono $k(n-k)$: da lì viene la dimensione. <b>È la stessa idea del criterio del rango</b> — localmente, tutto è un grafico — applicata a uno spazio i cui punti sono sottospazi invece che punti.</li>
-   </ol>`}
-]},
-
-/* ---------------- 11 · IL SENSO ---------------- */
-{ num:'11', title:'Il senso, e le rotte', meta:'cosa apre, e dove le grassmanniane servono davvero',
+/* ---------------- 10 · IL SENSO ---------------- */
+{ num:'10', title:'Il senso, e le rotte', meta:'cosa apre, e dove le grassmanniane servono davvero',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> Una varietà non ha bisogno di stare dentro qualcosa: basta un insieme, delle carte, e transizioni lisce. <b>La topologia è un risultato della costruzione, non un ingrediente.</b></p>
@@ -740,7 +697,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -749,13 +706,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -765,7 +722,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -782,7 +739,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -801,7 +758,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -811,12 +768,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -827,8 +784,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -837,13 +794,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -854,7 +811,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -863,12 +820,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -909,7 +866,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

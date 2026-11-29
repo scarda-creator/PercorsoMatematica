@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -266,7 +295,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -310,9 +339,6 @@ MOVIMENTO*/
  {"tipo": "integrale", "espr": "1/x**2", "var": "x", "da": "x0", "a": "oo", "vale": "1/x0", "ipotesi": {"x": "positive", "x0": "positive"}, "dove": "05", "appare": "\\int_{x_0}^{\\infty}\\frac{dx}{x^{2}}=\\frac{1}{x_0}"},
  {"tipo": "uguale", "sinistra": "diff((t/3)**3,t)-((t/3)**3)**Rational(2,3)", "vale": "0", "ipotesi": {"t": "positive"}, "dove": "07", "appare": "\\left(\\frac{t}{3}\\right)^{3}"},
  {"tipo": "limite", "espr": "diff(x**Rational(2,3),x)", "var": "x", "a": "0", "vale": "oo", "ipotesi": {"x": "positive"}, "dove": "07", "appare": "la derivata di $x^{2/3}$ esplode"},
- {"tipo": "derivata", "espr": "tan(t)", "rispetto": ["t"], "vale": "1+tan(t)**2", "ipotesi": {"t": "real"}, "dove": "08", "appare": "1+\\tan^{2}t"},
- {"tipo": "integrale", "espr": "1/(1+x**2)", "var": "x", "da": "-oo", "a": "oo", "vale": "pi", "ipotesi": {"x": "real"}, "dove": "08", "appare": "\\int_{-\\infty}^{\\infty}\\frac{dx}{1+x^{2}}=\\pi"},
- {"tipo": "derivata", "espr": "x0*exp(t)", "rispetto": ["t"], "vale": "x0*exp(t)", "ipotesi": {"t": "real", "x0": "positive"}, "dove": "08", "appare": "x_0e^{t}"},
  {"tipo": "simbolico", "dove": "00", "appare": "\\dot\\gamma(t)=X(\\gamma(t))", "perche": "e' la definizione di curva integrale: l'equazione che si vuole risolvere, non il suo risultato"},
  {"tipo": "simbolico", "dove": "01", "appare": "\\dot x^{i}=X^{i}(x^1,\\dots,x^n)", "perche": "e' la lettura in carta della stessa equazione, con campo generico: un sistema di ODE non specificato"},
  {"tipo": "uguale", "dove": "02", "appare": "\\gamma(t)=\\big(a\\cos t-b\\sin t,\\ a\\sin t+b\\cos t\\big):", "sinistra": "simplify(Matrix([diff(a*cos(t)-b*sin(t),t) + (a*sin(t)+b*cos(t)), diff(a*sin(t)+b*cos(t),t) - (a*cos(t)-b*sin(t))]))", "vale": "zeros(2,1)"},
@@ -399,7 +425,7 @@ CONTROLLO*/
    che <b>vale $x_0$ al tempo zero</b> e <b>esplode</b> per $t\to1/x_0$: la curva integrale massimale è definita solo su $(-\infty,\ 1/x_0)$.</p>`},
    {label:'Che cosa significa geometricamente', body:R`
    <p><b>La soluzione non «finisce»: esce dalla varietà.</b> In tempo finito raggiunge l&rsquo;infinito, che non è un punto di $\mathbb{R}$. Su una varietà generica il fenomeno si chiama <b>fuga da ogni compatto</b>: la curva, avvicinandosi all&rsquo;estremo dell&rsquo;intervallo, lascia definitivamente ogni sottoinsieme compatto.</p>
-   <p><b>Il teorema di fuga</b>: se l&rsquo;intervallo massimale ha estremo finito $b$, allora per ogni compatto $K$ esiste $t<b$ oltre cui la curva è fuori da $K$. <b>Cioè: l&rsquo;unico modo di smettere di esistere è scappare.</b> Non ci sono altre patologie.</p>`},
+   <p><b>Il teorema di fuga</b>: se l&rsquo;intervallo massimale ha estremo finito $b$, allora per ogni compatto $K$ esiste $t\lt b$ oltre cui la curva è fuori da $K$. <b>Cioè: l&rsquo;unico modo di smettere di esistere è scappare.</b> Non ci sono altre patologie.</p>`},
    {label:'Il corollario che si usa sempre', body:R`
    <p><b>Se $M$ è compatta, ogni curva integrale è definita su tutto $\mathbb{R}$</b> — non c&rsquo;è dove scappare. Il campo si dice allora <b>completo</b>, e un campo completo genera un <b>flusso globale</b>: la famiglia $\{\varphi_t\}_{t\in\mathbb{R}}$ delle mappe «scorri lungo il campo per un tempo $t$», ciascuna un diffeomorfismo di $M$, che soddisfa $\varphi_{t+s}=\varphi_t\circ\varphi_s$ e $\varphi_0=\mathrm{id}$ — cioè un gruppo a un parametro.</p>
    <p>Lo stesso vale, senza compattezza, per i campi a <b>supporto compatto</b> e — più in generale — quando la crescita è controllata. <b>La lezione operativa</b>: la completezza non è una proprietà del campo in sé ma del rapporto fra il campo e la geometria in cui vive, e la compattezza è il modo più semplice di garantirla.</p>`}
@@ -429,7 +455,7 @@ CONTROLLO*/
   <p><b>Dimostrazione per assurdo, e sta in quattro righe.</b> Se così non fosse, esisterebbe un compatto $K$ e una successione di tempi $t_n\to b$ con $\gamma(t_n)\in K$. Per compattezza si estrae una sottosuccessione con $\gamma(t_{n_k})\to p\in K$. Attorno a $p$ il teorema di esistenza locale dà un intorno $U$ e un tempo $\varepsilon\gt0$ tali che <b>da ogni punto di $U$ la soluzione esiste almeno per un tempo $\varepsilon$</b> — ed è qui che si usa l&rsquo;uniformità del tempo di esistenza sui compatti, che è la parte non ovvia del teorema di Cauchy-Lipschitz. Prendendo $k$ abbastanza grande da avere $\gamma(t_{n_k})\in U$ e $t_{n_k}\gt b-\varepsilon$, si prolunga la soluzione oltre $b$: contraddizione con la massimalità.</p>
   <p><b>La dimostrazione è quella di Lee</b> (capitolo 9), ed è utile sapere che nel libro il risultato si chiama <i>escape lemma</i>: cercandolo con il nome italiano non si trova. <b>Che cosa ha fatto la compattezza</b>, perché è l&rsquo;unico ingrediente geometrico: ha trasformato «la curva torna infinite volte in $K$» in «la curva si avvicina a un punto preciso», e attorno a un punto preciso si può applicare un teorema locale. <b>Senza compattezza la successione non converge e l&rsquo;argomento muore</b> — e infatti l&rsquo;enunciato è falso senza: la curva può oscillare avvicinandosi a un buco della varietà senza accumularsi da nessuna parte.</p>
   <p>L&rsquo;enunciato, e la sua contronominale, che è la forma in cui si usa:
-  $$b<\infty\ \Longrightarrow\ \forall K\subseteq M\ \text{compatto}\ \ \exists t_K<b\ \ \forall t\in(t_K,b)\ \ \ \gamma(t)\notin K ,$$
+  $$b<\infty\ \Longrightarrow\ \forall K\subseteq M\ \text{compatto}\ \ \exists t_K\lt b\ \ \forall t\in(t_K,b)\ \ \ \gamma(t)\notin K ,$$
   $$\exists K\ \text{compatto}\ \ \forall t\in[0,b)\ \ \ \gamma(t)\in K\quad\Longrightarrow\quad b=\infty .$$
   <b>La prima riga è la stessa forma di «uscire dai compatti»</b> che definisce le applicazioni proprie: un $\forall K$ seguito da un $\exists$ di un istante oltre il quale si è fuori. La seconda dice che basta un compatto che trattenga la curva per sempre perché la curva viva per sempre, ed è il criterio di completezza: su una varietà <b>compatta</b> il $\exists K$ è gratis, si prende $K=M$, e ogni campo è completo.</p>
   <p><b>Il corollario è ciò che si usa</b>: se una curva integrale resta in un compatto, è definita per ogni tempo. Detto al contrario, <b>l&rsquo;unico modo di morire è andarsene</b> — non esiste una soluzione che «si ferma» restando al finito, o che diventa non liscia, o che si biforca. È un enunciato di rigidità, e la sua utilità pratica è che riduce ogni domanda di esistenza globale a una domanda di limitatezza.</p>`}
@@ -508,48 +534,8 @@ CONTROLLO*/
    <p><b>Il confronto con la figura precedente chiude il quadro.</b> Lì il campo era liscio e il problema era che la soluzione se ne andava: esistenza persa, unicità salva. Qui il campo è continuo e non lipschitziano, e il problema è opposto: la soluzione esiste per sempre ma non è una. <b>I due teoremi sono indipendenti e falliscono per ragioni diverse</b>, ed è il motivo per cui Cauchy-Lipschitz ha due ipotesi e non una.</p>`}
 ]},
 
-/* ---------------- 08 · ESERCIZI ---------------- */
-{ num:'08', title:'Esercizi — tocca a te', meta:'un campo che esplode in tempo pi · lo stesso campo su un cerchio · e i campi lineari',
-  blocchi:[
-  {t:'esercizio', title:'1 · Il campo che vive esattamente un tempo pi greco',
-   src:'il caso in cui il tempo di vita si calcola in due modi e coincide',
-   testo:R`Sul dominio $\mathbb{R}$ si consideri $X=(1+x^{2})\,\partial_x$. Determina la curva integrale con $x(0)=0$, il suo intervallo massimale, e ricalcola il tempo di vita totale con l'integrale del reciproco.`,
-   steps:[
-    {label:'La soluzione, e l’intervallo', body:R`
-    <p>Separando le variabili si riconosce la primitiva dell&rsquo;arcotangente, e la soluzione con dato nullo è $x(t)=\tan t$. Si verifica direttamente derivando: la derivata della tangente è $1+\tan^{2}t$, cioè esattamente $1+x^{2}$ valutato sulla soluzione. <b>L&rsquo;intervallo massimale è $(-\pi/2,\ \pi/2)$</b>, perché la tangente esplode agli estremi.</p>
-    <p><b>Da notare che si scappa in entrambe le direzioni del tempo</b>, a differenza dell&rsquo;esempio $\dot x=x^{2}$, dove la soluzione con dato positivo esisteva per tutto il passato. Qui il campo è positivo ovunque e limitato dal basso da $1$, quindi il punto si muove sempre verso destra a velocità almeno unitaria e non può che raggiungere gli estremi. <b>La vita totale è $\pi$</b>, e si può leggere questo numero come l&rsquo;area sotto una curva.</p>`},
-    {label:'Il conto con l’integrale, e perche viene pi', body:R`
-    <p>Il tempo per andare da $-\infty$ a $+\infty$ è l&rsquo;integrale del reciproco del campo su tutta la retta: $\int_{-\infty}^{\infty}\frac{dx}{1+x^{2}}=\pi$, che è la lunghezza dell&rsquo;intervallo trovato prima. <b>I due metodi coincidono, come devono</b>, e il secondo non ha richiesto di risolvere l&rsquo;equazione.</p>
-    <p><b>Il significato del conto</b> vale più del risultato: il reciproco del campo è il <i>tempo speso per unità di spazio</i>, e integrarlo lungo il cammino dà il tempo totale. È la stessa idea con cui si calcola il tempo di percorrenza conoscendo la velocità in funzione della posizione, e in questa forma si applica a ogni campo unidimensionale che non si annulla. <b>Quando il campo si annulla in un punto, l&rsquo;integrale diverge lì</b> — e infatti un punto di equilibrio non si raggiunge mai in tempo finito, il che è un altro modo di enunciare l&rsquo;unicità.</p>`}
-   ]},
-  {t:'esercizio', title:'2 · Lo stesso campo, su una varieta compatta',
-   src:'lesercizio che isola il ruolo della geometria: stesso campo, esito opposto',
-   testo:R`Sul cerchio $S^{1}$, parametrizzato dall'angolo $\vartheta$, si consideri il campo $\partial_\vartheta$ di velocità angolare costante. È completo? E che cosa succede al campo $X=(1+x^{2})\partial_x$ dell'esercizio precedente se si identifica $\mathbb{R}$ con $S^{1}$ meno un punto?`,
-   steps:[
-    {label:'Il cerchio', body:R`
-    <p>Il campo $\partial_\vartheta$ ha curve integrali $\vartheta(t)=\vartheta_0+t$, definite per ogni tempo: sono periodiche di periodo $2\pi$ e percorrono il cerchio all&rsquo;infinito. <b>È completo</b>, e lo si sapeva già senza conti dal corollario del lemma di fuga: $S^{1}$ è compatta.</p>
-    <p><b>Vale la pena osservare che la stessa curva, letta in una carta, sembra fuggire.</b> Togliendo un punto al cerchio e usando una carta che lo manda in $\mathbb{R}$, la soluzione raggiunge l&rsquo;estremo della carta in tempo finito e la descrizione in coordinate si interrompe. <b>Non è la soluzione a finire, è la carta</b>, ed è precisamente la distinzione che questo movimento serve a stabilire: la fuga è un fatto sulla varietà, non sulla carta.</p>`},
-    {label:'Il campo dell’esercizio 1, compattificato', body:R`
-    <p>La proiezione stereografica identifica $\mathbb{R}$ con $S^{1}$ meno il polo. Trasportando $X=(1+x^{2})\partial_x$ attraverso quella identificazione si ottiene un campo su $S^{1}$ meno un punto che — ed è il conto interessante — <b>si estende in modo liscio al punto mancante</b>, dove non si annulla. Il fattore $1+x^{2}$ è esattamente quello che compensa la contrazione della proiezione vicino al polo.</p>
-    <p><b>Il campo esteso è completo</b>, e le sue curve integrali sono i giri del cerchio: ciò che in $\mathbb{R}$ appariva come una fuga all&rsquo;infinito in tempo $\pi/2$ è, sul cerchio, il passaggio attraverso il polo. <b>Dopo di che la soluzione riappare dall&rsquo;altra parte</b>, cioè da $-\infty$, e continua. La vita totale $\pi$ che si era calcolata è il tempo di un giro completo.</p>
-    <p><b>È l&rsquo;esempio che riassume il movimento</b>: la stessa equazione, due varietà, due esiti opposti. La domanda «questa soluzione esiste per sempre?» non ha risposta finché non si dice <i>dove</i> vive, e questa è la ragione per cui il problema di Cauchy si studia su varietà e non solo in $\mathbb{R}^{n}$.</p>`}
-   ]},
-  {t:'esercizio', title:'3 · I campi lineari sono sempre completi',
-   src:'il criterio che copre quasi tutto cio che si incontra in fisica',
-   testo:R`Mostra che il campo $X=x\,\partial_x$ su $\mathbb{R}$ è completo, e generalizza: perché ogni campo lineare $\dot{\mathbf x}=A\mathbf x$ su $\mathbb{R}^{n}$ è completo, qualunque sia la matrice $A$?`,
-   steps:[
-    {label:'Il caso unidimensionale', body:R`
-    <p>La soluzione con dato $x_0$ è $x_0e^{t}$: si verifica derivando, e la derivata riproduce la funzione stessa, cioè il campo valutato sulla soluzione. <b>È definita per ogni $t$ reale</b>, e cresce senza limite ma senza mai esplodere in tempo finito.</p>
-    <p>Col criterio dell&rsquo;integrale si ritrova lo stesso: il tempo per andare da $x_0$ all&rsquo;infinito è l&rsquo;integrale del reciproco di $x$, che diverge logaritmicamente. <b>La crescita esponenziale della soluzione e la divergenza logaritmica dell&rsquo;integrale sono lo stesso fatto letto nei due versi</b>, e conviene tenerli associati perché è l&rsquo;esempio limite: qualunque crescita più che lineare del campo produce fuga, la lineare no.</p>`},
-    {label:'Il caso generale, e perche la ragione e la lipschitzianita', body:R`
-    <p>Una mappa lineare è globalmente lipschitziana, con costante la norma della matrice: la differenza delle immagini è la matrice applicata alla differenza, e la norma della matrice la controlla. <b>La lipschitzianità globale è l&rsquo;ipotesi sotto cui il teorema classico dà esistenza globale</b>, quindi ogni campo lineare è completo senza bisogno di risolverlo.</p>
-    <p><b>Il conto esplicito conferma e dice di più</b>: la soluzione è l&rsquo;esponenziale della matrice applicata al dato iniziale, ed è definita per ogni tempo perché la serie dell&rsquo;esponenziale converge sempre. <b>Le curve integrali di un campo lineare formano quindi un gruppo a un parametro di trasformazioni lineari</b>, che è l&rsquo;esempio più semplice di flusso e il primo caso di sottogruppo a un parametro di un gruppo di Lie.</p>
-    <p><b>La conseguenza per la fisica</b>: ogni sistema lineare — oscillatori, circuiti, equazioni di Maxwell nel vuoto, l&rsquo;equazione di Schrödinger — è automaticamente completo, e le singolarità in tempo finito sono un fenomeno esclusivamente non lineare. <b>Quando si legge di una soluzione che esplode in tempo finito, la non linearità è sempre la causa</b>, e il grado di non linearità decide la soglia, come si è visto con l&rsquo;esponente $p\gt1$.</p>`}
-   ]}
-]},
-
-/* ---------------- 09 · IL SENSO ---------------- */
-{ num:'09', title:'Il senso, e le rotte', meta:'cosa apre, e dove le equazioni su varieta sono la regola',
+/* ---------------- 08 · IL SENSO ---------------- */
+{ num:'08', title:'Il senso, e le rotte', meta:'cosa apre, e dove le equazioni su varieta sono la regola',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> Un campo vettoriale <b>è</b> un&rsquo;equazione differenziale, e una varietà è il posto giusto in cui scriverla: le coordinate sono locali e arbitrarie, la soluzione no. <b>Tutta la teoria qualitativa dei sistemi dinamici vive in questo quadro</b>, e il vantaggio pratico è che lo spazio delle fasi di un sistema vincolato è una varietà, non uno spazio euclideo.</p>
@@ -584,7 +570,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -593,13 +579,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -609,7 +595,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -626,7 +612,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -645,7 +631,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -655,12 +641,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -671,8 +657,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -681,13 +667,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -698,7 +684,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -707,12 +693,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -753,7 +739,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -238,9 +267,6 @@ var STRUM = {};
 STRUM["diffeomorfismo"] = {"nome":"Diffeomorfismo","riga":"Una biiezione liscia la cui inversa è anch'essa liscia: due varietà diffeomorfe sono la stessa varietà per tutto ciò che il calcolo differenziale sa vedere.","serve":"Fra aperti di $\\mathbb{R}^N$ è un oggetto dell'Analisi: un cambio di coordinate, cioè un cambio di variabili invertibile e liscio nei due versi. Il teorema della funzione inversa dice quando lo si ha almeno localmente: se la jacobiana di $\\psi$ è invertibile in $p$, allora $\\psi$ è un diffeomorfismo fra un intorno di $p$ e un intorno di $\\psi(p)$, e si chiama diffeomorfismo locale. È in questo senso euclideo che lo usa la definizione di sottovarietà: $S\\subseteq\\mathbb{R}^N$ è una sottovarietà se attorno a ogni suo punto un cambio di coordinate dell'ambiente la fa diventare un pezzo di sottospazio coordinato. Fra varietà la definizione è la stessa, con «liscia» letto nelle carte: $F:M\\to N$ è un diffeomorfismo se è biiettiva e se $F$ e $F^{-1}$ sono lisce, ed è la nozione di «uguale» delle varietà lisce, come l'omeomorfismo lo è degli spazi topologici. La richiesta che anche l'inversa sia liscia è il contenuto: una biiezione liscia può avere inversa che non è derivabile, e allora non è un cambio di coordinate.","esempio":"Il cambio di coordinate $\\psi(x,y)=(x,\\ y+x^2)$ del piano è un diffeomorfismo: è liscio, la sua inversa è $\\psi^{-1}(u,v)=(u,\\ v-u^2)$, anch'essa liscia, e componendo si torna al punto di partenza, $\\psi^{-1}(\\psi(x,y))=(x,\\ y+x^2-x^2)=(x,y)$. Il determinante jacobiano vale $1$ in ogni punto, come deve per una mappa la cui inversa è liscia. Questo $\\psi$ manda la parabola $y=-x^2$ nella retta $v=0$: è il modo in cui un diffeomorfismo dell'ambiente raddrizza una curva. Il controesempio da avere in mente è $f(x)=x^3$ sulla retta: è liscia, biiettiva, ed è un omeomorfismo, ma $f'(x)=3x^2$ si annulla in zero, $f'(0)=0$, e infatti l'inversa $x^{1/3}$ ha in zero tangente verticale, cioè non è derivabile lì. Quindi $x^3$ non è un diffeomorfismo di $\\mathbb{R}$ in sé: una derivata che si annulla dice che l'inversa non può essere liscia, perché derivando $f^{-1}(f(x))=x$ nel punto si otterrebbe $(f^{-1})'(0)\\cdot f'(0)=1$, impossibile con $f'(0)=0$.","pieno":{"file":"gd-04-applicazioni-lisce.html","tappa":"04","come":"i diffeomorfismi fra varietà, con il disco e il piano come esempio esplicito, nel movimento sulle applicazioni lisce"},"controllo":[{"tipo":"uguale","sinistra":"Matrix([u, (v - u**2) + u**2])","vale":"Matrix([u, v])","nota":"psi(psi^-1(u,v)) = (u, v): la formula dell'inversa e' giusta","dove":"esempio","appare":"\\psi^{-1}(u,v)=(u,\\ v-u^2)"},{"tipo":"uguale","sinistra":"Matrix([x, (y + x**2) - x**2])","vale":"Matrix([x, y])","dove":"esempio","appare":"(x,\\ y+x^2-x^2)=(x,y)"},{"tipo":"uguale","sinistra":"Matrix([x, y + x**2]).jacobian(Matrix([x, y])).det()","vale":"1","dove":"esempio","appare":"Il determinante jacobiano vale $1$"},{"tipo":"derivata","espr":"x**3","rispetto":["x"],"vale":"3*x**2","dove":"esempio","appare":"f'(x)=3x^2"},{"tipo":"uguale","sinistra":"3*0**2","vale":"0","dove":"esempio","appare":"f'(0)=0"},{"tipo":"limite","espr":"x**Rational(1,3)/x","var":"x","a":"0","dir":"+","vale":"oo","nota":"rapporto incrementale di x^(1/3) in zero: tangente verticale","dove":"esempio","appare":"ha in zero tangente verticale"}]};
 STRUM["gruppo-di-lie"] = {"nome":"Gruppo di Lie","riga":"Una varieta differenziabile che e anche un gruppo, e in cui il prodotto $(g,h)\\mapsto gh$ e l'inverso $g\\mapsto g^{-1}$ sono applicazioni lisce.","serve":"a trattare insieme due strutture che di solito si studiano separate: la simmetria (il gruppo) e il calcolo differenziale (la varieta). La conseguenza che si usa di piu e l'omogeneita: le traslazioni $L_g(x)=gx$ sono diffeomorfismi, quindi ogni punto ha un intorno diffeomorfo a quello dell'identita, e tutto cio che si dimostra nell'identita si trasporta ovunque gratis. Da qui seguono due fatti usati continuamente: ogni gruppo di Lie e parallelizzabile, e per conoscerne la geometria infinitesima basta lo spazio tangente in un punto solo, che si chiama la sua algebra di Lie.","esempio":"Il gruppo delle rotazioni del piano $SO(2)$ e la circonferenza. Una sua matrice e $R(\\theta)=\\begin{pmatrix}\\cos\\theta & -\\sin\\theta\\\\ \\sin\\theta & \\cos\\theta\\end{pmatrix}$, e che il determinante valga $1$ si verifica subito: $\\cos^2\\theta+\\sin^2\\theta=1$. Il prodotto e liscio perche in coordinate e l'addizione degli angoli — svolgendo la riga in alto del prodotto $R(\\alpha)R(\\varphi)$ si trova $\\cos\\alpha\\cos\\varphi-\\sin\\alpha\\sin\\varphi=\\cos(\\alpha+\\varphi)$ e $\\sin\\alpha\\cos\\varphi+\\cos\\alpha\\sin\\varphi=\\sin(\\alpha+\\varphi)$, cioe $R(\\alpha)R(\\varphi)=R(\\alpha+\\varphi)$ — e l'inverso e $R(-\\theta)$, liscio in $\\theta$. La varieta sottostante e $S^1$, di dimensione $1$.","pieno":{"file":"gd-14-gruppi-di-lie.html","tappa":"01","come":"i gruppi di matrici, la traslazione che rende tutto omogeneo, e l'algebra di Lie come tangente all'identita"},"controllo":[{"tipo":"uguale","sinistra":"cos(theta)**2+sin(theta)**2","vale":"1","dove":"esempio","appare":"\\cos^2\\theta+\\sin^2\\theta=1"},{"tipo":"uguale","sinistra":"cos(alpha)*cos(varphi)-sin(alpha)*sin(varphi)","vale":"cos(alpha+varphi)","dove":"esempio","appare":"\\cos\\alpha\\cos\\varphi-\\sin\\alpha\\sin\\varphi=\\cos(\\alpha+\\varphi)"},{"tipo":"uguale","sinistra":"sin(alpha)*cos(varphi)+cos(alpha)*sin(varphi)","vale":"sin(alpha+varphi)","dove":"esempio","appare":"\\sin\\alpha\\cos\\varphi+\\cos\\alpha\\sin\\varphi=\\sin(\\alpha+\\varphi)"}]};
 STRUM["omeomorfismo"] = {"nome":"Omeomorfismo","riga":"Una biiezione continua con inversa continua: due spazi omeomorfi sono lo stesso spazio scritto in due modi, per tutto ciò che la topologia sa vedere.","serve":"È la nozione di «uguale» che si usa quando si dice che una varietà è localmente come $\\mathbb{R}^n$. La richiesta che anche l'inversa sia continua non è pignoleria: senza di essa una biiezione continua può incollare cose lontane — l'applicazione $t\\mapsto(\\cos 2\\pi t,\\sin 2\\pi t)$ da $[0,1)$ alla circonferenza è continua e biunivoca, ma la sua inversa spezza la circonferenza in un punto, e infatti $[0,1)$ e $S^1$ non sono lo stesso spazio (uno è compatto, l'altro no). Le proprietà che si conservano per omeomorfismo — compattezza, connessione, dimensione, gruppo fondamentale — sono esattamente quelle di cui si può parlare su una varietà senza aver scelto una carta.","esempio":"L'intervallo aperto $(0,1)$ e la semiretta $(0,+\\infty)$ sono omeomorfi tramite $f(x)=\\dfrac{x}{1-x}$: è continua su $(0,1)$, manda $0^+$ in $0^+$ e $1^-$ in $+\\infty$, e la sua inversa è $g(y)=\\dfrac{y}{1+y}$, anch'essa continua. Che siano davvero una l'inversa dell'altra si verifica componendo: $g(f(x))=\\dfrac{x/(1-x)}{1+x/(1-x)}=x$. Ne segue che $(0,1)$ è omeomorfo anche a tutto $\\mathbb{R}$ (componendo con $y\\mapsto\\ln y$), il che dice una cosa che all'inizio sorprende: **la lunghezza non è una proprietà topologica**. Non lo è nemmeno l'essere limitato; lo è invece la compattezza, ed è per questo che $[0,1]$ non è omeomorfo a nessuno dei due.","debito":"nessun movimento del percorso tratta la topologia generale come argomento a sé: qui c'è ciò che serve per leggere la definizione di varietà. La classificazione di quali spazi sono omeomorfi a quali è il mestiere della topologia algebrica, e nel corso di Diverio entra solo per la numerabilità del gruppo fondamentale.","controllo":[{"tipo":"uguale","sinistra":"(x/(1-x))/(1+x/(1-x))","vale":"x","ipotesi":{"x":"positive"},"dove":"esempio","appare":"=x"}]};
-STRUM["compattezza"] = {"nome":"Compattezza","riga":"Ogni ricoprimento aperto ammette un sottoricoprimento finito: è la proprietà che permette di passare da «vale vicino a ogni punto» a «vale su tutto», con un numero finito di passi.","serve":"È l'ipotesi che rende globali le conclusioni locali, ed è per questo che ricorre in ogni dimostrazione di geometria differenziale. In $\\mathbb{R}^n$ equivale a chiuso e limitato (Heine-Borel), ma su una varietà quell'equivalenza non si può usare come definizione, perché «limitato» richiede una distanza e una varietà non ne ha una privilegiata. La conseguenza che si usa più spesso è negativa: gli unici sottoinsiemi di $\\mathbb{R}^n$ che sono **insieme** aperti e compatti sono $\\emptyset$ e nient'altro — ed è l'argomento per cui una varietà compatta non può essere coperta da una sola carta.","esempio":"L'intervallo $(0,1)$ non è compatto, e si vede esibendo un ricoprimento senza sottoricoprimento finito: gli aperti $A_n=\\left(\\tfrac1n,1\\right)$ per $n\\ge2$ ricoprono $(0,1)$, perché ogni $x\\gt0$ sta in $A_n$ appena $\\tfrac1n\\lt x$, cioè appena $n\\gt1/x$. Ma una sottofamiglia finita $A_{n_1},\\dots,A_{n_k}$ ha un indice massimo $N$, quindi la sua unione è $\\left(\\tfrac1N,1\\right)$, e il punto $x=\\tfrac1{2N}$ resta fuori: è positivo, dunque sta in $(0,1)$, ed è minore di $\\tfrac1N$. Il conto che regge l'argomento è $\\lim_{n\\to\\infty}\\tfrac1n=0$: gli $A_n$ si avvicinano a coprire tutto, ma nessuno di essi contiene un intorno di $0$, e servirebbero tutti. Chiudendo l'intervallo, $[0,1]$ diventa compatto e quel ricoprimento smette di essere un ricoprimento — $0$ non sta in nessun $A_n$.","debito":"la dimostrazione del teorema di Heine-Borel e la teoria generale degli spazi compatti stanno fuori dal percorso: qui c'è l'uso che se ne fa. Nel corso di Diverio la compattezza entra come ipotesi (sfera, gruppi di Lie compatti) e come conclusione della locale compattezza delle varietà.","controllo":[{"tipo":"limite","espr":"1/n","var":"n","a":"oo","vale":"0","ipotesi":{"n":"positive"},"dove":"esempio","appare":"\\lim_{n\\to\\infty}\\tfrac1n=0"},{"tipo":"disuguaglianza","sinistra":"1/(2*N)","destra":"1/N","relazione":"<","ipotesi":{"N":"positive"},"dove":"esempio","appare":"minore di $\\tfrac1N$"}]};
-STRUM["proiezione-stereografica"] = {"nome":"Proiezione stereografica","riga":"Da un polo si proietta la sfera sul piano tangente al polo opposto: $\\sigma(x,y,z)=\\left(\\frac{x}{1-z},\\frac{y}{1-z}\\right)$ è un diffeomorfismo fra $S^{2}$ meno il polo nord e $\\mathbb{R}^{2}$, e la stessa formula funziona in ogni dimensione.","serve":"È la carta con cui si dimostra che la sfera è una varietà — due proiezioni, dai due poli, coprono tutto — ed è per questo la prima costruzione concreta del corso. Le due proprietà per cui la si sceglie fra tutte le mappe possibili sono che è **conforme** (conserva gli angoli, non le distanze) e che **manda circonferenze in circonferenze o rette**: una circonferenza che passa per il polo di proiezione diventa una retta, tutte le altre restano circonferenze. La seconda proprietà è ciò che la rende insostituibile quando si visualizza $S^{3}$: le fibre della fibrazione di Hopf sono cerchi, e dopo la proiezione restano cerchi — tranne una, quella che passa per il polo tolto, che diventa una retta. Il prezzo è che un punto va perso, e questo non è un difetto della carta ma un teorema: $S^{n}$ è compatta e $\\mathbb{R}^{n}$ no, quindi nessuna carta può coprire tutto.","esempio":"Il conto che si rifà ogni volta è la norma dell'immagine. Per $(x,y,z)\\in S^{2}$ vale $x^{2}+y^{2}=1-z^{2}$, quindi $\\lVert\\sigma(x,y,z)\\rVert^{2}=\\frac{1-z^{2}}{(1-z)^{2}}=\\frac{1+z}{1-z}$, dove la semplificazione è la differenza di quadrati. Da qui si legge tutto senza altri conti: l'equatore $z=0$ va nella circonferenza di raggio $1$, perché $\\frac{1+0}{1-0}=1$; l'emisfero sud $z\\lt0$ finisce dentro il disco unitario; avvicinandosi al polo nord $z\\to1$ la norma esplode, ed è il punto che manca. Il polo sud $z=-1$ va nell'origine, come dev'essere: $\\frac{1-1}{1+1}=0$.","debito":"la conformità e la proprietà «cerchi in cerchi» sono qui dichiarate e non dimostrate: la prima si prova calcolando la metrica indotta, che risulta un multiplo di quella euclidea, e la seconda si prova osservando che la proiezione è la restrizione di un'inversione. Entrambe stanno in Lee, cap. 1, e nessuna delle due serve per i conti del percorso.","controllo":[{"tipo":"uguale","sinistra":"1-z**2","vale":"(1-z)*(1+z)","dove":"esempio","appare":"1-z^{2}"},{"tipo":"uguale","sinistra":"(1-z**2)/(1-z)**2","vale":"(1+z)/(1-z)","dove":"esempio","appare":"\\frac{1+z}{1-z}"},{"tipo":"uguale","sinistra":"(1+0)/(1-0)","vale":"1","dove":"esempio","appare":"\\frac{1+0}{1-0}=1"},{"tipo":"uguale","sinistra":"(1-1)/(1+1)","vale":"0","dove":"esempio","appare":"\\frac{1-1}{1+1}=0"}]};
-STRUM["quoziente-topologico"] = {"nome":"Topologia quoziente","riga":"Si incollano punti dichiarandoli uguali, e si decide che un insieme è aperto nel quoziente quando la sua controimmagine è aperta sopra: è il modo di costruire spazi nuovi senza metterli dentro nessun ambiente.","serve":"È la seconda fabbrica di varietà, accanto ai grafici e ai prodotti, e produce proprio gli esempi che non si vedono come sottoinsiemi di $\\mathbb{R}^n$: il toro, il nastro di Möbius, lo spazio proiettivo. La regola pratica è sempre la stessa: una funzione definita sul quoziente è continua se e solo se, composta con la proiezione, è continua sopra — quindi si lavora sempre con i rappresentanti, controllando che il risultato non dipenda da quale si è scelto. Attenzione: **un quoziente di una varietà non è automaticamente una varietà**, e la proprietà che salta per prima è Hausdorff — la retta con due origini è proprio un quoziente mal riuscito.","esempio":"La circonferenza è $\\mathbb{R}/\\mathbb{Z}$: si dichiarano uguali due numeri che differiscono per un intero, e si manda la classe di $t$ nel punto $\\left(\\cos 2\\pi t,\\ \\sin 2\\pi t\\right)$. Perché la definizione sia lecita il risultato non deve dipendere dal rappresentante, e infatti $\\cos\\!\\left(2\\pi(t+1)\\right)=\\cos 2\\pi t$ e altrettanto per il seno: la mappa passa al quoziente. Ripetendo su due fattori si ottiene il toro $\\mathbb{T}^2=\\mathbb{R}^2/\\mathbb{Z}^2$, cioè il quadrato $[0,1]^2$ con i lati opposti incollati — lo spazio delle configurazioni del pendolo doppio, dove i due angoli sono definiti a meno di un giro. Le carte si prendono restringendo la proiezione a un quadratino di lato minore di $1$: lì è iniettiva, e la sua inversa dà le coordinate.","debito":"la verifica che il quoziente sia Hausdorff e a base numerabile va fatta caso per caso e qui non c'è: per il toro e per lo spazio proiettivo la si trova in Lee, Examples 1.4 e 1.5. Nel percorso, l'unico movimento che costruisce quozienti in dettaglio è gd-01.","controllo":[{"tipo":"uguale","sinistra":"cos(2*pi*(t+1))","vale":"cos(2*pi*t)","ipotesi":{"t":"real"},"dove":"esempio","appare":"\\cos\\!\\left(2\\pi(t+1)\\right)=\\cos 2\\pi t"},{"tipo":"simbolico","perche":"e' la notazione del quoziente di R^2 per il reticolo degli interi: si sta dando un nome allo spazio costruito, non calcolando un valore","dove":"esempio","appare":"\\mathbb{R}^2/\\mathbb{Z}^2"}]};
 
 function schedaHTML(s){
   var q = (s.qui && s.qui[CORSO]) || s;
@@ -269,7 +295,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -310,16 +336,11 @@ MOVIMENTO*/
 
 /*CONTROLLO
 [
- {"tipo": "simbolico", "dove": "08", "appare": "\\mathbb{T}^{2}=S^{1}\\times S^{1}", "perche": "definizione del toro come prodotto, non un conto"},
- {"tipo": "simbolico", "dove": "08", "appare": "(\\varphi'\\times\\psi')\\circ(\\varphi\\times\\psi)^{-1}=(\\varphi'\\circ\\varphi^{-1})\\times(\\psi'\\circ\\psi^{-1})", "perche": "identita' fra composizioni di mappe (la transizione del prodotto e' il prodotto delle transizioni), vera per definizione di mappa prodotto"},
- {"tipo": "uguale", "sinistra": "(x**3)**Rational(1,3)", "vale": "x", "ipotesi": {"x": "positive"}, "nota": "l'inversa della carta cubica, controllata sul semiasse positivo", "dove": "08", "appare": "\\mathrm{id}\\circ(x^{3})^{-1}=x^{1/3}"},
- {"tipo": "simbolico", "dove": "08", "appare": "f\\circ\\chi^{-1}=(f\\circ\\varphi^{-1})\\circ(\\varphi\\circ\\chi^{-1})", "perche": "associativita' della composizione: inserire varphi^{-1} o varphi non cambia la mappa, e' un'identita' fra mappe"},
  {"tipo": "uguale", "sinistra": "(2*u/(1+u**2))/(1+(u**2-1)/(1+u**2))", "vale": "1/u", "ipotesi": {"u": "positive"}, "dove": "01", "appare": "\\frac1u"},
  {"tipo": "uguale", "sinistra": "diff(1/u,u)", "vale": "-1/u**2", "ipotesi": {"u": "positive"}, "dove": "01", "appare": "-\\frac{1}{u^{2}}"},
  {"tipo": "simbolico", "dove": "03", "appare": "\\{x^{2}+y^{2}=z^{2}\\}", "perche": "e' l'equazione che definisce il cono, cioe' il dato dell'esempio: non un risultato calcolato"},
  {"tipo": "simbolico", "dove": "01", "appare": "\\varphi_\\beta\\circ\\varphi_\\alpha^{-1}", "perche": "e' la notazione della funzione di transizione fra due carte: una definizione, non un valore"},
  {"tipo": "simbolico", "dove": "03", "appare": "\\mathbb{RP}^{n}", "perche": "e' la notazione dello spazio proiettivo reale, definito nella riga stessa: un nome, non un conto"},
- {"tipo": "limite", "espr": "diff(x**Rational(1,3),x)", "var": "x", "a": "0", "vale": "oo", "ipotesi": {"x": "positive"}, "dove": "08", "appare": "non è liscia nell'origine"},
  {"tipo": "simbolico", "dove": "01", "appare": "U_i^{\\pm}=\\{\\pm x^i\\gt0\\}", "perche": "definizione delle semisfere, domini delle carte-grafico"},
  {"tipo": "uguale", "dove": "01", "appare": "\\pm\\sqrt{1-|u|^2}", "sinistra": "simplify(u**2 + (sqrt(1-u**2))**2)", "vale": "1", "ipotesi": {"u": "positive"}},
  {"tipo": "uguale", "dove": "04", "appare": "\\det J=\\frac{1}{(x^2+y^2)^2}\\neq0", "sinistra": "simplify(Matrix([x/(x**2+y**2), -y/(x**2+y**2)]).jacobian(Matrix([x,y])).det())", "vale": "1/(x**2+y**2)**2"},
@@ -331,15 +352,6 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "06", "appare": "\\det A(a,b)=a^2+b^2\\gt0", "sinistra": "Matrix([[a,-b],[b,a]]).det()", "vale": "a**2+b**2"},
  {"tipo": "uguale", "dove": "06", "appare": "A(a,b)\\,A(c,d)=A(ac-bd,\\ ad+bc)", "sinistra": "Matrix([[a,-b],[b,a]])*Matrix([[c,-d],[d,c]])", "vale": "Matrix([[a*c-b*d, -(a*d+b*c)],[a*d+b*c, a*c-b*d]])"},
  {"tipo": "uguale", "dove": "07", "appare": "\\big(x^{s}\\big)^{1/s}=x.", "sinistra": "(x**s)**(1/s)", "vale": "x", "ipotesi": {"x": "positive", "s": "positive"}},
- {"tipo": "uguale", "dove": "08", "appare": "\\Big(\\frac{2u}{u^2+1}\\Big)^2+\\Big(\\frac{u^2-1}{u^2+1}\\Big)^2=1", "sinistra": "simplify((2*u/(u**2+1))**2 + ((u**2-1)/(u**2+1))**2)", "vale": "1"},
- {"tipo": "simbolico", "dove": "08", "appare": "\\sigma(x^1,\\dots,x^{n+1})=(x^1,\\dots,x^n)/(1-x^{n+1})", "perche": "definizione della proiezione stereografica (Lee 1-7)"},
- {"tipo": "simbolico", "dove": "08", "appare": "\\sigma^{-1}(u)=\\frac{\\big(2u,\\ |u|^2-1\\big)}{|u|^2+1}.", "perche": "formula di Lee 1-7(b); verificata nel caso n=1 dalle due asserzioni accanto"},
- {"tipo": "uguale", "dove": "08", "appare": "1-x^{2}=\\dfrac{2}{u^2+1}", "sinistra": "simplify(1 - (u**2-1)/(u**2+1))", "vale": "2/(u**2+1)"},
- {"tipo": "uguale", "dove": "08", "appare": "\\sigma(\\sigma^{-1}(u))=\\dfrac{2u}{u^2+1}\\cdot\\dfrac{u^2+1}{2}=u", "sinistra": "simplify((2*u/(u**2+1))/(1-(u**2-1)/(u**2+1)))", "vale": "u"},
- {"tipo": "uguale", "dove": "08", "appare": "\\tilde\\sigma\\circ\\sigma^{-1}(u)=\\dfrac{2u/(u^2+1)}{1+(u^2-1)/(u^2+1)}=\\dfrac1u", "sinistra": "simplify((2*u/(u**2+1))/(1+(u**2-1)/(u**2+1)))", "vale": "1/u"},
- {"tipo": "uguale", "dove": "08", "appare": "\\tfrac{3/5}{1+4/5}=\\tfrac13", "sinistra": "Rational(3,5)/(1+Rational(4,5))", "vale": "Rational(1,3)"},
- {"tipo": "uguale", "dove": "08", "appare": "\\sigma(x)=\\tfrac{4/5}{1-3/5}=2", "sinistra": "Rational(4,5)/(1-Rational(3,5))", "vale": "2"},
- {"tipo": "simbolico", "dove": "08", "appare": "e^{i\\theta(z)}=z", "perche": "definizione della funzione angolo"},
  {"tipo": "uguale", "sinistra": "simplify(diff(cos(t)/(1-sin(t)),t))", "vale": "1/(1-sin(t))", "ipotesi": {"t": "real"}, "dove": "02", "appare": "\\frac{d}{dt}\\,\\frac{\\cos t}{1-\\sin t}=\\frac{1}{1-\\sin t}"},
  {"tipo": "uguale", "sinistra": "simplify(diff(cos(t)/(1+sin(t)),t))", "vale": "-1/(1+sin(t))", "ipotesi": {"t": "real"}, "dove": "02", "appare": "\\frac{d}{dt}\\,\\frac{\\cos t}{1+\\sin t}=-\\frac{1}{1+\\sin t}"},
  {"tipo": "simbolico", "dove": "02", "appare": "\\varphi\\circ\\theta_1^{-1}(t)=\\frac{\\cos t}{1-\\sin t}", "perche": "la carta stereografica scritta nel punto (cos t, sin t): sostituzione, non conto; le derivate sono asserite a parte"},
@@ -589,7 +601,7 @@ CONTROLLO*/
 { num:'07', title:'Quante strutture lisce ha una varieta: infinite, e quasi tutte innocue', meta:'il Problema 1-6 di Lee · la famiglia di omeomorfismi della palla · strutture diverse non vuol dire oggetti diversi',
   blocchi:[
   {t:'prosa', title:'Una famiglia continua di strutture', tag:'teorema', html:R`
-  <p>L'esercizio della retta, con la carta identica e la carta cubica, mostra due strutture lisce diverse sulla stessa varietà topologica. Lee chiede di più (Problema 1-6, stampata 30): se una varietà non vuota di dimensione almeno uno ha una struttura liscia, ne ha un'infinità più che numerabile. Il suggerimento è la famiglia di omeomorfismi della palla unitaria in sé $$F_s(x)=|x|^{s-1}x,\qquad s\gt0,$$ che allunga o comprime radialmente e lascia fissa la sfera di bordo. In una dimensione, per $x\gt0$, è $F_s(x)=x^s$, con inversa $F_{1/s}$, perché $$\big(x^{s}\big)^{1/s}=x.$$ Per $s=1$ è l'identità; per $s\ne1$ è un <span class="str" data-str="omeomorfismo">omeomorfismo</span> ma <b>non</b> un diffeomorfismo, perché in zero la derivata di $x^s$ si annulla o esplode. Componendo una carta centrata in un punto con $F_s$ si ottiene, per ogni $s$, una nuova carta, e carte con $s$ diversi non sono compatibili fra loro: la transizione è $F_{s'/s}$, che nell'origine non è liscia. Ogni $s$ dà una struttura, e gli $s$ sono un continuo.</p>
+  <p>Sulla retta, la carta identica e la carta $x\mapsto x^{3}$ sono due atlanti di una carta sola, e non sono compatibili: la transizione $x\mapsto x^{1/3}$ non è derivabile in $0$. Danno quindi due strutture lisce diverse sulla stessa varietà topologica. Lee chiede di più (Problema 1-6, stampata 30): se una varietà non vuota di dimensione almeno uno ha una struttura liscia, ne ha un'infinità più che numerabile. Il suggerimento è la famiglia di omeomorfismi della palla unitaria in sé $$F_s(x)=|x|^{s-1}x,\qquad s\gt0,$$ che allunga o comprime radialmente e lascia fissa la sfera di bordo. In una dimensione, per $x\gt0$, è $F_s(x)=x^s$, con inversa $F_{1/s}$, perché $$\big(x^{s}\big)^{1/s}=x.$$ Per $s=1$ è l'identità; per $s\ne1$ è un <span class="str" data-str="omeomorfismo">omeomorfismo</span> ma <b>non</b> un diffeomorfismo, perché in zero la derivata di $x^s$ si annulla o esplode. Componendo una carta centrata in un punto con $F_s$ si ottiene, per ogni $s$, una nuova carta, e carte con $s$ diversi non sono compatibili fra loro: la transizione è $F_{s'/s}$, che nell'origine non è liscia. Ogni $s$ dà una struttura, e gli $s$ sono un continuo.</p>
   <p>Il caso $s=3$ in una dimensione è la carta cubica dell'esercizio: $F_3(x)=x^3$ sui positivi, e la transizione con l'identità è $F_{1/3}$, la radice cubica. Il fatto da tenere è il rovescio: <b>strutture lisce diverse non sono necessariamente oggetti diversi</b>. La retta con la carta cubica e la retta con la carta identica sono due atlanti massimali distinti, ma la mappa $x\mapsto x^{1/3}$ porta l'una nell'altra trasformando carte lisce in carte lisce, e per tutto ciò che si fa con la geometria differenziale le due rette sono la stessa. Decidere quando due strutture sono davvero diverse richiede la nozione di mappa liscia fra varietà, e la risposta — in dimensione bassa quasi sempre no, in dimensione quattro una famiglia infinita — sta dove quella nozione si costruisce.</p>`},
   {t:'plot', title:'La famiglia F_s sui positivi: un omeomorfismo, un diffeomorfismo solo per s = 1',
    intro:R`I grafici di $x\mapsto x^s$ su $[0,1]$ per tre valori di $s$: tutti biiettivi e continui, con lo stesso punto fisso nel bordo.`,
@@ -603,85 +615,8 @@ CONTROLLO*/
    leggi:R`<p>Le tre curve partono dall'origine e arrivano in $(1,1)$: sono tre biiezioni continue dell'intervallo in sé, e per la topologia sono indistinguibili. La differenza è tutta nella pendenza in zero: orizzontale per la cubica, verticale per la radice cubica, uno per l'identità. Una carta liscia letta attraverso un'altra deve avere pendenza finita e non nulla in ogni punto, ed è quello che le due curve curve violano nell'origine — una sola volta, ma basta. Generale: una transizione omeomorfa ma non diffeomorfa separa due strutture. Accidentale: il punto in cui la pendenza degenera, che si può spostare dove si vuole.</p>`}
 ]},
 
-/* ---------------- 08 · ESERCIZI ---------------- */
-{ num:'08', title:'Esercizi — tocca a te', meta:'verificare una struttura liscia · due atlanti sulla retta, compatibili o no',
-  blocchi:[
-  {t:'esercizio', title:'1 · Il toro come prodotto, e le sue carte',
-   src:'la costruzione che si riusa in tutto il corso',
-   testo:R`Mostra che $\mathbb{T}^{2}=S^{1}\times S^{1}$ è una varietà liscia di dimensione $2$, esibendo un atlante e verificando la compatibilità. Quante carte servono al minimo?`,
-   steps:[
-    {label:'Le carte del prodotto', body:R`
-    <p>La regola generale è che <b>il prodotto di due varietà lisce è una varietà liscia</b>, con carte i prodotti delle carte: se $(U,\varphi)$ è carta di $M$ e $(V,\psi)$ di $N$, allora $(U\times V,\ \varphi\times\psi)$ è carta di $M\times N$, e la dimensione è la somma.</p>
-    <p>La compatibilità si eredita: la transizione del prodotto è il <b>prodotto delle transizioni</b>, cioè $(\varphi'\times\psi')\circ(\varphi\times\psi)^{-1}=(\varphi'\circ\varphi^{-1})\times(\psi'\circ\psi^{-1})$, liscia perché lo sono le due componenti.
-  $$\big(\varphi'\times\psi'\big)\circ\big(\varphi\times\psi\big)^{-1}=\big(\varphi'\circ\varphi^{-1}\big)\times\big(\psi'\circ\psi^{-1}\big)\ \in C^{\infty},\qquad\text{quindi}\ \ \forall\alpha,\beta\ \ \text{la compatibilità si eredita.}$$ <b>Non c'è niente da verificare che non sia già stato verificato sui fattori</b> — ed è il motivo per cui questa costruzione si usa senza pensarci.</p>`},
-    {label:'Quante ne servono', body:R`
-    <p>$S^{1}$ ha bisogno di almeno due carte — è <span class="str" data-str="compattezza">compatta</span>, e una varietà compatta non è mai coperta da una sola carta — quindi il prodotto ne ha <b>quattro</b>: i prodotti delle due carte del primo fattore per le due del secondo. Sono sufficienti, e sono anche il minimo per questa costruzione.</p>
-    <p><b>La domanda interessante è un'altra</b>, e conviene porla: quattro è il minimo <i>assoluto</i> per il toro, o solo il minimo di <i>questa</i> costruzione? La risposta è che con un po' di ingegno bastano tre carte — una varietà compatta non è mai coperta da una sola, quindi il minimo è almeno due. <b>Che due non bastino per il toro lo diamo per noto senza dimostrarlo</b>: la prova si fa con uno strumento che qui non serve a nient'altro nel corso (la categoria di Lusternik-Schnirelmann del ricoprimento, o equivalentemente un argomento di Mayer-Vietoris sull'omologia dell'intersezione). <b>Il numero minimo di carte è un invariante topologico non banale</b>, e di solito non serve a niente: ciò che conta è averne abbastanza, non averne poche.</p>`}
-   ]},
-  {t:'esercizio', title:'2 · Due atlanti sulla retta, compatibili o no',
-   src:'il modo diretto per capire la differenza fra struttura e atlante',
-   testo:R`Su $\mathbb{R}$ considera due atlanti, ciascuno con una sola carta: $\mathcal{A}_1=\{(\mathbb{R},\,\mathrm{id})\}$ e $\mathcal{A}_2=\{(\mathbb{R},\,x\mapsto x^{3})\}$. Sono compatibili? Definiscono la stessa struttura liscia?`,
-   steps:[
-    {label:'Compatibili: no', body:R`
-    <p>La transizione fra le due carte è $\mathrm{id}\circ(x^{3})^{-1}=x^{1/3}$, che <b>non è liscia nell'origine</b>. Le due carte non sono compatibili, quindi i due atlanti generano <b>strutture lisce diverse</b> su $\mathbb{R}$ — nel senso preciso che l'unione dei due atlanti non è un atlante.</p>
-    <p>La differenza è osservabile: la funzione $f(x)=x$ è liscia per la prima struttura (è l'identità letta in carta) ma <b>non</b> per la seconda, dove letta in carta diventa $x^{1/3}$.</p>`}
-   ]},
-  {t:'esercizio', title:'3 · La stereografica, con i conti di Lee',
-   src:'Lee, Problema 1-7',
-   testo:R`Sia $\sigma(x^1,\dots,x^{n+1})=(x^1,\dots,x^n)/(1-x^{n+1})$ la proiezione stereografica dal polo nord. Mostra che la <span class="str" data-str="proiezione-stereografica">proiezione stereografica</span> è una biiezione da $S^n$ meno il polo su $\mathbb{R}^n$, trova l'inversa, e calcola la transizione con la proiezione dal polo sud nel caso $n=1$.`,
-   steps:[
-    {label:'L’inversa', body:R`
-    <p>Lee dà la formula (Problema 1-7(b), stampata 30): $$\sigma^{-1}(u)=\frac{\big(2u,\ |u|^2-1\big)}{|u|^2+1}.$$ Il punto sta sulla sfera, perché nel caso $n=1$ $$\Big(\frac{2u}{u^2+1}\Big)^2+\Big(\frac{u^2-1}{u^2+1}\Big)^2=1,$$ e $\sigma$ lo riporta in $u$: $1-x^{2}=\dfrac{2}{u^2+1}$, quindi $\sigma(\sigma^{-1}(u))=\dfrac{2u}{u^2+1}\cdot\dfrac{u^2+1}{2}=u$. Le due mappe sono continue e una l'inversa dell'altra: $\sigma$ è un omeomorfismo.</p>`},
-    {label:'La transizione', body:R`
-    <p>La proiezione dal polo sud è $\tilde\sigma(x)=x^1/(1+x^{2})$. Componendo, $\tilde\sigma\circ\sigma^{-1}(u)=\dfrac{2u/(u^2+1)}{1+(u^2-1)/(u^2+1)}=\dfrac1u$, la transizione della tappa 02. In dimensione $n$ lo stesso conto dà $u/|u|^2$, ed è il motivo per cui Lee la chiama «inversione».</p>`}
-   ]},
-  {t:'plot', title:'La proiezione stereografica dal polo nord',
-   intro:R`Il ridisegno della Fig. 1.13 di Lee nel caso del cerchio: la retta dal polo nord $N$ al punto $x$ del cerchio incontra l'asse orizzontale nel punto $\sigma(x)$.`,
-   plots:[
-    {kind:'curve', x:'cos(t)', y:'sin(t)', tr:[0,6.2832], height:300, equal:true,
-     xr:[-1.4,2.6], yr:[-1.3,1.35],
-     title:'sigma(x) = x1 / (1 - x2): dove la retta da N per x taglia l’asse',
-     segs:[{x1:-1.4,y1:0,x2:2.5,y2:0,col:'#8ea0b8',width:1.2},
-           {x1:0,y1:1,x2:2,y2:0,col:'#d8a13a',label:'retta da N per x',lx:1.55,ly:0.5},
-           {x1:0,y1:1,x2:0.6,y2:-0.8,col:'#5eead4',dash:true}],
-     marks:[{x:0,y:1,col:'#c084fc',hollow:true,label:'N: fuori dalla carta'},
-            {x:0.8,y:0.6,col:'#d8a13a',label:'x = (4/5, 3/5)'},
-            {x:2,y:0,col:'#d8a13a',label:'sigma(x) = 2'},
-            {x:0.6,y:-0.8,col:'#5eead4',label:'(3/5, -4/5)',left:true},
-            {x:0.333,y:0,col:'#5eead4',label:'1/3',up:true}]}
-   ],
-   leggi:R`<p>Il punto $x=(\tfrac45,\tfrac35)$ sta nella metà superiore del cerchio, vicino al polo, e la retta da $N$ che lo attraversa taglia l'asse fuori dal cerchio: $\sigma(x)=\tfrac{4/5}{1-3/5}=2$. Il punto $(\tfrac35,-\tfrac45)$ della metà inferiore viene proiettato dentro il cerchio, in $\tfrac{3/5}{1+4/5}=\tfrac13$: la retta tratteggiata da $N$ lo raggiunge dopo aver attraversato l'asse. Più il punto si avvicina a $N$, più la sua immagine scappa all'infinito, ed è il motivo per cui il polo non sta nella carta. La metà superiore del cerchio va fuori dal segmento $(-1,1)$, la metà inferiore dentro, l'equatore in $\pm1$. Generale: ogni punto tranne $N$ ha un'immagine sola, e ogni punto della retta ha una controimmagine sola. Accidentale: la dimensione uno; in dimensione $n$ la retta incontra un iperpiano.</p>`},
-  {t:'esercizio', title:'4 · La funzione angolo è una carta, ma non su tutto il cerchio',
-   src:'Lee, Problema 1-8',
-   testo:R`Una funzione angolo su un aperto $U\subseteq S^1$ è una funzione continua $\theta:U\to\mathbb{R}$ con $e^{i\theta(z)}=z$. Mostra che esiste se e solo se $U\ne S^1$, e che allora $(U,\theta)$ è una carta liscia della struttura standard.`,
-   steps:[
-    {label:'Perché non su tutto il cerchio', body:R`
-    <p>Se $\theta$ fosse definita su tutto $S^1$, sarebbe una funzione continua sul cerchio, che è compatto e connesso; percorrendo il cerchio una volta, $e^{i\theta}$ torna al punto di partenza e quindi $\theta$ cambia per un multiplo intero di $2\pi$. Il multiplo non può essere zero, perché $\theta$ è iniettiva sul cerchio (due punti con lo stesso $\theta$ avrebbero lo stesso $e^{i\theta}$), e una funzione continua e iniettiva su un cerchio non esiste: dovrebbe essere monotona su un arco e poi tornare indietro. Se invece si toglie anche un solo punto $z_0$, il cerchio diventa un arco aperto, e lì $\theta$ si costruisce scegliendo un valore in un punto e procedendo con continuità.</p>`},
-    {label:'È una carta liscia', body:R`
-    <p>La compatibilità con le stereografiche si verifica sulla transizione: dalla carta angolo alla stereografica dal nord, $\theta\mapsto\cos\theta/(1-\sin\theta)$, che è liscia dove il denominatore non si annulla, cioè lontano dal polo nord, che è proprio dove la stereografica non è definita. È la carta che si usa sempre in pratica — la coordinata angolare — e il problema spiega perché ne servono due per coprire il cerchio.</p>`}
-   ]},
-  {t:'collaudo', title:'Controlla di aver capito', html:R`
-  <ol>
-  <li>Perché la compatibilità si chiede solo sulle sovrapposizioni, e due carte disgiunte sono sempre compatibili?</li>
-  <li>Se una mappa è liscia letta in una carta, perché lo è in tutte? Dove entra esattamente la compatibilità?</li>
-  <li>$GL(n,\mathbb{R})$ è una varietà liscia: di che dimensione, e perché non serve costruire un atlante?</li>
-  <li>Lo spazio proiettivo è un <span class="str" data-str="quoziente-topologico">quoziente</span>: che cosa va verificato in più rispetto a una costruzione per carte?</li>
-  <li>Scrivi le carte affini di $\mathbb{RP}^n$ e la loro transizione, e di' perché la liscezza non richiede conti.</li>
-  </ol>`,
-   sol:R`<ol>
-   <li>Perché la funzione di transizione è definita <b>solo</b> su $\varphi_\alpha(U_\alpha\cap U_\beta)$: se l'intersezione è vuota, non c'è nessuna funzione da controllare e la condizione è soddisfatta a vuoto. <b>È una condizione locale sulle zone di sovrapposizione</b>, e questo è il motivo per cui si può costruire una varietà incollando pezzi che non si vedono fra loro.</li>
-   <li>Entra nella catena $f\circ\chi^{-1}=(f\circ\varphi^{-1})\circ(\varphi\circ\chi^{-1})$: il secondo fattore è la transizione. Se non fosse liscia, la composizione non sarebbe garantita liscia, e la nozione dipenderebbe dalla carta scelta. <b>La compatibilità è precisamente l'ipotesi che fa funzionare la regola della catena</b> — non è un requisito estetico.</li>
-   <li>Dimensione $n^{2}$, e non serve nessun atlante perché <b>è un aperto</b> dello spazio vettoriale $M_n(\mathbb{R})\cong\mathbb{R}^{n^{2}}$: un aperto di una varietà è una varietà della stessa dimensione, con la carta ereditata. Che sia aperto segue dalla continuità del determinante. <b>Riconoscere che un oggetto è un aperto di qualcosa di noto è la scorciatoia più redditizia del corso</b>, e funziona anche per $SL$, per i gruppi ortogonali no — quelli sono chiusi, e servono i valori regolari.</li>
-   <li>Che il quoziente sia <b>di Hausdorff e a base numerabile</b>, che per una costruzione a carte sono automatiche e qui no. Il locale euclideo lo danno le carte affini $U_i$; la base numerabile si eredita perché la proiezione è aperta e suriettiva; Hausdorff va dimostrato — e per $\mathbb{RP}^n$ funziona perché due rette distinte per l'origine si separano con due coni aperti disgiunti. <b>È la condizione che salta nei quozienti mal costruiti</b>, e l'unica che il passaggio al quoziente può distruggere. Solo dopo quella verifica ha senso parlare di transizioni lisce.</li>
-   <li>Le carte affini e la transizione, in simboli, perché è il conto che si rifà ogni volta:
-   $$U_i=\{[x^0:\cdots:x^n]\ :\ x^i\neq0\},\qquad\varphi_i\big([x]\big)=\Big(\tfrac{x^0}{x^i},\dots,\widehat{\tfrac{x^i}{x^i}},\dots,\tfrac{x^n}{x^i}\Big)\in\mathbb{R}^{n},$$
-   $$\forall i\neq j\ \ \varphi_j\circ\varphi_i^{-1}(u^1,\dots,u^n)=\tfrac{1}{u^{j}}\,(u^1,\dots,1,\dots,u^n)\in C^{\infty}\big(\varphi_i(U_i\cap U_j)\big),$$
-   e la liscezza è gratis perché su $U_i\cap U_j$ si ha $u^{j}\neq0$: <b>la transizione è razionale con denominatore che non si annulla</b>, non c&rsquo;è niente da verificare oltre questo.</li>
-   </ol>`}
-]},
-
-/* ---------------- 09 · IL SENSO ---------------- */
-{ num:'09', title:'Il senso, e le rotte', meta:'cosa apre, e il metodo che si ripetera per tutto il corso',
+/* ---------------- 08 · IL SENSO ---------------- */
+{ num:'08', title:'Il senso, e le rotte', meta:'cosa apre, e il metodo che si ripetera per tutto il corso',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto, ed è il metodo di tutto il corso.</b> Ogni nozione differenziale su una varietà si definisce <b>in carta</b>, e subito dopo se ne verifica l'<b>indipendenza dalla carta</b>. Il secondo passo usa sempre la regola della catena applicata alla funzione di transizione. <b>Quando in una dimostrazione compare uno jacobiano di transizione, quello è il passo che sta facendo esattamente questo.</b></p>
@@ -714,7 +649,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -723,13 +658,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -739,7 +674,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -756,7 +691,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -775,7 +710,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -785,12 +720,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -801,8 +736,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -811,13 +746,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -828,7 +763,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -837,12 +772,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -883,7 +818,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

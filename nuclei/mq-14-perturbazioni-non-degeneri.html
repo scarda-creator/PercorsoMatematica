@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -274,7 +303,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -369,2067 +398,177 @@ MOVIMENTO*/
 
 /*CONTROLLO
 [
- {
-  "tipo": "uguale",
-  "sinistra": "expand((E1-((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*V**2)))*(E2-((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*V**2)))-l**2*V**2)",
-  "vale": "0",
-  "ipotesi": {
-   "E1": "real",
-   "E2": "real",
-   "l": "real",
-   "V": "positive"
-  },
-  "dove": "01",
-  "appare": "E_{\\pm}=\\frac{E_{1}+E_{2}}{2}\\pm\\sqrt{\\frac{\\Delta^{2}}{4}+\\lambda^{2}|V|^{2}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(E2+D/2+sqrt(D**2/4+l**2*V**2),l,0,6).removeO()",
-  "vale": "E2+D+l**2*V**2/D-l**4*V**4/D**3",
-  "ipotesi": {
-   "E2": "real",
-   "D": "positive",
-   "V": "positive",
-   "l": "real"
-  },
-  "dove": "01",
-  "appare": "E_{+}=E_{1}+\\frac{\\lambda^{2}|V|^{2}}{\\Delta}-\\frac{\\lambda^{4}|V|^{4}}{\\Delta^{3}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(E2+D/2-sqrt(D**2/4+l**2*V**2),l,0,4).removeO()",
-  "vale": "E2-l**2*V**2/D",
-  "ipotesi": {
-   "E2": "real",
-   "D": "positive",
-   "V": "positive",
-   "l": "real"
-  },
-  "dove": "01",
-  "appare": "E_{-}=E_{2}-\\lambda^{2}|V|^{2}/\\Delta"
- },
- {
-  "tipo": "numero",
-  "espr": "0.5+sqrt(0.25+0.09)",
-  "vale": "1.0831",
-  "dove": "01",
-  "appare": "\\approx1{,}0831"
- },
- {
-  "tipo": "numero",
-  "espr": "1.09-0.0081",
-  "vale": "1.0819",
-  "dove": "01",
-  "appare": "1{,}09-0{,}0081=1{,}0819"
- },
- {
-  "tipo": "numero",
-  "espr": "100*(1.09-(0.5+sqrt(0.34)))/(0.5+sqrt(0.34))",
-  "vale": "0.6",
-  "dove": "01",
-  "appare": "0{,}6\\%"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Abs(solve(D**2/4+l**2*V**2,l)[0])",
-  "vale": "D/(2*V)",
-  "ipotesi": {
-   "D": "positive",
-   "V": "positive"
-  },
-  "dove": "01",
-  "appare": "\\lambda=\\pm\\frac{i\\Delta}{2|V|}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "re(solve(D**2/4+l**2*V**2,l)[0])",
-  "vale": "0",
-  "ipotesi": {
-   "D": "positive",
-   "V": "positive"
-  },
-  "dove": "01",
-  "appare": "sull&rsquo;asse immaginario"
- },
- {
-  "tipo": "simbolico",
-  "espr": "|V|<Delta/2 come condizione di convergenza a lambda=1",
-  "perche": "non e' un conto nuovo: e' la richiesta che il raggio di convergenza D/(2|V|), asserito qui sopra come modulo dei punti di diramazione, sia maggiore di 1; la teoria delle serie di potenze che lega raggio e singolarita' piu' vicina e' un teorema di analisi complessa, non un'identita' che sympy possa ricalcolare",
-  "dove": "01",
-  "appare": "|V|\\lt \\frac{\\Delta}{2}"
- },
- {
-  "tipo": "simbolico",
-  "espr": "criterio (12.10) di Picasso: |H'12| << |E1-E2|",
-  "perche": "e' un criterio di validita', cioe' la richiesta che il rapporto lambda^2|V|^2/Delta^2 fra termini successivi dello sviluppo asserito qui sopra sia piccolo: non e' un'uguaglianza da calcolare",
-  "dove": "01",
-  "appare": "|H'_{12}|\\ll|E_{1}^{0}-E_{2}^{0}|"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(Rational(1,2)*sqrt(1+4*u**2),u,0,12).removeO().coeff(u,10)*1000+series(Rational(1,2)*sqrt(1+4*u**2),u,0,12).removeO().coeff(u,8)",
-  "vale": "13995",
-  "ipotesi": {
-   "u": "real"
-  },
-  "dove": "01",
-  "appare": "1,-1,2,-5,14"
- },
- {
-  "tipo": "limite",
-  "espr": "E2+D/2+sqrt(D**2/4+l**2*V**2)",
-  "var": "D",
-  "a": "0",
-  "vale": "E2+l*V",
-  "ipotesi": {
-   "E2": "real",
-   "D": "positive",
-   "V": "positive",
-   "l": "positive"
-  },
-  "dove": "01",
-  "appare": "E_{1}\\pm\\lambda|V|"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(sqrt(1+y),y,0,3).removeO()",
-  "vale": "1+y/2-y**2/8",
-  "ipotesi": {
-   "y": "real"
-  },
-  "dove": "01",
-  "appare": "\\sqrt{1+y}=1+\\tfrac12 y-\\tfrac18 y^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(expand((Matrix([[0,0,0],[0,1,0],[0,0,3]])+l*Matrix([[1,2,1],[2,-1,3],[1,3,2]])/5-(l/5-13*l**2/75-7*l**3/225)*eye(3)).det()),l,0,4).removeO()",
-  "vale": "0",
-  "ipotesi": {
-   "l": "real"
-  },
-  "dove": "02",
-  "appare": "\\det\\big(H_{0}+\\lambda V-E(\\lambda)\\mathbb 1\\big)=O(\\lambda^{4})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Matrix([[1,2,1],[2,-1,3],[1,3,2]])[0,0]/5",
-  "vale": "Rational(1,5)",
-  "dove": "02",
-  "appare": "E^{(1)}=V_{00}=1/5"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(-4,25)-Rational(1,75)",
-  "vale": "Rational(-13,75)",
-  "dove": "02",
-  "appare": "E^{(2)}=-\\tfrac{4}{25}-\\tfrac{1}{75}=-13/75"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(-4,125)+2*Rational(2,125)+Rational(2,1125)-Rational(1,5)*(Rational(4,25)+Rational(1,225))",
-  "vale": "Rational(-7,225)",
-  "dove": "02",
-  "appare": "E^{(3)}=-7/225"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(Matrix([[1,2,1],[2,-1,3],[1,3,2]])/5*diag(0,-1,-Rational(1,3))*Matrix([[1,2,1],[2,-1,3],[1,3,2]])/5)[0,0]",
-  "vale": "Rational(-13,75)",
-  "dove": "02",
-  "appare": "E_{n}^{(2)}=\\langle n|V\\frac{\\phi_{n}}{\\varepsilon_{n}-H_{0}}V|n\\rangle"
- },
- {
-  "tipo": "simbolico",
-  "espr": "(eps_m-eps_n) a_m = E1 delta_mn - <m|V|n>, da cui E1=<n|V|n> e a_m=<m|V|n>/(eps_n-eps_m)",
-  "perche": "e' la proiezione su <m| della gerarchia (10.61), un passaggio di definizione fra operatori astratti che sympy renderebbe commutativo; i risultati che ne seguono (primo, secondo e terzo ordine) sono controllati sul caso concreto della matrice 3x3 dalle asserzioni sul determinante e sulle correzioni qui sopra",
-  "dove": "02",
-  "appare": "(\\varepsilon_{m}-\\varepsilon_{n})\\,a_{m}^{(1)}=E_{n}^{(1)}\\delta_{mn}-\\langle m|V|n\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*a1)*eye(3)).det()).coeff(l,1),a1)[0]",
-  "vale": "v00",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "02",
-  "appare": "E_{n}^{(1)}=\\langle n|V|n\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00)*eye(3))*Matrix([1,l*v01/(e0-e1),l*v02/(e0-e2)]))[1]).coeff(l,1)",
-  "vale": "0",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "02",
-  "appare": "a_{m}^{(1)}=\\frac{\\langle m|V|n\\rangle}{\\varepsilon_{n}-\\varepsilon_{m}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]",
-  "vale": "v01**2/(e0-e1)+v02**2/(e0-e2)",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "02",
-  "appare": "E_{n}^{(2)}=\\sum_{m\\ne n}\\frac{|\\langle m|V|n\\rangle|^{2}}{\\varepsilon_{n}-\\varepsilon_{m}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))",
-  "vale": "0",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "02",
-  "appare": "E_{n}^{(r)}=\\langle n|V|\\Psi_{n}^{(r-1)}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*(v01**2/(e0-e1)+v02**2/(e0-e2))+l**3*a3)*eye(3)).det()).coeff(l,3),a3)[0]",
-  "vale": "(v01*v11*v01/((e0-e1)**2)+2*v01*v12*v02/((e0-e1)*(e0-e2))+v02*v22*v02/((e0-e2)**2))-v00*(v01**2/(e0-e1)**2+v02**2/(e0-e2)**2)",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "02",
-  "appare": "-V_{nn}\\sum_{k\\ne n}\\frac{|V_{nk}|^{2}}{(\\varepsilon_{n}-\\varepsilon_{k})^{2}}"
- },
- {
-  "tipo": "simbolico",
-  "espr": "(H0-E0)|Psi1> = (E1-V)|Psi0>",
-  "perche": "e' l'equazione di ordine uno della gerarchia, cioe' la DEFINIZIONE del metodo (coefficiente di lambda nell'equazione agli autovalori); le conseguenze per energia e stato sono asserite qui sopra sulla matrice 3x3 simbolica generica",
-  "dove": "02",
-  "appare": "(E_{n}^{(1)}-V)|\\Psi_{n}^{(0)}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*m*w**2*(hb/(2*m*w))*((n+1)+n)",
-  "vale": "Rational(1,2)*hb*w*(n+Rational(1,2))",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "n": "nonnegative"
-  },
-  "dove": "03",
-  "appare": "\\langle n|\\tfrac12 m\\omega^{2}x^{2}|n\\rangle=\\tfrac12\\hbar\\omega\\Big(n+\\tfrac12\\Big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "diff(hb*w*sqrt(1+e)*(n+Rational(1,2)),e).subs(e,0)",
-  "vale": "hb*w*(n+Rational(1,2))/2",
-  "ipotesi": {
-   "w": "positive",
-   "hb": "positive",
-   "n": "nonnegative",
-   "e": "real"
-  },
-  "dove": "03",
-  "appare": "\\frac{dE_{n}}{d\\varepsilon}\\Big|_{\\varepsilon=0}=\\frac{\\hbar\\omega}{2}\\Big(n+\\tfrac12\\Big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "diff(hb*w*sqrt(1+e)*(n+Rational(1,2)),e)-Rational(1,2)*m*w**2*hb/(m*w*sqrt(1+e))*(n+Rational(1,2))",
-  "vale": "0",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "n": "nonnegative",
-   "e": "positive"
-  },
-  "dove": "03",
-  "appare": "\\langle\\tfrac12 m\\omega^{2}x^{2}\\rangle_{\\varepsilon}=\\frac{\\hbar\\omega\\,(n+\\tfrac12)}{2\\sqrt{1+\\varepsilon}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "diff((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2),l) - 2*v*(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))/(1+(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))**2)",
-  "vale": "0",
-  "ipotesi": {
-   "E1": "real",
-   "E2": "real",
-   "l": "positive",
-   "v": "positive"
-  },
-  "dove": "03",
-  "appare": "\\frac{dE}{d\\lambda}=\\langle\\Psi(\\lambda)|V|\\Psi(\\lambda)\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "diff((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2),l).subs(l,0)",
-  "vale": "0",
-  "ipotesi": {
-   "E1": "real",
-   "E2": "real",
-   "l": "real",
-   "v": "positive"
-  },
-  "dove": "03",
-  "appare": "\\frac{dE_{n}}{d\\lambda}\\Big|_{\\lambda=0}=\\langle E_{n}^{0}|H''|E_{n}^{0}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(Rational(1,2)*sqrt(1+e),e,0,3).removeO()",
-  "vale": "Rational(1,2)*(1+e/2-e**2/8)",
-  "ipotesi": {
-   "e": "real"
-  },
-  "dove": "03",
-  "appare": "\\tfrac12(1+\\varepsilon/2-\\varepsilon^{2}/8)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*a1)*eye(3)).det()).coeff(l,1),a1)[0]",
-  "vale": "v00",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real"
-  },
-  "dove": "03",
-  "appare": "E_{n}^{(1)}=\\langle n|V|n\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(hb/(2*m*wp))*((n+1)+n)",
-  "vale": "hb/(m*wp)*(n+Rational(1,2))",
-  "ipotesi": {
-   "m": "positive",
-   "wp": "positive",
-   "hb": "positive",
-   "n": "nonnegative"
-  },
-  "dove": "03",
-  "appare": "\\langle x^{2}\\rangle=\\frac{\\hbar}{m\\omega'}\\big(n+\\tfrac12\\big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "hb*w*sqrt(1+e)*(0+Rational(1,2))/(hb*w)",
-  "vale": "sqrt(1+e)/2",
-  "ipotesi": {
-   "w": "positive",
-   "hb": "positive",
-   "e": "real"
-  },
-  "dove": "03",
-  "appare": "E_{0}/\\hbar\\omega=\\tfrac12\\sqrt{1+\\varepsilon}"
- },
- {
-  "tipo": "simbolico",
-  "espr": "Pi x Pi^-1 = -x",
-  "perche": "e' la definizione dell'operatore di parita' sulla posizione, non un conto",
-  "dove": "03",
-  "appare": "\\Pi x\\Pi^{-1}=-x"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "diff((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2),l) - 2*v*(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))/(1+(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))**2)",
-  "vale": "0",
-  "ipotesi": {
-   "E1": "real",
-   "E2": "real",
-   "l": "positive",
-   "v": "positive"
-  },
-  "dove": "03",
-  "appare": "dE/d\\lambda=\\langle\\Psi|V|\\Psi\\rangle/\\langle\\Psi|\\Psi\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(pi*x/L)**2,(x,-L/4,L/4))",
-  "vale": "Rational(1,2)+1/pi",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "E_{1}^{(1)}=V_{0}\\Big(\\frac12+\\frac1\\pi\\Big)\\approx0{,}818\\,V_{0}"
- },
- {
-  "tipo": "numero",
-  "espr": "Rational(1,2)+1/pi",
-  "vale": "0.818",
-  "dove": "04",
-  "appare": "0{,}818\\,V_{0}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*sin(2*pi*x/L)**2,(x,-L/4,L/4))",
-  "vale": "Rational(1,2)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "E_{2}^{(1)}=\\frac{V_{0}}{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(3*pi*x/L)**2,(x,-L/4,L/4))",
-  "vale": "Rational(1,2)-1/(3*pi)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "E_{3}^{(1)}=V_{0}\\Big(\\frac12-\\frac{1}{3\\pi}\\Big)\\approx0{,}394\\,V_{0}"
- },
- {
-  "tipo": "numero",
-  "espr": "Rational(1,2)-1/(3*pi)",
-  "vale": "0.394",
-  "dove": "04",
-  "appare": "0{,}394\\,V_{0}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(7*pi*x/L)**2,(x,-L/4,L/4))-(Rational(1,2)+(-1)**3/(7*pi))",
-  "vale": "0",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "E_{n}^{(1)}=V_{0}\\Big(\\frac12+\\frac{(-1)^{(n-1)/2}}{n\\pi}\\Big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(5*pi*x/L)**2,(x,-L/4,L/4))-(Rational(1,2)+(-1)**2/(5*pi))",
-  "vale": "0",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "(-1)^{(n-1)/2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(pi*x/L)**2*sin(pi*x/L)**2,(x,-L/2,L/2))",
-  "vale": "Rational(1,4)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "=\\frac{\\lambda}{4}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*sin(pi*x/L)**4,(x,0,L))",
-  "vale": "Rational(3,4)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "\\frac{2}{L}\\int_{0}^{L}\\sin^{4}\\frac{\\pi x}{L}\\,dx=\\frac34"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "9*1-1",
-  "vale": "8",
-  "dove": "04",
-  "appare": "E_{3}-E_{1}=8\\varepsilon_{1}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "4*1-1",
-  "vale": "3",
-  "dove": "04",
-  "appare": "E_{2}-E_{1}=3\\varepsilon_{1}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*m*w**2*(hb/(2*m*w)-hb/(2*m*w))",
-  "vale": "0",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive"
-  },
-  "dove": "04",
-  "appare": "\\langle0,0|V|0,0\\rangle=0"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(hb*w/2*(sqrt(1+e)+sqrt(1-e)),e,0,4).removeO()",
-  "vale": "hb*w*(1-e**2/8)",
-  "ipotesi": {
-   "w": "positive",
-   "hb": "positive",
-   "e": "real"
-  },
-  "dove": "04",
-  "appare": "E_{0}(\\epsilon)=\\hbar\\omega\\Big(1-\\frac{\\epsilon^{2}}{8}\\Big)+O(\\epsilon^{4})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*m*w**2*((hb/(2*m*w))*(2*nx+1)-(hb/(2*m*w))*(2*ny+1))",
-  "vale": "Rational(1,2)*hb*w*(nx-ny)",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "nx": "nonnegative",
-   "ny": "nonnegative"
-  },
-  "dove": "04",
-  "appare": "\\langle V\\rangle=\\tfrac12\\hbar\\omega\\,(n_{x}-n_{y})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(-hb**2/(2*m)*diff(cos(n*pi*x/L),x,2)/cos(n*pi*x/L))",
-  "vale": "n**2*pi**2*hb**2/(2*m*L**2)",
-  "ipotesi": {
-   "m": "positive",
-   "hb": "positive",
-   "L": "positive",
-   "n": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "E_{n}^{(0)}=n^{2}\\varepsilon_{1}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**2*sqrt(m*w/(pi*hb))*exp(-m*w*x**2/hb),(x,-oo,oo))",
-  "vale": "hb/(2*m*w)",
-  "ipotesi": {
-   "m": "positive",
-   "hb": "positive",
-   "w": "positive",
-   "x": "real"
-  },
-  "dove": "04",
-  "appare": "\\langle x^{2}\\rangle=\\langle y^{2}\\rangle=\\hbar/2m\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(pi*x/L)*cos(3*pi*x/L),(x,-L/4,L/4))",
-  "vale": "1/pi",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "05",
-  "appare": "V_{31}=V_{0}/\\pi"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(pi*x/L)*cos(3*pi*x/L),(x,-L/4,L/4))/(1-9)",
-  "vale": "-1/(8*pi)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "05",
-  "appare": "c_{3}=-\\frac{1}{8\\pi}\\frac{V_{0}}{\\varepsilon_{1}}"
- },
- {
-  "tipo": "numero",
-  "espr": "-1/(8*pi)",
-  "vale": "-0.040",
-  "dove": "05",
-  "appare": "\\approx-0{,}040\\,\\frac{V_{0}}{\\varepsilon_{1}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(pi*x/L)*cos(5*pi*x/L),(x,-L/4,L/4))",
-  "vale": "-1/(3*pi)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "05",
-  "appare": "V_{51}=-V_{0}/3\\pi"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(pi*x/L)*cos(5*pi*x/L),(x,-L/4,L/4))/(1-25)",
-  "vale": "1/(72*pi)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "05",
-  "appare": "c_{5}=\\frac{1}{72\\pi}\\frac{V_{0}}{\\varepsilon_{1}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(2/L*cos(pi*x/L)*cos(7*pi*x/L),(x,-L/4,L/4))/(1-49)",
-  "vale": "1/(144*pi)",
-  "ipotesi": {
-   "L": "positive",
-   "x": "real"
-  },
-  "dove": "05",
-  "appare": "c_{7}=\\frac{1}{144\\pi}\\frac{V_{0}}{\\varepsilon_{1}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "1-9",
-  "vale": "-8",
-  "dove": "05",
-  "appare": "E_{1}-E_{3}=-8\\varepsilon_{1}"
- },
- {
-  "tipo": "numero",
-  "espr": "(1/(8*pi))**2+(1/(72*pi))**2+(1/(144*pi))**2+(1/(400*pi))**2",
-  "vale": "0.0016",
-  "dove": "05",
-  "appare": "0{,}0016\\,(V_{0}/\\varepsilon_{1})^{2}"
- },
- {
-  "tipo": "numero",
-  "espr": "1-3/(8*pi)+3/(72*pi)+3/(144*pi)",
-  "vale": "0.90",
-  "dove": "05",
-  "appare": "circa il $10\\%$ al centro"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(1/(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2/(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2+l**2*v**2)),l,0,4).removeO()",
-  "vale": "1+l**2*v**2/D**2",
-  "ipotesi": {
-   "E2": "real",
-   "D": "positive",
-   "v": "positive",
-   "l": "real"
-  },
-  "dove": "05",
-  "appare": "Z_{n}^{-1}=\\langle\\Psi_{n}|\\Psi_{n}\\rangle=1+\\lambda^{2}\\sum_{k\\ne n}\\frac{|V_{kn}|^{2}}{(\\varepsilon_{n}-\\varepsilon_{k})^{2}}+O(\\lambda^{3})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2/(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2+l**2*v**2),l,0,4).removeO()",
-  "vale": "1-l**2*v**2/D**2",
-  "ipotesi": {
-   "E2": "real",
-   "D": "positive",
-   "v": "positive",
-   "l": "real"
-  },
-  "dove": "05",
-  "appare": "Z_{n}\\simeq1-\\lambda^{2}\\sum_{k\\ne n}\\frac{|V_{kn}|^{2}}{(\\varepsilon_{n}-\\varepsilon_{k})^{2}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "diff((e1+e2)/2+sqrt((e1-e2)**2/4+v**2),e1)-v**2/(v**2+((e1+e2)/2+sqrt((e1-e2)**2/4+v**2)-e1)**2)",
-  "vale": "0",
-  "ipotesi": {
-   "e1": "real",
-   "e2": "real",
-   "v": "positive"
-  },
-  "dove": "05",
-  "appare": "Z_{n}=\\frac{\\partial E_{n}}{\\partial\\varepsilon_{n}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*sqrt(2)",
-  "vale": "sqrt(2)*e*hb*w/4",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "e": "real"
-  },
-  "dove": "05",
-  "appare": "\\langle2|V|0\\rangle=\\sqrt2\\,\\varepsilon\\hbar\\omega/4"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "1-(sqrt(2)*e*hb*w/4)**2/(-2*hb*w)**2",
-  "vale": "1-e**2/32",
-  "ipotesi": {
-   "w": "positive",
-   "hb": "positive",
-   "e": "real"
-  },
-  "dove": "05",
-  "appare": "Z_{0}=1-\\frac{\\varepsilon^{2}}{32}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(2*(1+e)**Rational(-1,4)/(1+(1+e)**Rational(-1,2)),e,0,3).removeO()",
-  "vale": "1-e**2/32",
-  "ipotesi": {
-   "e": "real"
-  },
-  "dove": "05",
-  "appare": "1-\\varepsilon^{2}/32"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "V/(k**2*0+1*e1-k**2*e1)",
-  "vale": "V/((1-k**2)*e1)",
-  "ipotesi": {
-   "V": "real",
-   "k": "positive",
-   "e1": "positive"
-  },
-  "dove": "05",
-  "appare": "c_{k}=V_{k1}/(E_{1}-E_{k})=V_{k1}/\\big((1-k^{2})\\varepsilon_{1}\\big)"
- },
- {
-  "tipo": "simbolico",
-  "espr": "Z^(1/2) = <n|n>_N",
-  "perche": "segue dalla definizione |n>_N = Z^(1/2)|Psi_n> e dalla normalizzazione intermedia <n|Psi_n>=1: e' una riscrittura di definizioni; il contenuto quantitativo (Z come peso dello stato imperturbato) e' asserito sul problema a due livelli e sull'oscillatore qui sopra",
-  "dove": "05",
-  "appare": "Z_{n}^{1/2}=\\langle n|n\\rangle_{N}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]",
-  "vale": "-(v01**2/(e1-e0)+v02**2/(e2-e0))",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a2": "real"
-  },
-  "dove": "06",
-  "appare": "\\Delta E_{n}^{(2)}=-\\sum_{k\\ne n}\\frac{|\\langle k|V|n\\rangle|^{2}}{E_{k}^{0}-E_{n}^{0}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(v01**2/(e0-e1)+v02**2/(e0-e2))+(v01**2/(e1-e0)+v12**2/(e1-e2))+(v02**2/(e2-e0)+v12**2/(e2-e1))",
-  "vale": "0",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a2": "real"
-  },
-  "dove": "06",
-  "appare": "la somma delle correzioni del secondo ordine su tutti i livelli è zero"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*V**2))-((E1+E2)/2-sqrt((E1-E2)**2/4+l**2*V**2))-sqrt((E1-E2)**2+4*l**2*V**2)",
-  "vale": "0",
-  "ipotesi": {
-   "E1": "real",
-   "E2": "real",
-   "l": "real",
-   "V": "positive"
-  },
-  "dove": "06",
-  "appare": "E_{+}-E_{-}=\\sqrt{\\Delta^{2}+4\\lambda^{2}|V|^{2}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(sqrt(s**2+V**2),V,0,3).removeO()",
-  "vale": "s+V**2/(2*s)",
-  "ipotesi": {
-   "s": "positive",
-   "V": "positive"
-  },
-  "dove": "06",
-  "appare": "\\sqrt{s^{2}+V^{2}}\\simeq|s|+V^{2}/2|s|"
- },
- {
-  "tipo": "numero",
-  "espr": "2*0.3",
-  "vale": "0.6",
-  "dove": "06",
-  "appare": "2V=0{,}6"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**2*pi**Rational(-1,2)*exp(-x**2)*(4*x**2-2)/sqrt(8),(x,-oo,oo))",
-  "vale": "sqrt(2)/2",
-  "ipotesi": {
-   "x": "real"
-  },
-  "dove": "06",
-  "appare": "\\langle2|x^{2}|0\\rangle=\\sqrt2\\,\\hbar/2m\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*m*w**2*sqrt(2)*hb/(2*m*w)",
-  "vale": "sqrt(2)*hb*w/4",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive"
-  },
-  "dove": "06",
-  "appare": "\\langle2,0|V|0,0\\rangle=\\frac{\\sqrt2}{4}\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-Rational(1,2)*m*w**2*sqrt(2)*hb/(2*m*w)",
-  "vale": "-sqrt(2)*hb*w/4",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive"
-  },
-  "dove": "06",
-  "appare": "\\langle0,2|V|0,0\\rangle=-\\frac{\\sqrt2}{4}\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "hb*w*(0+1)-hb*w*(2+1)",
-  "vale": "-2*hb*w",
-  "ipotesi": {
-   "w": "positive",
-   "hb": "positive"
-  },
-  "dove": "06",
-  "appare": "E_{0}^{0}-E_{2}^{0}=-2\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "e**2*((sqrt(2)*hb*w/4)**2+(-sqrt(2)*hb*w/4)**2)/(-2*hb*w)",
-  "vale": "-e**2*hb*w/8",
-  "ipotesi": {
-   "w": "positive",
-   "hb": "positive",
-   "e": "real"
-  },
-  "dove": "06",
-  "appare": "=-\\frac{\\epsilon^{2}}{8}\\hbar\\omega"
- },
- {
-  "tipo": "disuguaglianza",
-  "sinistra": "sqrt(1+Rational(1,2))+sqrt(1-Rational(1,2))",
-  "relazione": "<",
-  "destra": "2",
-  "dove": "06",
-  "appare": "\\sqrt{1+\\epsilon}+\\sqrt{1-\\epsilon}\\lt 2"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(sqrt(1+e)+sqrt(1-e),e,0,4).removeO()",
-  "vale": "2-e**2/4",
-  "ipotesi": {
-   "e": "real"
-  },
-  "dove": "06",
-  "appare": "\\sqrt{1+\\epsilon}+\\sqrt{1-\\epsilon}\\lt 2"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))",
-  "vale": "0",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "06",
-  "appare": "E^{(2)}_{n}=\\langle n|V|\\Psi^{(1)}_{n}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand(P**2/(2*M)+Rational(1,2)*M*w**2*(Q+b/(M*w**2))**2-b**2/(2*M*w**2)-(P**2/(2*M)+Rational(1,2)*M*w**2*Q**2+b*Q))",
-  "vale": "0",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "H=\\frac{P^{2}}{2M}+\\frac12 M\\omega^{2}\\Big(Q+\\frac{b}{M\\omega^{2}}\\Big)^{2}-\\frac{b^{2}}{2M\\omega^{2}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x*hermite(1,x)*hermite(2,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*1*4*2*pi)",
-  "vale": "sqrt(Rational(1,2))*sqrt(1+1)",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "\\langle n|Q|n+1\\rangle=\\sqrt{\\hbar/2M\\omega}\\,\\sqrt{n+1}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x*hermite(3,x)*hermite(2,x)*exp(-x**2),(x,-oo,oo))/sqrt(8*6*4*2*pi)",
-  "vale": "sqrt(Rational(1,2))*sqrt(3)",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "\\langle n|Q|n-1\\rangle=\\sqrt{\\hbar/2M\\omega}\\,\\sqrt{n}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "b**2*(hb/(2*M*w))*n/(hb*w)+b**2*(hb/(2*M*w))*(n+1)/(-hb*w)",
-  "vale": "-b**2/(2*M*w**2)",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "=-\\frac{b^{2}}{2M\\omega^{2}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "b*sqrt(hb/(2*M*w))/(-hb*w)",
-  "vale": "-b/sqrt(2*hb*M*w**3)",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "c_{1}=\\frac{b\\,\\langle1|Q|0\\rangle}{E_{0}-E_{1}}=-\\frac{b}{\\sqrt{2\\hbar M\\omega^{3}}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(exp(-(x+b)**2/2),b,0,2).removeO()",
-  "vale": "exp(-x**2/2)*(1-b*x)",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "\\pi^{-1/4}e^{-x^{2}/2}(1-bx)"
- },
- {
-  "tipo": "numero",
-  "espr": "1/0.4",
-  "vale": "2.5",
-  "dove": "07",
-  "appare": "1/b=2{,}5"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*1",
-  "vale": "e*hb*w/4",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "V_{00}=\\frac{\\varepsilon\\hbar\\omega}{4}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*sqrt(2)",
-  "vale": "sqrt(2)*e*hb*w/4",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "V_{20}=\\frac{\\sqrt2}{4}\\varepsilon\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*(2*2+1)",
-  "vale": "5*e*hb*w/4",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "V_{22}=\\frac{5}{4}\\varepsilon\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "e*hb*w/4+(sqrt(2)*e*hb*w/4)**2/(-2*hb*w)",
-  "vale": "hb*w*(e/4-e**2/16)",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "\\Delta_{0}=\\hbar\\omega\\Big(\\frac{\\varepsilon}{4}-\\frac{\\varepsilon^{2}}{16}\\Big)+O(\\varepsilon^{3})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(sqrt(2)*e*hb*w/4)**2/(2*hb*w)**2*(5*e*hb*w/4-e*hb*w/4)",
-  "vale": "e**3*hb*w/32",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "\\big(V_{22}-V_{00}\\big)=\\frac{\\varepsilon^{3}}{32}\\hbar\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(hb*w/2*(sqrt(1+e)-1),e,0,4).removeO()",
-  "vale": "hb*w*(e/4-e**2/16+e**3/32)",
-  "ipotesi": {
-   "M": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "b": "real",
-   "n": "nonnegative",
-   "e": "real",
-   "x": "real",
-   "Q": "real",
-   "P": "real",
-   "m": "positive"
-  },
-  "dove": "07",
-  "appare": "\\hbar\\omega\\big(\\tfrac{\\varepsilon}{4}-\\tfrac{\\varepsilon^{2}}{16}+\\tfrac{\\varepsilon^{3}}{32}-\\dots\\big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**3*hermite(0,x)*hermite(3,x)*exp(-x**2),(x,-oo,oo))/sqrt(1*48*pi**2)*sqrt(pi)",
-  "vale": "(Rational(1,2))**Rational(3,2)*sqrt(1*2*3)",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "\\langle n+3|x^{3}|n\\rangle=s^{3}\\sqrt{(n+1)(n+2)(n+3)}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**3*hermite(1,x)*hermite(2,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*8*pi**2)*sqrt(pi)",
-  "vale": "3*(Rational(1,2))**Rational(3,2)*(1+1)**Rational(3,2)",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "\\langle n+1|x^{3}|n\\rangle=3s^{3}(n+1)^{3/2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**3*hermite(2,x)*hermite(1,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*8*pi**2)*sqrt(pi)",
-  "vale": "3*(Rational(1,2))**Rational(3,2)*2**Rational(3,2)",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "\\langle n-1|x^{3}|n\\rangle=3s^{3}n^{3/2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**3*hermite(3,x)*hermite(0,x)*exp(-x**2),(x,-oo,oo))/sqrt(48*1*pi**2)*sqrt(pi)",
-  "vale": "(Rational(1,2))**Rational(3,2)*sqrt(3*2*1)",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "\\langle n-3|x^{3}|n\\rangle=s^{3}\\sqrt{n(n-1)(n-2)}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x**4*hermite(2,x)**2*exp(-x**2),(x,-oo,oo))/(8*sqrt(pi))",
-  "vale": "Rational(3,4)*(2*4+2*2+1)",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "\\langle n|x^{4}|n\\rangle=\\frac34\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{2}\\big(2n^{2}+2n+1\\big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(al*(hb/(2*m*w))**Rational(3,2)*sqrt((n+1)*(n+2)*(n+3)))**2/(-3*hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*(n+1)**Rational(3,2))**2/(-hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*n**Rational(3,2))**2/(hb*w)+(al*(hb/(2*m*w))**Rational(3,2)*sqrt(n*(n-1)*(n-2)))**2/(3*hb*w)",
-  "vale": "-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "E_{n}^{(2)}[\\alpha]=-\\frac{15}{4}\\frac{\\alpha^{2}}{\\hbar\\omega}\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{3}\\Big(n^{2}+n+\\frac{11}{30}\\Big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "hb*w*(n+Rational(1,2))+((al*(hb/(2*m*w))**Rational(3,2)*sqrt((n+1)*(n+2)*(n+3)))**2/(-3*hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*(n+1)**Rational(3,2))**2/(-hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*n**Rational(3,2))**2/(hb*w)+(al*(hb/(2*m*w))**Rational(3,2)*sqrt(n*(n-1)*(n-2)))**2/(3*hb*w))+be*Rational(3,4)*(hb/(m*w))**2*(2*n**2+2*n+1)",
-  "vale": "hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "+\\frac32\\beta\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{2}\\Big(n^{2}+n+\\frac12\\Big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))).subs(n,0)",
-  "vale": "hb*w/2-Rational(11,8)*al**2/(hb*w)*(hb/(m*w))**3+Rational(3,4)*be*(hb/(m*w))**2",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "E_{0}=\\tfrac12\\hbar\\omega-\\tfrac{11}{8}\\frac{\\alpha^{2}}{\\hbar\\omega}\\big(\\frac{\\hbar}{m\\omega}\\big)^{3}+\\tfrac34\\beta\\big(\\frac{\\hbar}{m\\omega}\\big)^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))).subs(n,n+1)-(hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))))",
-  "vale": "expand(hb*w-Rational(15,2)*al**2/(hb*w)*(hb/(m*w))**3*(n+1)+3*be*(hb/(m*w))**2*(n+1))",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "E_{n+1}-E_{n}=\\hbar\\omega-\\frac{15}{2}\\frac{\\alpha^{2}}{\\hbar\\omega}\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{3}(n+1)+3\\beta\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{2}(n+1)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(al**2*(hb/(m*w))**3/(hb*w)).subs(al,m*w**2/l)/((be*(hb/(m*w))**2).subs(be,m*w**2/l**2))",
-  "vale": "1",
-  "ipotesi": {
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "al": "real",
-   "be": "real",
-   "n": "nonnegative",
-   "x": "real",
-   "l": "positive",
-   "nn": "nonnegative"
-  },
-  "dove": "08",
-  "appare": "\\hbar^{2}/m\\ell^{2}"
- },
- {
-  "tipo": "numero",
-  "espr": "-Rational(15,2)*Rational(1,100)+3*Rational(2,100)",
-  "vale": "-0.015",
-  "dove": "08",
-  "appare": "-\\tfrac{15}{2}\\alpha^{2}+3\\beta=-0{,}075+0{,}06=-0{,}015"
- },
- {
-  "tipo": "numero",
-  "espr": "1.48625-0.50125",
-  "vale": "0.985",
-  "dove": "08",
-  "appare": "0{,}985"
- },
- {
-  "tipo": "numero",
-  "espr": "4.35125-3.41125",
-  "vale": "0.940",
-  "dove": "08",
-  "appare": "0{,}940"
- },
- {
-  "tipo": "numero",
-  "espr": "(-1+sqrt(1-4*(Rational(1,2)-1/(Rational(3,2)*Rational(2,100)))))/2",
-  "vale": "5.3",
-  "dove": "08",
-  "appare": "n\\approx5{,}3"
- },
- {
-  "tipo": "numero",
-  "espr": "1e4*0.529177e-8",
-  "vale": "5.3e-5",
-  "dove": "09",
-  "appare": "e\\mathcal E a_{B}\\approx5{,}3\\times10^{-5}\\ \\text{eV}"
- },
- {
-  "tipo": "numero",
-  "espr": "Rational(3,4)*13.6",
-  "vale": "10.2",
-  "dove": "09",
-  "appare": "\\tfrac34\\cdot13{,}6=10{,}2"
- },
- {
-  "tipo": "limite",
-  "espr": "n**3*Rational(136,10)*(1/n**2-1/(n+1)**2)",
-  "var": "n",
-  "a": "oo",
-  "vale": "Rational(272,10)",
-  "ipotesi": {
-   "n": "positive"
-  },
-  "dove": "09",
-  "appare": "27{,}2/n^{3}"
- },
- {
-  "tipo": "numero",
-  "espr": "27.2/5.3e-5/1e5",
-  "vale": "5",
-  "dove": "09",
-  "appare": "\\approx5\\times10^{5}"
- },
- {
-  "tipo": "numero",
-  "espr": "(27.2/5.3e-5)**(1/5.)",
-  "vale": "14",
-  "dove": "09",
-  "appare": "n\\approx14"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(sqrt(q-(a*q)**2)*tan(a*sqrt(q-(a*q)**2))-a*q,q,0,2).removeO()",
-  "vale": "0",
-  "ipotesi": {
-   "q": "positive",
-   "a": "positive"
-  },
-  "dove": "09",
-  "appare": "\\kappa\\simeq aq"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-hb**2*(a*2*m*V0/hb**2)**2/(2*m)",
-  "vale": "-2*m*a**2*V0**2/hb**2",
-  "ipotesi": {
-   "hb": "positive",
-   "m": "positive",
-   "a": "positive",
-   "V0": "positive"
-  },
-  "dove": "09",
-  "appare": "\\simeq-\\frac{2ma^{2}V_{0}^{2}}{\\hbar^{2}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "expand((E1-((E1+E2)/2+sqrt((E1-E2)**2+4*V**2)/2))*(E2-((E1+E2)/2+sqrt((E1-E2)**2+4*V**2)/2))-V**2)",
-  "vale": "0",
-  "ipotesi": {
-   "E1": "real",
-   "E2": "real",
-   "V": "positive"
-  },
-  "dove": "09",
-  "appare": "E_{\\pm}=\\frac{E_{1}+E_{2}}{2}\\pm\\frac12\\sqrt{(E_{1}-E_{2})^{2}+4|V|^{2}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "((e1+e2)/2+sqrt((e1-e2)**2/4+v**2))-e1-v**2/(((e1+e2)/2+sqrt((e1-e2)**2/4+v**2))-e2)",
-  "vale": "0",
-  "ipotesi": {
-   "e1": "real",
-   "e2": "real",
-   "v": "positive"
-  },
-  "dove": "09",
-  "appare": "E_{1}=\\varepsilon_{1}+|v|^{2}/(E_{1}-\\varepsilon_{2})"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(e2+D/2+sqrt(D**2/4+l**2*v**2),l,0,3).removeO()",
-  "vale": "(e2+D)+l**2*v**2/D",
-  "ipotesi": {
-   "e2": "real",
-   "D": "positive",
-   "v": "positive",
-   "l": "real"
-  },
-  "dove": "09",
-  "appare": "E_{1}=\\varepsilon_{1}+|v|^{2}/(\\varepsilon_{1}-\\varepsilon_{2})"
- },
- {
-  "tipo": "simbolico",
-  "espr": "E_n = eps_n + V_nn + sum |V_nm|^2/(E_n-eps_m) + ...",
-  "perche": "e' la forma implicita della serie di Brillouin-Wigner (Ballentine 10.103), ottenuta iterando |Psi>=|n>+R_n V|Psi>: e' una riorganizzazione esatta che non si tronca in un'identita' verificabile; la sua esattezza sul caso 2x2 e il suo limite Rayleigh-Schrodinger sono asseriti qui sopra",
-  "dove": "09",
-  "appare": "E_{n}=\\varepsilon_{n}+V_{nn}+\\sum_{m\\ne n}\\frac{|V_{nm}|^{2}}{E_{n}-\\varepsilon_{m}}+\\dots"
- },
- {
-  "tipo": "simbolico",
-  "espr": "(E_n-H0)|Psi>=V|Psi>",
-  "perche": "e' l'equazione agli autovalori (H0+V)|Psi>=E|Psi> riscritta spostando H0: una riscrittura, non un conto",
-  "dove": "09",
-  "appare": "(E_{n}-H_{0})|\\Psi_{n}\\rangle=V|\\Psi_{n}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-(-e*z)*F",
-  "vale": "e*F*z",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "=e\\mathcal E z"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-e**2/(2*a0*4)+e**2/(2*a0)",
-  "vale": "3*e**2/(8*a0)",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "E_{2}-E_{1}=\\frac{e^{2}}{2a_{0}}\\Big(1-\\frac14\\Big)=\\frac{3e^{2}}{8a_{0}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(4*pi*r**4*exp(-2*r/a0)/(pi*a0**3),(r,0,oo))",
-  "vale": "3*a0**2",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "\\langle r^{2}\\rangle=3a_{0}^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(integrate(2*pi*r**4*cos(th)**2*sin(th)*exp(-2*r/a0)/(pi*a0**3),(th,0,pi)),(r,0,oo))",
-  "vale": "a0**2",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "\\langle z^{2}\\rangle=a_{0}^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "2*e**2*a0**2/(3*e**2/(8*a0))",
-  "vale": "16*a0**3/3",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "\\alpha\\lt 2e^{2}\\frac{a_{0}^{2}}{3e^{2}/8a_{0}}=\\frac{16}{3}a_{0}^{3}\\approx5{,}3\\,a_{0}^{3}"
- },
- {
-  "tipo": "numero",
-  "espr": "Rational(16,3)",
-  "vale": "5.3",
-  "dove": "10",
-  "appare": "5{,}3\\,a_{0}^{3}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "simplify(r**2*diff(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2),r,2)+2*(r-r**2/a0)*diff(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2),r)-2*(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2))-2*F*r**3/((pi*a0**3)**Rational(1,2)*e*a0))",
-  "vale": "0",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "p(r)=-\\frac{1}{\\sqrt{\\pi a_{0}^{3}}}\\frac{\\mathcal E}{e}\\Big(a_{0}r+\\frac{r^{2}}{2}\\Big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(integrate((pi*a0**3)**Rational(-1,2)*exp(-r/a0)*e*F*r*cos(th)*cos(th)*(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2))*exp(-r/a0)*r**2*sin(th),(th,0,pi))*2*pi,(r,0,oo))",
-  "vale": "-Rational(9,4)*F**2*a0**3",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "E^{(2)}=-\\frac94\\mathcal E^{2}a_{0}^{3}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(Eq(-Rational(1,2)*al*F**2,-Rational(9,4)*F**2*a0**3),al)[0]",
-  "vale": "Rational(9,2)*a0**3",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real",
-   "al": "real"
-  },
-  "dove": "10",
-  "appare": "\\alpha=\\frac92a_{0}^{3}"
- },
- {
-  "tipo": "numero",
-  "espr": "4.5*0.529**3",
-  "vale": "0.666",
-  "dove": "10",
-  "appare": "\\approx0{,}666\\ \\text{Å}^{3}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-Rational(9,4)*F**2*a0**3+Rational(9,4)*(e*F*a0)**2/(e**2/a0)",
-  "vale": "0",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "=-\\tfrac94\\,(e\\mathcal Ea_{0})^{2}/(e^{2}/a_{0})"
- },
- {
-  "tipo": "numero",
-  "espr": "2*13.6",
-  "vale": "27.2",
-  "dove": "10",
-  "appare": "e^{2}/a_{0}=27{,}2"
- },
- {
-  "tipo": "numero",
-  "espr": "-Rational(9,4)*(5.3e-5)**2/27.2/1e-10",
-  "vale": "-2.3",
-  "dove": "10",
-  "appare": "\\approx-2{,}3\\times10^{-10}\\ \\text{eV}"
- },
- {
-  "tipo": "numero",
-  "espr": "0.1*5.142e11/1e10",
-  "vale": "5",
-  "dove": "10",
-  "appare": "$5\\times10^{10}$ V/m"
- },
- {
-  "tipo": "simbolico",
-  "espr": "(H0-eps1)|Psi1> = (<H1>-H1)|100>",
-  "perche": "e' l'equazione di ordine uno della gerarchia (Ballentine 10.81) scritta per lo stato fondamentale: una definizione del metodo; la sua soluzione esplicita e l'energia che ne segue sono asserite qui sopra con l'equazione per p(r) e l'integrale finale",
-  "dove": "10",
-  "appare": "(H_{0}-\\varepsilon_{1})|\\Psi^{(1)}\\rangle=\\big(\\langle H_{1}\\rangle-H_{1}\\big)|100\\rangle"
- },
- {
-  "tipo": "simbolico",
-  "espr": "sum_k |<k|z|100>|^2 = <100|z^2|100>",
-  "perche": "e' la relazione di completezza sum_k |k><k| = 1 inserita fra z e z: una proprieta' della base, non un conto",
-  "dove": "10",
-  "appare": "\\sum_{k}|\\langle k|z|100\\rangle|^{2}=\\langle100|z^{2}|100\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(integrate(2*pi*r**4*cos(th)**2*sin(th)*exp(-2*r/a0)/(pi*a0**3),(th,0,pi)),(r,0,oo))-integrate(4*pi*r**4*exp(-2*r/a0)/(pi*a0**3),(r,0,oo))/3",
-  "vale": "0",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real"
-  },
-  "dove": "10",
-  "appare": "\\langle z^{2}\\rangle=\\tfrac13\\langle r^{2}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(integrate((pi*a0**3)**Rational(-1,2)*exp(-r/a0)*e*F*r*cos(th)*cos(th)*(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2))*exp(-r/a0)*r**2*sin(th),(th,0,pi))*2*pi,(r,0,oo))",
-  "vale": "-Rational(9,4)*F**2*a0**3",
-  "ipotesi": {
-   "r": "positive",
-   "a0": "positive",
-   "e": "positive",
-   "F": "positive",
-   "th": "real",
-   "z": "real"
-  },
-  "dove": "10",
-  "appare": "E^{(2)}=\\langle100|H_{1}|\\Psi^{(1)}\\rangle"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))",
-  "vale": "0",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "10",
-  "appare": "E^{(r)}=\\langle n|V|\\Psi^{(r-1)}\\rangle"
- },
- {
-  "tipo": "simbolico",
-  "espr": "Psi1 = cos(theta) f(r)",
-  "perche": "e' una conseguenza di simmetria (il secondo membro ha dipendenza angolare cos(theta) e l'operatore a sinistra e' invariante per rotazioni), non un'identita' algebrica; che la funzione risultante risolva davvero l'equazione e' asserito con l'equazione radiale per p(r)",
-  "dove": "10",
-  "appare": "\\Psi^{(1)}=\\cos\\theta\\,f(r)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "2*(-Z**2*e**2/(2*a0))",
-  "vale": "-Z**2*e**2/a0",
-  "ipotesi": {
-   "r": "positive",
-   "s": "positive",
-   "k": "positive",
-   "e": "positive",
-   "Z": "positive",
-   "a0": "positive"
-  },
-  "dove": "11",
-  "appare": "E_{0}^{(0)}=2\\times\\Big(-\\frac{Z^{2}e^{2}}{2a_{0}}\\Big)=-\\frac{Z^{2}e^{2}}{a_{0}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(4*pi*s**2*(-e*k**3/(8*pi)*exp(-k*s)),(s,0,r))",
-  "vale": "-e*(1-exp(-k*r)*(1+k*r+k**2*r**2/2))",
-  "ipotesi": {
-   "r": "positive",
-   "s": "positive",
-   "k": "positive",
-   "e": "positive",
-   "Z": "positive",
-   "a0": "positive"
-  },
-  "dove": "11",
-  "appare": "Q(r)=-e\\Big[1-e^{-kr}\\Big(1+kr+\\frac{k^{2}r^{2}}{2}\\Big)\\Big]"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(-e*(1-exp(-k*s)*(1+k*s+k**2*s**2/2))/s**2,(s,r,oo))",
-  "vale": "e*(-1/r+(1/r+k/2)*exp(-k*r))",
-  "ipotesi": {
-   "r": "positive",
-   "s": "positive",
-   "k": "positive",
-   "e": "positive",
-   "Z": "positive",
-   "a0": "positive"
-  },
-  "dove": "11",
-  "appare": "\\varphi(r)=e\\Big[-\\frac1r+\\Big(\\frac1r+\\frac k2\\Big)e^{-kr}\\Big]"
- },
- {
-  "tipo": "limite",
-  "espr": "e*(-1/r+(1/r+k/2)*exp(-k*r))",
-  "var": "r",
-  "a": "0",
-  "vale": "-e*k/2",
-  "ipotesi": {
-   "r": "positive",
-   "s": "positive",
-   "k": "positive",
-   "e": "positive",
-   "Z": "positive",
-   "a0": "positive"
-  },
-  "dove": "11",
-  "appare": "\\varphi(0)=-ek/2"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(4*pi*r**2*(-e*k**3/(8*pi)*exp(-k*r))*e*(-1/r+(1/r+k/2)*exp(-k*r)),(r,0,oo)).subs(k,2*Z/a0)",
-  "vale": "5*Z*e**2/(8*a0)",
-  "ipotesi": {
-   "r": "positive",
-   "s": "positive",
-   "k": "positive",
-   "e": "positive",
-   "Z": "positive",
-   "a0": "positive"
-  },
-  "dove": "11",
-  "appare": "\\delta E_{0}=\\frac58\\frac{Ze^{2}}{a_{0}}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-Z**2*e**2/a0+5*Z*e**2/(8*a0)",
-  "vale": "-(Z**2-Rational(5,8)*Z)*e**2/a0",
-  "ipotesi": {
-   "r": "positive",
-   "s": "positive",
-   "k": "positive",
-   "e": "positive",
-   "Z": "positive",
-   "a0": "positive"
-  },
-  "dove": "11",
-  "appare": "E_{0}=-\\Big(Z^{2}-\\frac58Z\\Big)\\frac{e^{2}}{a_{0}}"
- },
- {
-  "tipo": "numero",
-  "espr": "(2-Rational(5,4))*27.2",
-  "vale": "20.4",
-  "dove": "11",
-  "appare": "E_{I}=\\Big(2-\\frac54\\Big)\\times27{,}2\\ \\text{eV}=20{,}4\\ \\text{eV}"
- },
- {
-  "tipo": "numero",
-  "espr": "100*(24.6-20.4)/24.6",
-  "vale": "17",
-  "dove": "11",
-  "appare": "17\\%"
- },
- {
-  "tipo": "numero",
-  "espr": "4*27.2/2",
-  "vale": "54.4",
-  "dove": "11",
-  "appare": "Z^{2}e^{2}/2a_{0}=54{,}4"
- },
- {
-  "tipo": "numero",
-  "espr": "(Rational(1,2)-Rational(5,8))*27.2",
-  "vale": "-3.4",
-  "dove": "11",
-  "appare": "\\big(\\tfrac12-\\tfrac58\\big)\\times27{,}2"
- },
- {
-  "tipo": "numero",
-  "espr": "(Rational(9,2)-Rational(15,8))*27.2",
-  "vale": "71.4",
-  "dove": "11",
-  "appare": "\\approx71{,}4"
- },
- {
-  "tipo": "numero",
-  "espr": "100*(75.6-71.4)/75.6",
-  "vale": "6",
-  "dove": "11",
-  "appare": "6\\%"
- },
- {
-  "tipo": "numero",
-  "espr": "Rational(3,4)*4*27.2/2",
-  "vale": "40.8",
-  "dove": "11",
-  "appare": "40{,}8"
- },
- {
-  "tipo": "numero",
-  "espr": "Rational(5,8)*2*27.2",
-  "vale": "34",
-  "dove": "11",
-  "appare": "\\tfrac58\\cdot2\\cdot27{,}2=34"
- },
- {
-  "tipo": "numero",
-  "espr": "-(4-Rational(5,4))*27.2",
-  "vale": "-74.8",
-  "dove": "11",
-  "appare": "-74{,}8"
- },
- {
-  "tipo": "numero",
-  "espr": "-(24.6+54.4)",
-  "vale": "-79.0",
-  "dove": "11",
-  "appare": "-79{,}0"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(Rational(1,2)*Z**2-Rational(5,8)*Z)*e**2/a0",
-  "vale": "-Z**2*e**2/(2*a0)-(-(Z**2-Rational(5,8)*Z)*e**2/a0)",
-  "ipotesi": {
-   "r": "positive",
-   "s": "positive",
-   "k": "positive",
-   "e": "positive",
-   "Z": "positive",
-   "a0": "positive"
-  },
-  "dove": "11",
-  "appare": "E_{I}=\\big(\\tfrac12Z^{2}-\\tfrac58Z\\big)e^{2}/a_{0}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "integrate(x*exp(-x**2),(x,-oo,oo))",
-  "vale": "0",
-  "ipotesi": {
-   "x": "real"
-  },
-  "dove": "12",
-  "appare": "ogni $\\langle x_{i}\\rangle$ è nullo"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "(integrate(x*hermite(1,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*sqrt(pi)*sqrt(pi)))**2*hb/(m*w)",
-  "vale": "hb/(2*m*w)",
-  "ipotesi": {
-   "e": "positive",
-   "r": "positive",
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "k": "positive",
-   "x": "real"
-  },
-  "dove": "12",
-  "appare": "\\langle1,1|x_{1}x_{2}|0,0\\rangle=\\hbar/2m\\omega"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-(1+1+4)*((e**2/r**3)*hb/(2*m*w))**2/(2*hb*w)",
-  "vale": "-Rational(3,4)*hb*w*(e**2/(m*w**2*r**3))**2",
-  "ipotesi": {
-   "e": "positive",
-   "r": "positive",
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "k": "positive"
-  },
-  "dove": "12",
-  "appare": "E^{(2)}=-\\frac{6}{2\\hbar\\omega}\\Big(\\frac{e^{2}}{r^{3}}\\frac{\\hbar}{2m\\omega}\\Big)^{2}=-\\frac34\\hbar\\omega\\,\\kappa^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "-Rational(3,4)*hb*w*(e**2/(m*w**2*r**3))**2*r**6",
-  "vale": "-Rational(3,4)*hb*w*(e**2/(m*w**2))**2",
-  "ipotesi": {
-   "e": "positive",
-   "r": "positive",
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "k": "positive"
-  },
-  "dove": "12",
-  "appare": "C=\\tfrac34\\hbar\\omega\\,\\alpha^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(Rational(1,2)*(2*(sqrt(1+k)+sqrt(1-k))+sqrt(1+2*k)+sqrt(1-2*k))-3,k,0,4).removeO()",
-  "vale": "-Rational(3,4)*k**2",
-  "ipotesi": {
-   "e": "positive",
-   "r": "positive",
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "k": "positive"
-  },
-  "dove": "12",
-  "appare": "-\\tfrac34\\hbar\\omega\\kappa^{2}"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "series(Rational(1,2)*(2*(sqrt(1+k)+sqrt(1-k))+sqrt(1+2*k)+sqrt(1-2*k))-3,k,0,6).removeO()+Rational(3,4)*k**2",
-  "vale": "-Rational(45,64)*k**4",
-  "ipotesi": {
-   "e": "positive",
-   "r": "positive",
-   "m": "positive",
-   "w": "positive",
-   "hb": "positive",
-   "k": "positive"
-  },
-  "dove": "12",
-  "appare": "ordine $\\kappa^{4}$"
- },
- {
-  "tipo": "numero",
-  "espr": "2**(Rational(1,3))",
-  "vale": "1.26",
-  "dove": "12",
-  "appare": "r=2^{1/3}r_{0}\\approx1{,}26\\,r_{0}"
- },
- {
-  "tipo": "numero",
-  "espr": "100*((Rational(1,2)*(2*(sqrt(1+Rational(1,8))+sqrt(1-Rational(1,8)))+sqrt(1+Rational(1,4))+sqrt(1-Rational(1,4)))-3)/(-Rational(3,4)*Rational(1,64))-1)",
-  "vale": "1.5",
-  "dove": "12",
-  "appare": "$1{,}5\\%$"
- },
- {
-  "tipo": "numero",
-  "espr": "100*((Rational(1,2)*(2*(sqrt(1+1.6**-3)+sqrt(1-1.6**-3))+sqrt(1+2*1.6**-3)+sqrt(1-2*1.6**-3))-3)/(-0.75*1.6**-6)-1)",
-  "vale": "6",
-  "dove": "12",
-  "appare": "del $6\\%$"
- },
- {
-  "tipo": "simbolico",
-  "espr": "V dipolo-dipolo = (d1.d2 - 3(d1.n)(d2.n))/r^3, e nel modello (e^2/r^3)(x1x2+y1y2-2z1z2)",
-  "perche": "e' l'espressione classica dell'interazione fra due dipoli (Landau 89,1), una definizione dell'operatore di perturbazione; il caso del modello si ottiene sostituendo d=-e r con n lungo z",
-  "dove": "12",
-  "appare": "V=\\frac{e^{2}}{r^{3}}\\big(x_{1}x_{2}+y_{1}y_{2}-2z_{1}z_{2}\\big)"
- },
- {
-  "tipo": "uguale",
-  "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))",
-  "vale": "0",
-  "ipotesi": {
-   "e0": "real",
-   "e1": "real",
-   "e2": "real",
-   "v00": "real",
-   "v01": "real",
-   "v02": "real",
-   "v11": "real",
-   "v12": "real",
-   "v22": "real",
-   "l": "real",
-   "a1": "real",
-   "a2": "real",
-   "a3": "real"
-  },
-  "dove": "13",
-  "appare": "E^{(r)}=\\langle n|V|\\Psi^{(r-1)}\\rangle"
- }
+ {"tipo": "uguale", "sinistra": "expand((E1-((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*V**2)))*(E2-((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*V**2)))-l**2*V**2)", "vale": "0", "ipotesi": {"E1": "real", "E2": "real", "l": "real", "V": "positive"}, "dove": "01", "appare": "E_{\\pm}=\\frac{E_{1}+E_{2}}{2}\\pm\\sqrt{\\frac{\\Delta^{2}}{4}+\\lambda^{2}|V|^{2}}"},
+ {"tipo": "uguale", "sinistra": "series(E2+D/2+sqrt(D**2/4+l**2*V**2),l,0,6).removeO()", "vale": "E2+D+l**2*V**2/D-l**4*V**4/D**3", "ipotesi": {"E2": "real", "D": "positive", "V": "positive", "l": "real"}, "dove": "01", "appare": "E_{+}=E_{1}+\\frac{\\lambda^{2}|V|^{2}}{\\Delta}-\\frac{\\lambda^{4}|V|^{4}}{\\Delta^{3}}"},
+ {"tipo": "uguale", "sinistra": "series(E2+D/2-sqrt(D**2/4+l**2*V**2),l,0,4).removeO()", "vale": "E2-l**2*V**2/D", "ipotesi": {"E2": "real", "D": "positive", "V": "positive", "l": "real"}, "dove": "01", "appare": "E_{-}=E_{2}-\\lambda^{2}|V|^{2}/\\Delta"},
+ {"tipo": "numero", "espr": "0.5+sqrt(0.25+0.09)", "vale": "1.0831", "dove": "01", "appare": "\\approx1{,}0831"},
+ {"tipo": "numero", "espr": "1.09-0.0081", "vale": "1.0819", "dove": "01", "appare": "1{,}09-0{,}0081=1{,}0819"},
+ {"tipo": "numero", "espr": "100*(1.09-(0.5+sqrt(0.34)))/(0.5+sqrt(0.34))", "vale": "0.6", "dove": "01", "appare": "0{,}6\\%"},
+ {"tipo": "uguale", "sinistra": "Abs(solve(D**2/4+l**2*V**2,l)[0])", "vale": "D/(2*V)", "ipotesi": {"D": "positive", "V": "positive"}, "dove": "01", "appare": "\\lambda=\\pm\\frac{i\\Delta}{2|V|}"},
+ {"tipo": "uguale", "sinistra": "re(solve(D**2/4+l**2*V**2,l)[0])", "vale": "0", "ipotesi": {"D": "positive", "V": "positive"}, "dove": "01", "appare": "sull&rsquo;asse immaginario"},
+ {"tipo": "simbolico", "espr": "|V|<Delta/2 come condizione di convergenza a lambda=1", "perche": "non e' un conto nuovo: e' la richiesta che il raggio di convergenza D/(2|V|), asserito qui sopra come modulo dei punti di diramazione, sia maggiore di 1; la teoria delle serie di potenze che lega raggio e singolarita' piu' vicina e' un teorema di analisi complessa, non un'identita' che sympy possa ricalcolare", "dove": "01", "appare": "|V|\\lt \\frac{\\Delta}{2}"},
+ {"tipo": "simbolico", "espr": "criterio (12.10) di Picasso: |H'12| << |E1-E2|", "perche": "e' un criterio di validita', cioe' la richiesta che il rapporto lambda^2|V|^2/Delta^2 fra termini successivi dello sviluppo asserito qui sopra sia piccolo: non e' un'uguaglianza da calcolare", "dove": "01", "appare": "|H'_{12}|\\ll|E_{1}^{0}-E_{2}^{0}|"},
+ {"tipo": "uguale", "sinistra": "series(Rational(1,2)*sqrt(1+4*u**2),u,0,12).removeO().coeff(u,10)*1000+series(Rational(1,2)*sqrt(1+4*u**2),u,0,12).removeO().coeff(u,8)", "vale": "13995", "ipotesi": {"u": "real"}, "dove": "01", "appare": "1,-1,2,-5,14"},
+ {"tipo": "limite", "espr": "E2+D/2+sqrt(D**2/4+l**2*V**2)", "var": "D", "a": "0", "vale": "E2+l*V", "ipotesi": {"E2": "real", "D": "positive", "V": "positive", "l": "positive"}, "dove": "01", "appare": "E_{1}\\pm\\lambda|V|"},
+ {"tipo": "uguale", "sinistra": "series(sqrt(1+y),y,0,3).removeO()", "vale": "1+y/2-y**2/8", "ipotesi": {"y": "real"}, "dove": "01", "appare": "\\sqrt{1+y}=1+\\tfrac12 y-\\tfrac18 y^{2}"},
+ {"tipo": "uguale", "sinistra": "series(expand((Matrix([[0,0,0],[0,1,0],[0,0,3]])+l*Matrix([[1,2,1],[2,-1,3],[1,3,2]])/5-(l/5-13*l**2/75-7*l**3/225)*eye(3)).det()),l,0,4).removeO()", "vale": "0", "ipotesi": {"l": "real"}, "dove": "02", "appare": "\\det\\big(H_{0}+\\lambda V-E(\\lambda)\\mathbb 1\\big)=O(\\lambda^{4})"},
+ {"tipo": "uguale", "sinistra": "Matrix([[1,2,1],[2,-1,3],[1,3,2]])[0,0]/5", "vale": "Rational(1,5)", "dove": "02", "appare": "E^{(1)}=V_{00}=1/5"},
+ {"tipo": "uguale", "sinistra": "Rational(-4,25)-Rational(1,75)", "vale": "Rational(-13,75)", "dove": "02", "appare": "E^{(2)}=-\\tfrac{4}{25}-\\tfrac{1}{75}=-13/75"},
+ {"tipo": "uguale", "sinistra": "Rational(-4,125)+2*Rational(2,125)+Rational(2,1125)-Rational(1,5)*(Rational(4,25)+Rational(1,225))", "vale": "Rational(-7,225)", "dove": "02", "appare": "E^{(3)}=-7/225"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[1,2,1],[2,-1,3],[1,3,2]])/5*diag(0,-1,-Rational(1,3))*Matrix([[1,2,1],[2,-1,3],[1,3,2]])/5)[0,0]", "vale": "Rational(-13,75)", "dove": "02", "appare": "E_{n}^{(2)}=\\langle n|V\\frac{\\phi_{n}}{\\varepsilon_{n}-H_{0}}V|n\\rangle"},
+ {"tipo": "simbolico", "espr": "(eps_m-eps_n) a_m = E1 delta_mn - <m|V|n>, da cui E1=<n|V|n> e a_m=<m|V|n>/(eps_n-eps_m)", "perche": "e' la proiezione su <m| della gerarchia (10.61), un passaggio di definizione fra operatori astratti che sympy renderebbe commutativo; i risultati che ne seguono (primo, secondo e terzo ordine) sono controllati sul caso concreto della matrice 3x3 dalle asserzioni sul determinante e sulle correzioni qui sopra", "dove": "02", "appare": "(\\varepsilon_{m}-\\varepsilon_{n})\\,a_{m}^{(1)}=E_{n}^{(1)}\\delta_{mn}-\\langle m|V|n\\rangle"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*a1)*eye(3)).det()).coeff(l,1),a1)[0]", "vale": "v00", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "02", "appare": "E_{n}^{(1)}=\\langle n|V|n\\rangle"},
+ {"tipo": "uguale", "sinistra": "expand(((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00)*eye(3))*Matrix([1,l*v01/(e0-e1),l*v02/(e0-e2)]))[1]).coeff(l,1)", "vale": "0", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "02", "appare": "a_{m}^{(1)}=\\frac{\\langle m|V|n\\rangle}{\\varepsilon_{n}-\\varepsilon_{m}}"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]", "vale": "v01**2/(e0-e1)+v02**2/(e0-e2)", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "02", "appare": "E_{n}^{(2)}=\\sum_{m\\ne n}\\frac{|\\langle m|V|n\\rangle|^{2}}{\\varepsilon_{n}-\\varepsilon_{m}}"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))", "vale": "0", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "02", "appare": "E_{n}^{(r)}=\\langle n|V|\\Psi_{n}^{(r-1)}\\rangle"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*(v01**2/(e0-e1)+v02**2/(e0-e2))+l**3*a3)*eye(3)).det()).coeff(l,3),a3)[0]", "vale": "(v01*v11*v01/((e0-e1)**2)+2*v01*v12*v02/((e0-e1)*(e0-e2))+v02*v22*v02/((e0-e2)**2))-v00*(v01**2/(e0-e1)**2+v02**2/(e0-e2)**2)", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "02", "appare": "-V_{nn}\\sum_{k\\ne n}\\frac{|V_{nk}|^{2}}{(\\varepsilon_{n}-\\varepsilon_{k})^{2}}"},
+ {"tipo": "simbolico", "espr": "(H0-E0)|Psi1> = (E1-V)|Psi0>", "perche": "e' l'equazione di ordine uno della gerarchia, cioe' la DEFINIZIONE del metodo (coefficiente di lambda nell'equazione agli autovalori); le conseguenze per energia e stato sono asserite qui sopra sulla matrice 3x3 simbolica generica", "dove": "02", "appare": "(E_{n}^{(1)}-V)|\\Psi_{n}^{(0)}\\rangle"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*m*w**2*(hb/(2*m*w))*((n+1)+n)", "vale": "Rational(1,2)*hb*w*(n+Rational(1,2))", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "n": "nonnegative"}, "dove": "03", "appare": "\\langle n|\\tfrac12 m\\omega^{2}x^{2}|n\\rangle=\\tfrac12\\hbar\\omega\\Big(n+\\tfrac12\\Big)"},
+ {"tipo": "uguale", "sinistra": "diff(hb*w*sqrt(1+e)*(n+Rational(1,2)),e).subs(e,0)", "vale": "hb*w*(n+Rational(1,2))/2", "ipotesi": {"w": "positive", "hb": "positive", "n": "nonnegative", "e": "real"}, "dove": "03", "appare": "\\frac{dE_{n}}{d\\varepsilon}\\Big|_{\\varepsilon=0}=\\frac{\\hbar\\omega}{2}\\Big(n+\\tfrac12\\Big)"},
+ {"tipo": "uguale", "sinistra": "diff(hb*w*sqrt(1+e)*(n+Rational(1,2)),e)-Rational(1,2)*m*w**2*hb/(m*w*sqrt(1+e))*(n+Rational(1,2))", "vale": "0", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "n": "nonnegative", "e": "positive"}, "dove": "03", "appare": "\\langle\\tfrac12 m\\omega^{2}x^{2}\\rangle_{\\varepsilon}=\\frac{\\hbar\\omega\\,(n+\\tfrac12)}{2\\sqrt{1+\\varepsilon}}"},
+ {"tipo": "uguale", "sinistra": "diff((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2),l) - 2*v*(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))/(1+(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))**2)", "vale": "0", "ipotesi": {"E1": "real", "E2": "real", "l": "positive", "v": "positive"}, "dove": "03", "appare": "\\frac{dE}{d\\lambda}=\\langle\\Psi(\\lambda)|V|\\Psi(\\lambda)\\rangle"},
+ {"tipo": "uguale", "sinistra": "diff((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2),l).subs(l,0)", "vale": "0", "ipotesi": {"E1": "real", "E2": "real", "l": "real", "v": "positive"}, "dove": "03", "appare": "\\frac{dE_{n}}{d\\lambda}\\Big|_{\\lambda=0}=\\langle E_{n}^{0}|H''|E_{n}^{0}\\rangle"},
+ {"tipo": "uguale", "sinistra": "series(Rational(1,2)*sqrt(1+e),e,0,3).removeO()", "vale": "Rational(1,2)*(1+e/2-e**2/8)", "ipotesi": {"e": "real"}, "dove": "03", "appare": "\\tfrac12(1+\\varepsilon/2-\\varepsilon^{2}/8)"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*a1)*eye(3)).det()).coeff(l,1),a1)[0]", "vale": "v00", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real"}, "dove": "03", "appare": "E_{n}^{(1)}=\\langle n|V|n\\rangle"},
+ {"tipo": "uguale", "sinistra": "(hb/(2*m*wp))*((n+1)+n)", "vale": "hb/(m*wp)*(n+Rational(1,2))", "ipotesi": {"m": "positive", "wp": "positive", "hb": "positive", "n": "nonnegative"}, "dove": "03", "appare": "\\langle x^{2}\\rangle=\\frac{\\hbar}{m\\omega'}\\big(n+\\tfrac12\\big)"},
+ {"tipo": "uguale", "sinistra": "hb*w*sqrt(1+e)*(0+Rational(1,2))/(hb*w)", "vale": "sqrt(1+e)/2", "ipotesi": {"w": "positive", "hb": "positive", "e": "real"}, "dove": "03", "appare": "E_{0}/\\hbar\\omega=\\tfrac12\\sqrt{1+\\varepsilon}"},
+ {"tipo": "simbolico", "espr": "Pi x Pi^-1 = -x", "perche": "e' la definizione dell'operatore di parita' sulla posizione, non un conto", "dove": "03", "appare": "\\Pi x\\Pi^{-1}=-x"},
+ {"tipo": "uguale", "sinistra": "diff((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2),l) - 2*v*(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))/(1+(((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*v**2)-E1)/(l*v))**2)", "vale": "0", "ipotesi": {"E1": "real", "E2": "real", "l": "positive", "v": "positive"}, "dove": "03", "appare": "dE/d\\lambda=\\langle\\Psi|V|\\Psi\\rangle/\\langle\\Psi|\\Psi\\rangle"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(pi*x/L)**2,(x,-L/4,L/4))", "vale": "Rational(1,2)+1/pi", "ipotesi": {"L": "positive", "x": "real"}, "dove": "04", "appare": "E_{1}^{(1)}=V_{0}\\Big(\\frac12+\\frac1\\pi\\Big)\\approx0{,}818\\,V_{0}"},
+ {"tipo": "numero", "espr": "Rational(1,2)+1/pi", "vale": "0.818", "dove": "04", "appare": "0{,}818\\,V_{0}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*sin(2*pi*x/L)**2,(x,-L/4,L/4))", "vale": "Rational(1,2)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "04", "appare": "E_{2}^{(1)}=\\frac{V_{0}}{2}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(3*pi*x/L)**2,(x,-L/4,L/4))", "vale": "Rational(1,2)-1/(3*pi)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "04", "appare": "E_{3}^{(1)}=V_{0}\\Big(\\frac12-\\frac{1}{3\\pi}\\Big)\\approx0{,}394\\,V_{0}"},
+ {"tipo": "numero", "espr": "Rational(1,2)-1/(3*pi)", "vale": "0.394", "dove": "04", "appare": "0{,}394\\,V_{0}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(7*pi*x/L)**2,(x,-L/4,L/4))-(Rational(1,2)+(-1)**3/(7*pi))", "vale": "0", "ipotesi": {"L": "positive", "x": "real"}, "dove": "04", "appare": "E_{n}^{(1)}=V_{0}\\Big(\\frac12+\\frac{(-1)^{(n-1)/2}}{n\\pi}\\Big)"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(5*pi*x/L)**2,(x,-L/4,L/4))-(Rational(1,2)+(-1)**2/(5*pi))", "vale": "0", "ipotesi": {"L": "positive", "x": "real"}, "dove": "04", "appare": "(-1)^{(n-1)/2}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(pi*x/L)**2*sin(pi*x/L)**2,(x,-L/2,L/2))", "vale": "Rational(1,4)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "04", "appare": "=\\frac{\\lambda}{4}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*sin(pi*x/L)**4,(x,0,L))", "vale": "Rational(3,4)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "04", "appare": "\\frac{2}{L}\\int_{0}^{L}\\sin^{4}\\frac{\\pi x}{L}\\,dx=\\frac34"},
+ {"tipo": "uguale", "sinistra": "9*1-1", "vale": "8", "dove": "04", "appare": "E_{3}-E_{1}=8\\varepsilon_{1}"},
+ {"tipo": "uguale", "sinistra": "4*1-1", "vale": "3", "dove": "04", "appare": "E_{2}-E_{1}=3\\varepsilon_{1}"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*m*w**2*(hb/(2*m*w)-hb/(2*m*w))", "vale": "0", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive"}, "dove": "04", "appare": "\\langle0,0|V|0,0\\rangle=0"},
+ {"tipo": "uguale", "sinistra": "series(hb*w/2*(sqrt(1+e)+sqrt(1-e)),e,0,4).removeO()", "vale": "hb*w*(1-e**2/8)", "ipotesi": {"w": "positive", "hb": "positive", "e": "real"}, "dove": "04", "appare": "E_{0}(\\epsilon)=\\hbar\\omega\\Big(1-\\frac{\\epsilon^{2}}{8}\\Big)+O(\\epsilon^{4})"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*m*w**2*((hb/(2*m*w))*(2*nx+1)-(hb/(2*m*w))*(2*ny+1))", "vale": "Rational(1,2)*hb*w*(nx-ny)", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "nx": "nonnegative", "ny": "nonnegative"}, "dove": "04", "appare": "\\langle V\\rangle=\\tfrac12\\hbar\\omega\\,(n_{x}-n_{y})"},
+ {"tipo": "uguale", "sinistra": "simplify(-hb**2/(2*m)*diff(cos(n*pi*x/L),x,2)/cos(n*pi*x/L))", "vale": "n**2*pi**2*hb**2/(2*m*L**2)", "ipotesi": {"m": "positive", "hb": "positive", "L": "positive", "n": "positive", "x": "real"}, "dove": "04", "appare": "E_{n}^{(0)}=n^{2}\\varepsilon_{1}"},
+ {"tipo": "uguale", "sinistra": "integrate(x**2*sqrt(m*w/(pi*hb))*exp(-m*w*x**2/hb),(x,-oo,oo))", "vale": "hb/(2*m*w)", "ipotesi": {"m": "positive", "hb": "positive", "w": "positive", "x": "real"}, "dove": "04", "appare": "\\langle x^{2}\\rangle=\\langle y^{2}\\rangle=\\hbar/2m\\omega"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(pi*x/L)*cos(3*pi*x/L),(x,-L/4,L/4))", "vale": "1/pi", "ipotesi": {"L": "positive", "x": "real"}, "dove": "05", "appare": "V_{31}=V_{0}/\\pi"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(pi*x/L)*cos(3*pi*x/L),(x,-L/4,L/4))/(1-9)", "vale": "-1/(8*pi)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "05", "appare": "c_{3}=-\\frac{1}{8\\pi}\\frac{V_{0}}{\\varepsilon_{1}}"},
+ {"tipo": "numero", "espr": "-1/(8*pi)", "vale": "-0.040", "dove": "05", "appare": "\\approx-0{,}040\\,\\frac{V_{0}}{\\varepsilon_{1}}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(pi*x/L)*cos(5*pi*x/L),(x,-L/4,L/4))", "vale": "-1/(3*pi)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "05", "appare": "V_{51}=-V_{0}/3\\pi"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(pi*x/L)*cos(5*pi*x/L),(x,-L/4,L/4))/(1-25)", "vale": "1/(72*pi)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "05", "appare": "c_{5}=\\frac{1}{72\\pi}\\frac{V_{0}}{\\varepsilon_{1}}"},
+ {"tipo": "uguale", "sinistra": "integrate(2/L*cos(pi*x/L)*cos(7*pi*x/L),(x,-L/4,L/4))/(1-49)", "vale": "1/(144*pi)", "ipotesi": {"L": "positive", "x": "real"}, "dove": "05", "appare": "c_{7}=\\frac{1}{144\\pi}\\frac{V_{0}}{\\varepsilon_{1}}"},
+ {"tipo": "uguale", "sinistra": "1-9", "vale": "-8", "dove": "05", "appare": "E_{1}-E_{3}=-8\\varepsilon_{1}"},
+ {"tipo": "numero", "espr": "(1/(8*pi))**2+(1/(72*pi))**2+(1/(144*pi))**2+(1/(400*pi))**2", "vale": "0.0016", "dove": "05", "appare": "0{,}0016\\,(V_{0}/\\varepsilon_{1})^{2}"},
+ {"tipo": "numero", "espr": "1-3/(8*pi)+3/(72*pi)+3/(144*pi)", "vale": "0.90", "dove": "05", "appare": "circa il $10\\%$ al centro"},
+ {"tipo": "uguale", "sinistra": "series(1/(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2/(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2+l**2*v**2)),l,0,4).removeO()", "vale": "1+l**2*v**2/D**2", "ipotesi": {"E2": "real", "D": "positive", "v": "positive", "l": "real"}, "dove": "05", "appare": "Z_{n}^{-1}=\\langle\\Psi_{n}|\\Psi_{n}\\rangle=1+\\lambda^{2}\\sum_{k\\ne n}\\frac{|V_{kn}|^{2}}{(\\varepsilon_{n}-\\varepsilon_{k})^{2}}+O(\\lambda^{3})"},
+ {"tipo": "uguale", "sinistra": "series(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2/(((E2+D/2+sqrt(D**2/4+l**2*v**2))-E2)**2+l**2*v**2),l,0,4).removeO()", "vale": "1-l**2*v**2/D**2", "ipotesi": {"E2": "real", "D": "positive", "v": "positive", "l": "real"}, "dove": "05", "appare": "Z_{n}\\simeq1-\\lambda^{2}\\sum_{k\\ne n}\\frac{|V_{kn}|^{2}}{(\\varepsilon_{n}-\\varepsilon_{k})^{2}}"},
+ {"tipo": "uguale", "sinistra": "diff((e1+e2)/2+sqrt((e1-e2)**2/4+v**2),e1)-v**2/(v**2+((e1+e2)/2+sqrt((e1-e2)**2/4+v**2)-e1)**2)", "vale": "0", "ipotesi": {"e1": "real", "e2": "real", "v": "positive"}, "dove": "05", "appare": "Z_{n}=\\frac{\\partial E_{n}}{\\partial\\varepsilon_{n}}"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*sqrt(2)", "vale": "sqrt(2)*e*hb*w/4", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "e": "real"}, "dove": "05", "appare": "\\langle2|V|0\\rangle=\\sqrt2\\,\\varepsilon\\hbar\\omega/4"},
+ {"tipo": "uguale", "sinistra": "1-(sqrt(2)*e*hb*w/4)**2/(-2*hb*w)**2", "vale": "1-e**2/32", "ipotesi": {"w": "positive", "hb": "positive", "e": "real"}, "dove": "05", "appare": "Z_{0}=1-\\frac{\\varepsilon^{2}}{32}"},
+ {"tipo": "uguale", "sinistra": "series(2*(1+e)**Rational(-1,4)/(1+(1+e)**Rational(-1,2)),e,0,3).removeO()", "vale": "1-e**2/32", "ipotesi": {"e": "real"}, "dove": "05", "appare": "1-\\varepsilon^{2}/32"},
+ {"tipo": "uguale", "sinistra": "V/(k**2*0+1*e1-k**2*e1)", "vale": "V/((1-k**2)*e1)", "ipotesi": {"V": "real", "k": "positive", "e1": "positive"}, "dove": "05", "appare": "c_{k}=V_{k1}/(E_{1}-E_{k})=V_{k1}/\\big((1-k^{2})\\varepsilon_{1}\\big)"},
+ {"tipo": "simbolico", "espr": "Z^(1/2) = <n|n>_N", "perche": "segue dalla definizione |n>_N = Z^(1/2)|Psi_n> e dalla normalizzazione intermedia <n|Psi_n>=1: e' una riscrittura di definizioni; il contenuto quantitativo (Z come peso dello stato imperturbato) e' asserito sul problema a due livelli e sull'oscillatore qui sopra", "dove": "05", "appare": "Z_{n}^{1/2}=\\langle n|n\\rangle_{N}"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]", "vale": "-(v01**2/(e1-e0)+v02**2/(e2-e0))", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a2": "real"}, "dove": "06", "appare": "\\Delta E_{n}^{(2)}=-\\sum_{k\\ne n}\\frac{|\\langle k|V|n\\rangle|^{2}}{E_{k}^{0}-E_{n}^{0}}"},
+ {"tipo": "uguale", "sinistra": "(v01**2/(e0-e1)+v02**2/(e0-e2))+(v01**2/(e1-e0)+v12**2/(e1-e2))+(v02**2/(e2-e0)+v12**2/(e2-e1))", "vale": "0", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a2": "real"}, "dove": "06", "appare": "la somma delle correzioni del secondo ordine su tutti i livelli è zero"},
+ {"tipo": "uguale", "sinistra": "((E1+E2)/2+sqrt((E1-E2)**2/4+l**2*V**2))-((E1+E2)/2-sqrt((E1-E2)**2/4+l**2*V**2))-sqrt((E1-E2)**2+4*l**2*V**2)", "vale": "0", "ipotesi": {"E1": "real", "E2": "real", "l": "real", "V": "positive"}, "dove": "06", "appare": "E_{+}-E_{-}=\\sqrt{\\Delta^{2}+4\\lambda^{2}|V|^{2}}"},
+ {"tipo": "uguale", "sinistra": "series(sqrt(s**2+V**2),V,0,3).removeO()", "vale": "s+V**2/(2*s)", "ipotesi": {"s": "positive", "V": "positive"}, "dove": "06", "appare": "\\sqrt{s^{2}+V^{2}}\\simeq|s|+V^{2}/2|s|"},
+ {"tipo": "numero", "espr": "2*0.3", "vale": "0.6", "dove": "06", "appare": "2V=0{,}6"},
+ {"tipo": "uguale", "sinistra": "integrate(x**2*pi**Rational(-1,2)*exp(-x**2)*(4*x**2-2)/sqrt(8),(x,-oo,oo))", "vale": "sqrt(2)/2", "ipotesi": {"x": "real"}, "dove": "06", "appare": "\\langle2|x^{2}|0\\rangle=\\sqrt2\\,\\hbar/2m\\omega"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*m*w**2*sqrt(2)*hb/(2*m*w)", "vale": "sqrt(2)*hb*w/4", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive"}, "dove": "06", "appare": "\\langle2,0|V|0,0\\rangle=\\frac{\\sqrt2}{4}\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "-Rational(1,2)*m*w**2*sqrt(2)*hb/(2*m*w)", "vale": "-sqrt(2)*hb*w/4", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive"}, "dove": "06", "appare": "\\langle0,2|V|0,0\\rangle=-\\frac{\\sqrt2}{4}\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "hb*w*(0+1)-hb*w*(2+1)", "vale": "-2*hb*w", "ipotesi": {"w": "positive", "hb": "positive"}, "dove": "06", "appare": "E_{0}^{0}-E_{2}^{0}=-2\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "e**2*((sqrt(2)*hb*w/4)**2+(-sqrt(2)*hb*w/4)**2)/(-2*hb*w)", "vale": "-e**2*hb*w/8", "ipotesi": {"w": "positive", "hb": "positive", "e": "real"}, "dove": "06", "appare": "=-\\frac{\\epsilon^{2}}{8}\\hbar\\omega"},
+ {"tipo": "disuguaglianza", "sinistra": "sqrt(1+Rational(1,2))+sqrt(1-Rational(1,2))", "relazione": "<", "destra": "2", "dove": "06", "appare": "\\sqrt{1+\\epsilon}+\\sqrt{1-\\epsilon}\\lt 2"},
+ {"tipo": "uguale", "sinistra": "series(sqrt(1+e)+sqrt(1-e),e,0,4).removeO()", "vale": "2-e**2/4", "ipotesi": {"e": "real"}, "dove": "06", "appare": "\\sqrt{1+\\epsilon}+\\sqrt{1-\\epsilon}\\lt 2"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))", "vale": "0", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "06", "appare": "E^{(2)}_{n}=\\langle n|V|\\Psi^{(1)}_{n}\\rangle"},
+ {"tipo": "uguale", "sinistra": "expand(P**2/(2*M)+Rational(1,2)*M*w**2*(Q+b/(M*w**2))**2-b**2/(2*M*w**2)-(P**2/(2*M)+Rational(1,2)*M*w**2*Q**2+b*Q))", "vale": "0", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "H=\\frac{P^{2}}{2M}+\\frac12 M\\omega^{2}\\Big(Q+\\frac{b}{M\\omega^{2}}\\Big)^{2}-\\frac{b^{2}}{2M\\omega^{2}}"},
+ {"tipo": "uguale", "sinistra": "integrate(x*hermite(1,x)*hermite(2,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*1*4*2*pi)", "vale": "sqrt(Rational(1,2))*sqrt(1+1)", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "\\langle n|Q|n+1\\rangle=\\sqrt{\\hbar/2M\\omega}\\,\\sqrt{n+1}"},
+ {"tipo": "uguale", "sinistra": "integrate(x*hermite(3,x)*hermite(2,x)*exp(-x**2),(x,-oo,oo))/sqrt(8*6*4*2*pi)", "vale": "sqrt(Rational(1,2))*sqrt(3)", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "\\langle n|Q|n-1\\rangle=\\sqrt{\\hbar/2M\\omega}\\,\\sqrt{n}"},
+ {"tipo": "uguale", "sinistra": "b**2*(hb/(2*M*w))*n/(hb*w)+b**2*(hb/(2*M*w))*(n+1)/(-hb*w)", "vale": "-b**2/(2*M*w**2)", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "=-\\frac{b^{2}}{2M\\omega^{2}}"},
+ {"tipo": "uguale", "sinistra": "b*sqrt(hb/(2*M*w))/(-hb*w)", "vale": "-b/sqrt(2*hb*M*w**3)", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "c_{1}=\\frac{b\\,\\langle1|Q|0\\rangle}{E_{0}-E_{1}}=-\\frac{b}{\\sqrt{2\\hbar M\\omega^{3}}}"},
+ {"tipo": "uguale", "sinistra": "series(exp(-(x+b)**2/2),b,0,2).removeO()", "vale": "exp(-x**2/2)*(1-b*x)", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "\\pi^{-1/4}e^{-x^{2}/2}(1-bx)"},
+ {"tipo": "numero", "espr": "1/0.4", "vale": "2.5", "dove": "07", "appare": "1/b=2{,}5"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*1", "vale": "e*hb*w/4", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "V_{00}=\\frac{\\varepsilon\\hbar\\omega}{4}"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*sqrt(2)", "vale": "sqrt(2)*e*hb*w/4", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "V_{20}=\\frac{\\sqrt2}{4}\\varepsilon\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "Rational(1,2)*e*m*w**2*(hb/(2*m*w))*(2*2+1)", "vale": "5*e*hb*w/4", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "V_{22}=\\frac{5}{4}\\varepsilon\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "e*hb*w/4+(sqrt(2)*e*hb*w/4)**2/(-2*hb*w)", "vale": "hb*w*(e/4-e**2/16)", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "\\Delta_{0}=\\hbar\\omega\\Big(\\frac{\\varepsilon}{4}-\\frac{\\varepsilon^{2}}{16}\\Big)+O(\\varepsilon^{3})"},
+ {"tipo": "uguale", "sinistra": "(sqrt(2)*e*hb*w/4)**2/(2*hb*w)**2*(5*e*hb*w/4-e*hb*w/4)", "vale": "e**3*hb*w/32", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "\\big(V_{22}-V_{00}\\big)=\\frac{\\varepsilon^{3}}{32}\\hbar\\omega"},
+ {"tipo": "uguale", "sinistra": "series(hb*w/2*(sqrt(1+e)-1),e,0,4).removeO()", "vale": "hb*w*(e/4-e**2/16+e**3/32)", "ipotesi": {"M": "positive", "w": "positive", "hb": "positive", "b": "real", "n": "nonnegative", "e": "real", "x": "real", "Q": "real", "P": "real", "m": "positive"}, "dove": "07", "appare": "\\hbar\\omega\\big(\\tfrac{\\varepsilon}{4}-\\tfrac{\\varepsilon^{2}}{16}+\\tfrac{\\varepsilon^{3}}{32}-\\dots\\big)"},
+ {"tipo": "uguale", "sinistra": "integrate(x**3*hermite(0,x)*hermite(3,x)*exp(-x**2),(x,-oo,oo))/sqrt(1*48*pi**2)*sqrt(pi)", "vale": "(Rational(1,2))**Rational(3,2)*sqrt(1*2*3)", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "\\langle n+3|x^{3}|n\\rangle=s^{3}\\sqrt{(n+1)(n+2)(n+3)}"},
+ {"tipo": "uguale", "sinistra": "integrate(x**3*hermite(1,x)*hermite(2,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*8*pi**2)*sqrt(pi)", "vale": "3*(Rational(1,2))**Rational(3,2)*(1+1)**Rational(3,2)", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "\\langle n+1|x^{3}|n\\rangle=3s^{3}(n+1)^{3/2}"},
+ {"tipo": "uguale", "sinistra": "integrate(x**3*hermite(2,x)*hermite(1,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*8*pi**2)*sqrt(pi)", "vale": "3*(Rational(1,2))**Rational(3,2)*2**Rational(3,2)", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "\\langle n-1|x^{3}|n\\rangle=3s^{3}n^{3/2}"},
+ {"tipo": "uguale", "sinistra": "integrate(x**3*hermite(3,x)*hermite(0,x)*exp(-x**2),(x,-oo,oo))/sqrt(48*1*pi**2)*sqrt(pi)", "vale": "(Rational(1,2))**Rational(3,2)*sqrt(3*2*1)", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "\\langle n-3|x^{3}|n\\rangle=s^{3}\\sqrt{n(n-1)(n-2)}"},
+ {"tipo": "uguale", "sinistra": "integrate(x**4*hermite(2,x)**2*exp(-x**2),(x,-oo,oo))/(8*sqrt(pi))", "vale": "Rational(3,4)*(2*4+2*2+1)", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "\\langle n|x^{4}|n\\rangle=\\frac34\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{2}\\big(2n^{2}+2n+1\\big)"},
+ {"tipo": "uguale", "sinistra": "(al*(hb/(2*m*w))**Rational(3,2)*sqrt((n+1)*(n+2)*(n+3)))**2/(-3*hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*(n+1)**Rational(3,2))**2/(-hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*n**Rational(3,2))**2/(hb*w)+(al*(hb/(2*m*w))**Rational(3,2)*sqrt(n*(n-1)*(n-2)))**2/(3*hb*w)", "vale": "-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "E_{n}^{(2)}[\\alpha]=-\\frac{15}{4}\\frac{\\alpha^{2}}{\\hbar\\omega}\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{3}\\Big(n^{2}+n+\\frac{11}{30}\\Big)"},
+ {"tipo": "uguale", "sinistra": "hb*w*(n+Rational(1,2))+((al*(hb/(2*m*w))**Rational(3,2)*sqrt((n+1)*(n+2)*(n+3)))**2/(-3*hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*(n+1)**Rational(3,2))**2/(-hb*w)+(al*3*(hb/(2*m*w))**Rational(3,2)*n**Rational(3,2))**2/(hb*w)+(al*(hb/(2*m*w))**Rational(3,2)*sqrt(n*(n-1)*(n-2)))**2/(3*hb*w))+be*Rational(3,4)*(hb/(m*w))**2*(2*n**2+2*n+1)", "vale": "hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "+\\frac32\\beta\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{2}\\Big(n^{2}+n+\\frac12\\Big)"},
+ {"tipo": "uguale", "sinistra": "(hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))).subs(n,0)", "vale": "hb*w/2-Rational(11,8)*al**2/(hb*w)*(hb/(m*w))**3+Rational(3,4)*be*(hb/(m*w))**2", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "E_{0}=\\tfrac12\\hbar\\omega-\\tfrac{11}{8}\\frac{\\alpha^{2}}{\\hbar\\omega}\\big(\\frac{\\hbar}{m\\omega}\\big)^{3}+\\tfrac34\\beta\\big(\\frac{\\hbar}{m\\omega}\\big)^{2}"},
+ {"tipo": "uguale", "sinistra": "expand((hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))).subs(n,n+1)-(hb*w*(n+Rational(1,2))-Rational(15,4)*al**2/(hb*w)*(hb/(m*w))**3*(n**2+n+Rational(11,30))+Rational(3,2)*be*(hb/(m*w))**2*(n**2+n+Rational(1,2))))", "vale": "expand(hb*w-Rational(15,2)*al**2/(hb*w)*(hb/(m*w))**3*(n+1)+3*be*(hb/(m*w))**2*(n+1))", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "E_{n+1}-E_{n}=\\hbar\\omega-\\frac{15}{2}\\frac{\\alpha^{2}}{\\hbar\\omega}\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{3}(n+1)+3\\beta\\Big(\\frac{\\hbar}{m\\omega}\\Big)^{2}(n+1)"},
+ {"tipo": "uguale", "sinistra": "(al**2*(hb/(m*w))**3/(hb*w)).subs(al,m*w**2/l)/((be*(hb/(m*w))**2).subs(be,m*w**2/l**2))", "vale": "1", "ipotesi": {"m": "positive", "w": "positive", "hb": "positive", "al": "real", "be": "real", "n": "nonnegative", "x": "real", "l": "positive", "nn": "nonnegative"}, "dove": "08", "appare": "\\hbar^{2}/m\\ell^{2}"},
+ {"tipo": "numero", "espr": "-Rational(15,2)*Rational(1,100)+3*Rational(2,100)", "vale": "-0.015", "dove": "08", "appare": "-\\tfrac{15}{2}\\alpha^{2}+3\\beta=-0{,}075+0{,}06=-0{,}015"},
+ {"tipo": "numero", "espr": "1.48625-0.50125", "vale": "0.985", "dove": "08", "appare": "0{,}985"},
+ {"tipo": "numero", "espr": "4.35125-3.41125", "vale": "0.940", "dove": "08", "appare": "0{,}940"},
+ {"tipo": "numero", "espr": "(-1+sqrt(1-4*(Rational(1,2)-1/(Rational(3,2)*Rational(2,100)))))/2", "vale": "5.3", "dove": "08", "appare": "n\\approx5{,}3"},
+ {"tipo": "numero", "espr": "1e4*0.529177e-8", "vale": "5.3e-5", "dove": "09", "appare": "e\\mathcal E a_{B}\\approx5{,}3\\times10^{-5}\\ \\text{eV}"},
+ {"tipo": "numero", "espr": "Rational(3,4)*13.6", "vale": "10.2", "dove": "09", "appare": "\\tfrac34\\cdot13{,}6=10{,}2"},
+ {"tipo": "limite", "espr": "n**3*Rational(136,10)*(1/n**2-1/(n+1)**2)", "var": "n", "a": "oo", "vale": "Rational(272,10)", "ipotesi": {"n": "positive"}, "dove": "09", "appare": "27{,}2/n^{3}"},
+ {"tipo": "numero", "espr": "27.2/5.3e-5/1e5", "vale": "5", "dove": "09", "appare": "\\approx5\\times10^{5}"},
+ {"tipo": "numero", "espr": "(27.2/5.3e-5)**(1/5.)", "vale": "14", "dove": "09", "appare": "n\\approx14"},
+ {"tipo": "uguale", "sinistra": "series(sqrt(q-(a*q)**2)*tan(a*sqrt(q-(a*q)**2))-a*q,q,0,2).removeO()", "vale": "0", "ipotesi": {"q": "positive", "a": "positive"}, "dove": "09", "appare": "\\kappa\\simeq aq"},
+ {"tipo": "uguale", "sinistra": "-hb**2*(a*2*m*V0/hb**2)**2/(2*m)", "vale": "-2*m*a**2*V0**2/hb**2", "ipotesi": {"hb": "positive", "m": "positive", "a": "positive", "V0": "positive"}, "dove": "09", "appare": "\\simeq-\\frac{2ma^{2}V_{0}^{2}}{\\hbar^{2}}"},
+ {"tipo": "uguale", "sinistra": "expand((E1-((E1+E2)/2+sqrt((E1-E2)**2+4*V**2)/2))*(E2-((E1+E2)/2+sqrt((E1-E2)**2+4*V**2)/2))-V**2)", "vale": "0", "ipotesi": {"E1": "real", "E2": "real", "V": "positive"}, "dove": "09", "appare": "E_{\\pm}=\\frac{E_{1}+E_{2}}{2}\\pm\\frac12\\sqrt{(E_{1}-E_{2})^{2}+4|V|^{2}}"},
+ {"tipo": "uguale", "sinistra": "((e1+e2)/2+sqrt((e1-e2)**2/4+v**2))-e1-v**2/(((e1+e2)/2+sqrt((e1-e2)**2/4+v**2))-e2)", "vale": "0", "ipotesi": {"e1": "real", "e2": "real", "v": "positive"}, "dove": "09", "appare": "E_{1}=\\varepsilon_{1}+|v|^{2}/(E_{1}-\\varepsilon_{2})"},
+ {"tipo": "uguale", "sinistra": "series(e2+D/2+sqrt(D**2/4+l**2*v**2),l,0,3).removeO()", "vale": "(e2+D)+l**2*v**2/D", "ipotesi": {"e2": "real", "D": "positive", "v": "positive", "l": "real"}, "dove": "09", "appare": "E_{1}=\\varepsilon_{1}+|v|^{2}/(\\varepsilon_{1}-\\varepsilon_{2})"},
+ {"tipo": "simbolico", "espr": "E_n = eps_n + V_nn + sum |V_nm|^2/(E_n-eps_m) + ...", "perche": "e' la forma implicita della serie di Brillouin-Wigner (Ballentine 10.103), ottenuta iterando |Psi>=|n>+R_n V|Psi>: e' una riorganizzazione esatta che non si tronca in un'identita' verificabile; la sua esattezza sul caso 2x2 e il suo limite Rayleigh-Schrodinger sono asseriti qui sopra", "dove": "09", "appare": "E_{n}=\\varepsilon_{n}+V_{nn}+\\sum_{m\\ne n}\\frac{|V_{nm}|^{2}}{E_{n}-\\varepsilon_{m}}+\\dots"},
+ {"tipo": "simbolico", "espr": "(E_n-H0)|Psi>=V|Psi>", "perche": "e' l'equazione agli autovalori (H0+V)|Psi>=E|Psi> riscritta spostando H0: una riscrittura, non un conto", "dove": "09", "appare": "(E_{n}-H_{0})|\\Psi_{n}\\rangle=V|\\Psi_{n}\\rangle"},
+ {"tipo": "uguale", "sinistra": "-(-e*z)*F", "vale": "e*F*z", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "=e\\mathcal E z"},
+ {"tipo": "uguale", "sinistra": "-e**2/(2*a0*4)+e**2/(2*a0)", "vale": "3*e**2/(8*a0)", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "E_{2}-E_{1}=\\frac{e^{2}}{2a_{0}}\\Big(1-\\frac14\\Big)=\\frac{3e^{2}}{8a_{0}}"},
+ {"tipo": "uguale", "sinistra": "integrate(4*pi*r**4*exp(-2*r/a0)/(pi*a0**3),(r,0,oo))", "vale": "3*a0**2", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "\\langle r^{2}\\rangle=3a_{0}^{2}"},
+ {"tipo": "uguale", "sinistra": "integrate(integrate(2*pi*r**4*cos(th)**2*sin(th)*exp(-2*r/a0)/(pi*a0**3),(th,0,pi)),(r,0,oo))", "vale": "a0**2", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "\\langle z^{2}\\rangle=a_{0}^{2}"},
+ {"tipo": "uguale", "sinistra": "2*e**2*a0**2/(3*e**2/(8*a0))", "vale": "16*a0**3/3", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "\\alpha\\lt 2e^{2}\\frac{a_{0}^{2}}{3e^{2}/8a_{0}}=\\frac{16}{3}a_{0}^{3}\\approx5{,}3\\,a_{0}^{3}"},
+ {"tipo": "numero", "espr": "Rational(16,3)", "vale": "5.3", "dove": "10", "appare": "5{,}3\\,a_{0}^{3}"},
+ {"tipo": "uguale", "sinistra": "simplify(r**2*diff(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2),r,2)+2*(r-r**2/a0)*diff(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2),r)-2*(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2))-2*F*r**3/((pi*a0**3)**Rational(1,2)*e*a0))", "vale": "0", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "p(r)=-\\frac{1}{\\sqrt{\\pi a_{0}^{3}}}\\frac{\\mathcal E}{e}\\Big(a_{0}r+\\frac{r^{2}}{2}\\Big)"},
+ {"tipo": "uguale", "sinistra": "integrate(integrate((pi*a0**3)**Rational(-1,2)*exp(-r/a0)*e*F*r*cos(th)*cos(th)*(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2))*exp(-r/a0)*r**2*sin(th),(th,0,pi))*2*pi,(r,0,oo))", "vale": "-Rational(9,4)*F**2*a0**3", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "E^{(2)}=-\\frac94\\mathcal E^{2}a_{0}^{3}"},
+ {"tipo": "uguale", "sinistra": "solve(Eq(-Rational(1,2)*al*F**2,-Rational(9,4)*F**2*a0**3),al)[0]", "vale": "Rational(9,2)*a0**3", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real", "al": "real"}, "dove": "10", "appare": "\\alpha=\\frac92a_{0}^{3}"},
+ {"tipo": "numero", "espr": "4.5*0.529**3", "vale": "0.666", "dove": "10", "appare": "\\approx0{,}666\\ \\text{Å}^{3}"},
+ {"tipo": "uguale", "sinistra": "-Rational(9,4)*F**2*a0**3+Rational(9,4)*(e*F*a0)**2/(e**2/a0)", "vale": "0", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "=-\\tfrac94\\,(e\\mathcal Ea_{0})^{2}/(e^{2}/a_{0})"},
+ {"tipo": "numero", "espr": "2*13.6", "vale": "27.2", "dove": "10", "appare": "e^{2}/a_{0}=27{,}2"},
+ {"tipo": "numero", "espr": "-Rational(9,4)*(5.3e-5)**2/27.2/1e-10", "vale": "-2.3", "dove": "10", "appare": "\\approx-2{,}3\\times10^{-10}\\ \\text{eV}"},
+ {"tipo": "numero", "espr": "0.1*5.142e11/1e10", "vale": "5", "dove": "10", "appare": "$5\\times10^{10}$ V/m"},
+ {"tipo": "simbolico", "espr": "(H0-eps1)|Psi1> = (<H1>-H1)|100>", "perche": "e' l'equazione di ordine uno della gerarchia (Ballentine 10.81) scritta per lo stato fondamentale: una definizione del metodo; la sua soluzione esplicita e l'energia che ne segue sono asserite qui sopra con l'equazione per p(r) e l'integrale finale", "dove": "10", "appare": "(H_{0}-\\varepsilon_{1})|\\Psi^{(1)}\\rangle=\\big(\\langle H_{1}\\rangle-H_{1}\\big)|100\\rangle"},
+ {"tipo": "simbolico", "espr": "sum_k |<k|z|100>|^2 = <100|z^2|100>", "perche": "e' la relazione di completezza sum_k |k><k| = 1 inserita fra z e z: una proprieta' della base, non un conto", "dove": "10", "appare": "\\sum_{k}|\\langle k|z|100\\rangle|^{2}=\\langle100|z^{2}|100\\rangle"},
+ {"tipo": "uguale", "sinistra": "integrate(integrate(2*pi*r**4*cos(th)**2*sin(th)*exp(-2*r/a0)/(pi*a0**3),(th,0,pi)),(r,0,oo))-integrate(4*pi*r**4*exp(-2*r/a0)/(pi*a0**3),(r,0,oo))/3", "vale": "0", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real"}, "dove": "10", "appare": "\\langle z^{2}\\rangle=\\tfrac13\\langle r^{2}\\rangle"},
+ {"tipo": "uguale", "sinistra": "integrate(integrate((pi*a0**3)**Rational(-1,2)*exp(-r/a0)*e*F*r*cos(th)*cos(th)*(-(pi*a0**3)**Rational(-1,2)*F/e*(a0*r+r**2/2))*exp(-r/a0)*r**2*sin(th),(th,0,pi))*2*pi,(r,0,oo))", "vale": "-Rational(9,4)*F**2*a0**3", "ipotesi": {"r": "positive", "a0": "positive", "e": "positive", "F": "positive", "th": "real", "z": "real"}, "dove": "10", "appare": "E^{(2)}=\\langle100|H_{1}|\\Psi^{(1)}\\rangle"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))", "vale": "0", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "10", "appare": "E^{(r)}=\\langle n|V|\\Psi^{(r-1)}\\rangle"},
+ {"tipo": "simbolico", "espr": "Psi1 = cos(theta) f(r)", "perche": "e' una conseguenza di simmetria (il secondo membro ha dipendenza angolare cos(theta) e l'operatore a sinistra e' invariante per rotazioni), non un'identita' algebrica; che la funzione risultante risolva davvero l'equazione e' asserito con l'equazione radiale per p(r)", "dove": "10", "appare": "\\Psi^{(1)}=\\cos\\theta\\,f(r)"},
+ {"tipo": "uguale", "sinistra": "2*(-Z**2*e**2/(2*a0))", "vale": "-Z**2*e**2/a0", "ipotesi": {"r": "positive", "s": "positive", "k": "positive", "e": "positive", "Z": "positive", "a0": "positive"}, "dove": "11", "appare": "E_{0}^{(0)}=2\\times\\Big(-\\frac{Z^{2}e^{2}}{2a_{0}}\\Big)=-\\frac{Z^{2}e^{2}}{a_{0}}"},
+ {"tipo": "uguale", "sinistra": "integrate(4*pi*s**2*(-e*k**3/(8*pi)*exp(-k*s)),(s,0,r))", "vale": "-e*(1-exp(-k*r)*(1+k*r+k**2*r**2/2))", "ipotesi": {"r": "positive", "s": "positive", "k": "positive", "e": "positive", "Z": "positive", "a0": "positive"}, "dove": "11", "appare": "Q(r)=-e\\Big[1-e^{-kr}\\Big(1+kr+\\frac{k^{2}r^{2}}{2}\\Big)\\Big]"},
+ {"tipo": "uguale", "sinistra": "integrate(-e*(1-exp(-k*s)*(1+k*s+k**2*s**2/2))/s**2,(s,r,oo))", "vale": "e*(-1/r+(1/r+k/2)*exp(-k*r))", "ipotesi": {"r": "positive", "s": "positive", "k": "positive", "e": "positive", "Z": "positive", "a0": "positive"}, "dove": "11", "appare": "\\varphi(r)=e\\Big[-\\frac1r+\\Big(\\frac1r+\\frac k2\\Big)e^{-kr}\\Big]"},
+ {"tipo": "limite", "espr": "e*(-1/r+(1/r+k/2)*exp(-k*r))", "var": "r", "a": "0", "vale": "-e*k/2", "ipotesi": {"r": "positive", "s": "positive", "k": "positive", "e": "positive", "Z": "positive", "a0": "positive"}, "dove": "11", "appare": "\\varphi(0)=-ek/2"},
+ {"tipo": "uguale", "sinistra": "integrate(4*pi*r**2*(-e*k**3/(8*pi)*exp(-k*r))*e*(-1/r+(1/r+k/2)*exp(-k*r)),(r,0,oo)).subs(k,2*Z/a0)", "vale": "5*Z*e**2/(8*a0)", "ipotesi": {"r": "positive", "s": "positive", "k": "positive", "e": "positive", "Z": "positive", "a0": "positive"}, "dove": "11", "appare": "\\delta E_{0}=\\frac58\\frac{Ze^{2}}{a_{0}}"},
+ {"tipo": "uguale", "sinistra": "-Z**2*e**2/a0+5*Z*e**2/(8*a0)", "vale": "-(Z**2-Rational(5,8)*Z)*e**2/a0", "ipotesi": {"r": "positive", "s": "positive", "k": "positive", "e": "positive", "Z": "positive", "a0": "positive"}, "dove": "11", "appare": "E_{0}=-\\Big(Z^{2}-\\frac58Z\\Big)\\frac{e^{2}}{a_{0}}"},
+ {"tipo": "numero", "espr": "(2-Rational(5,4))*27.2", "vale": "20.4", "dove": "11", "appare": "E_{I}=\\Big(2-\\frac54\\Big)\\times27{,}2\\ \\text{eV}=20{,}4\\ \\text{eV}"},
+ {"tipo": "numero", "espr": "100*(24.6-20.4)/24.6", "vale": "17", "dove": "11", "appare": "17\\%"},
+ {"tipo": "numero", "espr": "4*27.2/2", "vale": "54.4", "dove": "11", "appare": "Z^{2}e^{2}/2a_{0}=54{,}4"},
+ {"tipo": "numero", "espr": "(Rational(1,2)-Rational(5,8))*27.2", "vale": "-3.4", "dove": "11", "appare": "\\big(\\tfrac12-\\tfrac58\\big)\\times27{,}2"},
+ {"tipo": "numero", "espr": "(Rational(9,2)-Rational(15,8))*27.2", "vale": "71.4", "dove": "11", "appare": "\\approx71{,}4"},
+ {"tipo": "numero", "espr": "100*(75.6-71.4)/75.6", "vale": "6", "dove": "11", "appare": "6\\%"},
+ {"tipo": "numero", "espr": "Rational(3,4)*4*27.2/2", "vale": "40.8", "dove": "11", "appare": "40{,}8"},
+ {"tipo": "numero", "espr": "Rational(5,8)*2*27.2", "vale": "34", "dove": "11", "appare": "\\tfrac58\\cdot2\\cdot27{,}2=34"},
+ {"tipo": "numero", "espr": "-(4-Rational(5,4))*27.2", "vale": "-74.8", "dove": "11", "appare": "-74{,}8"},
+ {"tipo": "numero", "espr": "-(24.6+54.4)", "vale": "-79.0", "dove": "11", "appare": "-79{,}0"},
+ {"tipo": "uguale", "sinistra": "(Rational(1,2)*Z**2-Rational(5,8)*Z)*e**2/a0", "vale": "-Z**2*e**2/(2*a0)-(-(Z**2-Rational(5,8)*Z)*e**2/a0)", "ipotesi": {"r": "positive", "s": "positive", "k": "positive", "e": "positive", "Z": "positive", "a0": "positive"}, "dove": "11", "appare": "E_{I}=\\big(\\tfrac12Z^{2}-\\tfrac58Z\\big)e^{2}/a_{0}"},
+ {"tipo": "uguale", "sinistra": "integrate(x*exp(-x**2),(x,-oo,oo))", "vale": "0", "ipotesi": {"x": "real"}, "dove": "12", "appare": "ogni $\\langle x_{i}\\rangle$ è nullo"},
+ {"tipo": "uguale", "sinistra": "(integrate(x*hermite(1,x)*exp(-x**2),(x,-oo,oo))/sqrt(2*sqrt(pi)*sqrt(pi)))**2*hb/(m*w)", "vale": "hb/(2*m*w)", "ipotesi": {"e": "positive", "r": "positive", "m": "positive", "w": "positive", "hb": "positive", "k": "positive", "x": "real"}, "dove": "12", "appare": "\\langle1,1|x_{1}x_{2}|0,0\\rangle=\\hbar/2m\\omega"},
+ {"tipo": "uguale", "sinistra": "-(1+1+4)*((e**2/r**3)*hb/(2*m*w))**2/(2*hb*w)", "vale": "-Rational(3,4)*hb*w*(e**2/(m*w**2*r**3))**2", "ipotesi": {"e": "positive", "r": "positive", "m": "positive", "w": "positive", "hb": "positive", "k": "positive"}, "dove": "12", "appare": "E^{(2)}=-\\frac{6}{2\\hbar\\omega}\\Big(\\frac{e^{2}}{r^{3}}\\frac{\\hbar}{2m\\omega}\\Big)^{2}=-\\frac34\\hbar\\omega\\,\\kappa^{2}"},
+ {"tipo": "uguale", "sinistra": "-Rational(3,4)*hb*w*(e**2/(m*w**2*r**3))**2*r**6", "vale": "-Rational(3,4)*hb*w*(e**2/(m*w**2))**2", "ipotesi": {"e": "positive", "r": "positive", "m": "positive", "w": "positive", "hb": "positive", "k": "positive"}, "dove": "12", "appare": "C=\\tfrac34\\hbar\\omega\\,\\alpha^{2}"},
+ {"tipo": "uguale", "sinistra": "series(Rational(1,2)*(2*(sqrt(1+k)+sqrt(1-k))+sqrt(1+2*k)+sqrt(1-2*k))-3,k,0,4).removeO()", "vale": "-Rational(3,4)*k**2", "ipotesi": {"e": "positive", "r": "positive", "m": "positive", "w": "positive", "hb": "positive", "k": "positive"}, "dove": "12", "appare": "-\\tfrac34\\hbar\\omega\\kappa^{2}"},
+ {"tipo": "uguale", "sinistra": "series(Rational(1,2)*(2*(sqrt(1+k)+sqrt(1-k))+sqrt(1+2*k)+sqrt(1-2*k))-3,k,0,6).removeO()+Rational(3,4)*k**2", "vale": "-Rational(45,64)*k**4", "ipotesi": {"e": "positive", "r": "positive", "m": "positive", "w": "positive", "hb": "positive", "k": "positive"}, "dove": "12", "appare": "ordine $\\kappa^{4}$"},
+ {"tipo": "numero", "espr": "2**(Rational(1,3))", "vale": "1.26", "dove": "12", "appare": "r=2^{1/3}r_{0}\\approx1{,}26\\,r_{0}"},
+ {"tipo": "numero", "espr": "100*((Rational(1,2)*(2*(sqrt(1+Rational(1,8))+sqrt(1-Rational(1,8)))+sqrt(1+Rational(1,4))+sqrt(1-Rational(1,4)))-3)/(-Rational(3,4)*Rational(1,64))-1)", "vale": "1.5", "dove": "12", "appare": "$1{,}5\\%$"},
+ {"tipo": "numero", "espr": "100*((Rational(1,2)*(2*(sqrt(1+1.6**-3)+sqrt(1-1.6**-3))+sqrt(1+2*1.6**-3)+sqrt(1-2*1.6**-3))-3)/(-0.75*1.6**-6)-1)", "vale": "6", "dove": "12", "appare": "del $6\\%$"},
+ {"tipo": "simbolico", "espr": "V dipolo-dipolo = (d1.d2 - 3(d1.n)(d2.n))/r^3, e nel modello (e^2/r^3)(x1x2+y1y2-2z1z2)", "perche": "e' l'espressione classica dell'interazione fra due dipoli (Landau 89,1), una definizione dell'operatore di perturbazione; il caso del modello si ottiene sostituendo d=-e r con n lungo z", "dove": "12", "appare": "V=\\frac{e^{2}}{r^{3}}\\big(x_{1}x_{2}+y_{1}y_{2}-2z_{1}z_{2}\\big)"},
+ {"tipo": "uguale", "sinistra": "solve(expand((Matrix([[e0,0,0],[0,e1,0],[0,0,e2]])+l*Matrix([[v00,v01,v02],[v01,v11,v12],[v02,v12,v22]])-(e0+l*v00+l**2*a2)*eye(3)).det()).coeff(l,2),a2)[0]-(v01*v01/(e0-e1)+v02*v02/(e0-e2))", "vale": "0", "ipotesi": {"e0": "real", "e1": "real", "e2": "real", "v00": "real", "v01": "real", "v02": "real", "v11": "real", "v12": "real", "v22": "real", "l": "real", "a1": "real", "a2": "real", "a3": "real"}, "dove": "13", "appare": "E^{(r)}=\\langle n|V|\\Psi^{(r-1)}\\rangle"},
+ {"tipo": "numero", "espr": "(1.09-(0.5+sqrt(0.34)))/((0.5+sqrt(0.34))-1.0819)", "vale": "6", "dove": "01", "appare": "circa sei volte più piccolo", "nota": "rapporto fra l'errore del secondo e quello del quarto ordine, in modulo"},
+ {"tipo": "uguale", "sinistra": "4*Rational(3,10)**2", "vale": "Rational(36,100)", "dove": "01", "appare": "4u^{2}=0{,}36"}
 ]
 CONTROLLO*/
 
@@ -2446,10 +585,11 @@ CONTROLLO*/
   <p><b>Il primo blocco costruisce il metodo.</b> La tappa 01 risolve esattamente un sistema a due livelli e ne sviluppa gli autovalori in serie: è lì che si vede da dove viene il criterio «elemento di matrice piccolo rispetto alla distanza fra i livelli», e che la serie ha un raggio di convergenza finito, fissato da singolarità nel piano complesso di $\lambda$. La 02 costruisce la serie per una hamiltoniana qualunque, ordine per ordine, con le notazioni di Ballentine, di Sakurai, di Landau e — per la voce di chi l&rsquo;ha fondata — di Dirac. La 03 mostra che il primo ordine è un valor medio, per due vie diverse, e lo verifica dove si sa il risultato esatto.</p>
   <p><b>Il secondo blocco è il mestiere.</b> La 04 applica il primo ordine a due esercizi d&rsquo;esame veri. La 05 calcola la correzione allo stato, la sua norma, e la probabilità che il sistema perturbato «resti» nello stato imperturbato. La 06 è il secondo ordine: la formula, il segno sul fondamentale, la repulsione dei livelli e il teorema di non incrocio. La 07 mette la serie davanti a due problemi che si sanno risolvere esattamente e la confronta termine a termine. La 08 è l&rsquo;oscillatore anarmonico di Landau, il primo problema in cui due ordini diversi contribuiscono alla stessa potenza del parametro.</p>
   <p><b>Il terzo blocco è dove la serie si ferma, e che cosa succede nei sistemi veri.</b> La 09 raccoglie i criteri di validità — quello a posteriori di Picasso, quello di Landau, il raggio di convergenza di Sakurai — e mostra un caso in cui la serie non esiste affatto; poi i livelli quasi degeneri, e la serie di Brillouin-Wigner che li tratta meglio. La 10 è l&rsquo;effetto Stark quadratico e la polarizzabilità dell&rsquo;idrogeno, stimata dall&rsquo;alto e poi calcolata esattamente col metodo di Dalgarno e Lewis. La 11 è il livello fondamentale dell&rsquo;elio, il caso in cui la perturbazione non è piccola e il primo ordine sbaglia di quattro elettronvolt. La 12 sono le forze di van der Waals, un effetto che esiste <i>solo</i> al secondo ordine. La 13 tira il bilancio, con le divergenze fra le fonti.</p>
-  <p><b>Che cosa questo movimento non fa.</b> Non tratta il caso degenere se non nel punto in cui la serie non degenere si rompe: la <span class="str" data-str="diagonalizzazione">diagonalizzazione</span> nel sottospazio degenere è un problema a sé. Non tratta le perturbazioni dipendenti dal tempo né il metodo variazionale, che il programma del corso esclude esplicitamente. E non calcola la serie oltre il terzo ordine: Dirac ricorda che <i>«delle formule ricorrenti del tutto generali, che danno le correzioni dell&rsquo;$n$-esimo ordine in funzione di quelle di ordine inferiore, sono state ricavate da Born, Heisenberg e Jordan»</i>, e la tappa 02 dà la formula da cui ognuna si ricava.</p>`}
+  <p><b>Che cosa questo movimento non fa.</b> Non tratta il caso degenere se non nel punto in cui la serie non degenere si rompe: la <span class="str" data-str="diagonalizzazione">diagonalizzazione</span> nel sottospazio degenere è un problema a sé. Non tratta le perturbazioni dipendenti dal tempo né il metodo variazionale, che il programma del corso esclude esplicitamente. E non calcola la serie oltre il terzo ordine: Dirac ricorda che <i>«delle formule ricorrenti del tutto generali, che danno le correzioni dell&rsquo;$n$-esimo ordine in funzione di quelle di ordine inferiore, sono state ricavate da Born, Heisenberg e Jordan»</i>, e la tappa 02 dà la formula da cui ognuna si ricava.</p>
+  <p><b>Che cosa prende come dato.</b> Le tappe 09-12 lavorano su atomi, che il corso costruisce più avanti, e ne usano tre risultati dichiarati come tali: i livelli e il fondamentale dell&rsquo;atomo di idrogeno, $E_{n}=-e^{2}/2a_{0}n^{2}$ e $\psi_{100}=e^{-r/a_{0}}/\sqrt{\pi a_{0}^{3}}$; la classificazione degli stati in $s$, $p$, … secondo l&rsquo;autovalore di $L^{2}$, che viene dal movimento sul momento angolare; e, per l&rsquo;elio, il fatto che due elettroni possano stare nello stesso orbitale soltanto con gli spin opposti. Il resto si ricava qui.</p>`}
 ]},
 /* ---------------- 01 · IL PROBLEMA A DUE LIVELLI ---------------- */
-{ num:'01', title:'Un problema a due livelli risolto esattamente: dove nasce la serie e dove muore', meta:'la matrice due per due e la sua equazione secolare · lo sviluppo della radice e il criterio di Picasso · il raggio di convergenza fissato da punti fuori dall asse reale · la serie che diverge mentre la funzione resta liscia',
+{ num:'01', title:'Un problema a due livelli risolto esattamente: dove nasce la serie e dove muore', meta:'la matrice due per due e la sua equazione secolare · lo sviluppo della radice e il criterio di Picasso · il raggio di convergenza fissato da punti fuori dall’asse reale · la serie che diverge mentre la funzione resta liscia',
   blocchi:[
   {t:'prosa', title:'Perché cominciare da un caso che non ha bisogno del metodo', tag:'architettura', html:R`
   <p>Picasso, Sakurai e Ballentine fanno tutti e tre la stessa scelta prima di costruire il formalismo: prendono un sistema con due soli stati, dove gli autovalori si trovano risolvendo un&rsquo;equazione di secondo grado, e guardano che cosa succede sviluppandoli in serie. Picasso lo dichiara «il caso semplice (e fittizio)» e lo usa per una trattazione che chiama euristica; Sakurai lo usa per far vedere che lo sviluppo in $\lambda$ <i>«might indeed be valid»</i>, e subito dopo per mostrare quando non lo è. La ragione è che qui si può confrontare la serie con la risposta esatta, termine per termine, e quindi vedere <b>da dove viene</b> la condizione di piccolezza invece di doverla credere.</p>
@@ -2471,7 +611,7 @@ CONTROLLO*/
    $$|H'_{12}|\ll|E_{1}^{0}-E_{2}^{0}|,$$
    <p><i>«cioè gli elementi di matrice non diagonali sono trascurabili se, in modulo, sono piccoli rispetto alla differenza delle energie imperturbate degli stati cui si riferiscono»</i>. Aggiunge un&rsquo;osservazione che chiarisce perché non si poteva confrontare $V$ con nient&rsquo;altro: <i>«essendo le energie sempre definite a meno di una costante additiva, l&rsquo;unica cosa con cui ha senso fare il confronto sono proprio le distanze fra i livelli energetici»</i>.</p>`},
    {label:'Un numero, per vedere quanto converge', body:R`
-   <p>Con $\Delta=1$ e $\lambda|V|=0{,}3$ — un elemento di matrice che è il trenta per cento della distanza fra i livelli, quindi non «molto» più piccolo — il valore esatto è $E_{+}-E_{2}=0{,}5+\sqrt{0{,}25+0{,}09}\approx1{,}0831$. Il secondo ordine dà $1+0{,}09=1{,}09$, con un errore dello $0{,}6\%$; aggiungendo il quarto ordine si scende a $1{,}09-0{,}0081=1{,}0819$, e l&rsquo;errore cambia segno e si dimezza. La serie converge, ma lentamente, e con segni alterni: è il comportamento di una serie che sta vicino al bordo del suo cerchio di convergenza.</p>`}
+   <p>Con $\Delta=1$ e $\lambda|V|=0{,}3$ — un elemento di matrice che è il trenta per cento della distanza fra i livelli, quindi non «molto» più piccolo — il valore esatto è $E_{+}-E_{2}=0{,}5+\sqrt{0{,}25+0{,}09}\approx1{,}0831$. Il secondo ordine dà $1+0{,}09=1{,}09$, con un errore dello $0{,}6\%$; aggiungendo il quarto ordine si scende a $1{,}09-0{,}0081=1{,}0819$, e l&rsquo;errore cambia segno e diventa circa sei volte più piccolo. La serie converge, con segni alterni, e ogni ordine guadagna all&rsquo;incirca il fattore $4u^{2}=0{,}36$, con $u=\lambda|V|/\Delta=0{,}3$: non lontano dal bordo del cerchio di convergenza, che sta a $u=\tfrac12$.</p>`}
   ]},
   {t:'prosa', title:'Il raggio di convergenza, e perché sta fuori dall’asse reale', tag:'teorema', html:R`
   <p>Sakurai fa la domanda che i manuali più elementari saltano: per quali $\lambda$ la serie converge? Si considera $E_{+}$ come funzione del parametro <i>complesso</i> $\lambda$. La radice quadrata è analitica ovunque tranne dove il suo argomento si annulla, cioè nei punti di diramazione</p>
@@ -2484,12 +624,12 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[-0.9,0.9], yr:[0.8,1.8], height:300, ticks:true,
      title:'E+ esatto e somme parziali della serie in u = lambda|V|/Delta',
      curves:[{f:'0.5+0.5*Math.sqrt(1+4*x*x)', col:'#5aa9ff', width:2.6, label:'esatto'},
-             {f:'1+x*x', col:'#ffb86b', width:1.6, label:'2o ordine'},
-             {f:'1+x*x-Math.pow(x,4)', col:'#6bdc9b', width:1.6, label:'4o ordine'},
-             {f:'1+x*x-Math.pow(x,4)+2*Math.pow(x,6)', col:'#ff6b9d', width:1.6, label:'6o ordine'},
-             {f:'1+x*x-Math.pow(x,4)+2*Math.pow(x,6)-5*Math.pow(x,8)', col:'#c49bff', width:1.6, label:'8o ordine'},
+             {f:'1+x*x', col:'#ffb86b', width:1.6, label:'2° ordine'},
+             {f:'1+x*x-Math.pow(x,4)', col:'#6bdc9b', width:1.6, label:'4° ordine'},
+             {f:'1+x*x-Math.pow(x,4)+2*Math.pow(x,6)', col:'#ff6b9d', width:1.6, label:'6° ordine'},
+             {f:'1+x*x-Math.pow(x,4)+2*Math.pow(x,6)-5*Math.pow(x,8)', col:'#c49bff', width:1.6, label:'8° ordine'},
              ],
-     xlabel:'u', ylabel:'(E+ - E2)/Delta'}],
+     xlabel:'u', ylabel:'(E₊ − E₂)/Δ'}],
    leggi:R`<p><b>Che cosa guardare.</b> Dentro $|u|\lt \tfrac12$ le somme parziali si stringono attorno alla curva blu, e più ordini si tengono più l&rsquo;accordo si allarga. Fuori, succede il contrario: l&rsquo;ottavo ordine si stacca dalla curva <i>prima</i> del sesto, e il sesto prima del quarto. I coefficienti della serie, $1,-1,2,-5,14,\dots$, crescono abbastanza in fretta da vincere le potenze di $u$ appena $4u^{2}\gt 1$.</p>
    <p><b>Che cosa impararne.</b> La curva blu non ha nessun difetto a $u=\tfrac12$: chi guardasse solo gli autovalori esatti non saprebbe dove la serie smette di funzionare. La divergenza è una proprietà della <i>serie</i>, non della fisica. In pratica non si sommano infiniti ordini: se ne tengono uno o due, e si chiede che il termine trascurato sia piccolo. Quella richiesta è sensata anche oltre il raggio di convergenza, finché $u$ resta piccolo, ed è il motivo per cui il criterio che si usa davvero è quello di Picasso e non quello di Sakurai.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
@@ -2554,7 +694,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 03 · IL PRIMO ORDINE E' UN VALOR MEDIO ---------------- */
-{ num:'03', title:'Il primo ordine è un valor medio, e lo è per due ragioni diverse', meta:'la lettura di Dirac e l analogia classica dei moti periodici · la dimostrazione di Picasso per derivazione rispetto al parametro · l identità esatta che la contiene · il controllo sull oscillatore con la molla cambiata',
+{ num:'03', title:'Il primo ordine è un valor medio, e lo è per due ragioni diverse', meta:'la lettura di Dirac e l’analogia classica dei moti periodici · la dimostrazione di Picasso per derivazione rispetto al parametro · l’identità esatta che la contiene · il controllo sull’oscillatore con la molla cambiata',
   blocchi:[
   {t:'prosa', title:'Che cosa dice la formula, nella lettura di Dirac', tag:'architettura', html:R`
   <p>Il risultato della tappa precedente, $E_{n}^{(1)}=\langle n|V|n\rangle$, è la formula più usata di tutta la teoria delle perturbazioni: è il conto che quasi ogni esercizio d&rsquo;esame chiede. Dirac la legge in parole, e la lettura vale più della formula: <i>«la variazione dell&rsquo;energia è uguale, in approssimazione del primo ordine, al corrispondente elemento diagonale dell&rsquo;energia di perturbazione nella rappresentazione di Heisenberg per il sistema imperturbato, cioè al valor medio dell&rsquo;energia di perturbazione per lo stato imperturbato corrispondente»</i>. «Rappresentazione di Heisenberg» qui vuol dire, nel linguaggio di Dirac, la rappresentazione in cui la hamiltoniana imperturbata è diagonale: la base $|n\rangle$.</p>
@@ -2596,9 +736,9 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[-0.9,2.5], yr:[0.1,1.2], height:280, ticks:true,
      title:'E0/(hbar omega) in funzione di epsilon',
      curves:[{f:'0.5*Math.sqrt(1+x)', col:'#5aa9ff', width:2.6, label:'esatto'},
-             {f:'0.5*(1+x/2)', col:'#ffb86b', width:1.8, label:'1o ordine (tangente)'},
-             {f:'0.5*(1+x/2-x*x/8)', col:'#6bdc9b', width:1.8, label:'2o ordine'}],
-     xlabel:'epsilon', ylabel:'E0 / hbar omega'}],
+             {f:'0.5*(1+x/2)', col:'#ffb86b', width:1.8, label:'1° ordine (tangente)'},
+             {f:'0.5*(1+x/2-x*x/8)', col:'#6bdc9b', width:1.8, label:'2° ordine'}],
+     xlabel:'ε', ylabel:'E₀ / ħω'}],
    leggi:R`<p><b>Che cosa guardare.</b> La retta arancione tocca la curva blu in $\varepsilon=0$ con la stessa pendenza: il primo ordine <i>è</i> la tangente. La parabola verde segue la curva più a lungo, ma per $\varepsilon$ dell&rsquo;ordine di uno si stacca anche lei. Verso $\varepsilon=-1$ la molla si annulla, la curva esatta scende a zero con tangente verticale, e nessun polinomio la segue.</p>
    <p><b>Che cosa impararne.</b> La curva esatta sta <i>sotto</i> la tangente per ogni $\varepsilon$: la correzione del secondo ordine è negativa. È il caso particolare di una regola generale, che la tappa 06 dimostra, sul segno del secondo ordine per lo stato fondamentale. Il punto $\varepsilon=-1$ è una singolarità della radice, e fissa il raggio di convergenza di questa serie: converge per $|\varepsilon|\lt 1$, lo stesso meccanismo della tappa 01.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
@@ -2609,10 +749,10 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 04 · IL PRIMO ORDINE AL LAVORO ---------------- */
-{ num:'04', title:'Il primo ordine al lavoro: tre esercizi d esame', meta:'la buca infinita con un gradino centrale, compito del 30 giugno 2021 · la trappola delle coordinate, compito del 17 luglio 2019 · l oscillatore deformato, compito del 14 luglio 2021 · come si controlla che il primo ordine basti',
+{ num:'04', title:'Il primo ordine al lavoro: tre esercizi d’esame', meta:'la buca infinita con un gradino centrale, compito del 30 giugno 2021 · la trappola delle coordinate, compito del 17 luglio 2019 · l’oscillatore deformato, compito del 14 luglio 2021 · come si controlla che il primo ordine basti',
   blocchi:[
   {t:'prosa', title:'Che cosa chiede lo scritto, misurato', tag:'architettura', html:R`
-  <p>Sui cinquantuno file di compiti del corso misurati per questo movimento, l&rsquo;espressione «primo ordine» compare in ventuno; «secondo ordine» in nessuno. La consegna tipica è «si calcolino al primo ordine in teoria delle perturbazioni le correzioni agli autovalori», spesso seguita da «si confronti con il risultato esatto». Il conto, in sé, è un integrale: il valor medio della perturbazione sullo stato imperturbato. Quello che lo scritto valuta davvero è altro: scegliere le autofunzioni giuste, accorgersi delle simmetrie che annullano un integrale, e dire perché il primo ordine basta. I tre esercizi di questa tappa sono scelti per esercitare queste tre cose.</p>`},
+  <p>Nei cinquantuno compiti d&rsquo;esame del corso l&rsquo;espressione «primo ordine» compare in ventuno; «secondo ordine» in nessuno. La consegna tipica è «si calcolino al primo ordine in teoria delle perturbazioni le correzioni agli autovalori», spesso seguita da «si confronti con il risultato esatto». Il conto, in sé, è un integrale: il valor medio della perturbazione sullo stato imperturbato. Quello che lo scritto valuta davvero è altro: scegliere le autofunzioni giuste, accorgersi delle simmetrie che annullano un integrale, e dire perché il primo ordine basta. I tre esercizi di questa tappa sono scelti per esercitare queste tre cose.</p>`},
   {t:'reveal', title:'Esercizio 1: la buca infinita con un gradino nel mezzo', tag:'esame', steps:[
    {label:'Il testo, e le autofunzioni da usare', body:R`
    <p>Il compito del 30 giugno 2021 mette una particella in una buca infinita nel segmento $|x|\le L/2$ e aggiunge la perturbazione $V(x)=V_{0}$ per $|x|\le L/4$, zero altrove: un gradino che copre la metà centrale della buca. Si chiedono le correzioni a tutti gli autovalori al primo ordine e la correzione allo stato fondamentale. Quest&rsquo;ultima è il tema della tappa 05.</p>
@@ -2643,7 +783,7 @@ CONTROLLO*/
              {f:'2*Math.pow(Math.sin(2*Math.PI*x),2)', col:'#ffb86b', width:2.0, label:'n=2'},
              {f:'2*Math.pow(Math.cos(3*Math.PI*x),2)', col:'#6bdc9b', width:2.0, label:'n=3'},
              {f:'Math.abs(x)<=0.25?2.2:0', col:'#6f7a90', width:1.4, label:'gradino'}],
-     xlabel:'x / L', ylabel:'densita'}],
+     xlabel:'x / L', ylabel:'densità'}],
    leggi:R`<p><b>Che cosa guardare.</b> L&rsquo;area sotto ciascuna curva dentro la regione grigia è la correzione divisa per $V_{0}$. La curva blu ha il massimo al centro e vi accumula l&rsquo;$82\%$ della probabilità; quella verde ha due nodi in $x=\pm L/6$, dentro il gradino, e ne mette dentro solo il $39\%$; quella arancione è simmetrica fra dentro e fuori e dà esattamente metà.</p>
    <p><b>Che cosa impararne.</b> Il primo ordine non richiede di risolvere niente: richiede di sapere <i>dove sta</i> la particella nello stato imperturbato. Un orale chiede spesso di indovinare il segno o l&rsquo;ordinamento delle correzioni prima di fare il conto, e la figura è la risposta: lo stato più spostato è quello più concentrato dove la perturbazione agisce.</p>`},
   {t:'reveal', title:'Esercizio 2: la stessa buca, una perturbazione che sembra facile', tag:'esame', steps:[
@@ -2678,7 +818,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 05 · LA CORREZIONE ALLO STATO ---------------- */
-{ num:'05', title:'La correzione allo stato, la sua norma, e la probabilità di restare dove si era', meta:'la perturbazione mescola gli stati imperturbati · la funzione d onda del gradino centrale corretta al primo ordine · la regola di selezione della parità · il fattore di rinormalizzazione di Sakurai e il suo significato · il controllo su due casi esatti',
+{ num:'05', title:'La correzione allo stato, la sua norma, e la probabilità di restare dove si era', meta:'la perturbazione mescola gli stati imperturbati · la funzione d’onda del gradino centrale corretta al primo ordine · la regola di selezione della parità · il fattore di rinormalizzazione di Sakurai e il suo significato · il controllo su due casi esatti',
   blocchi:[
   {t:'prosa', title:'Che cosa fa la perturbazione allo stato', tag:'architettura', html:R`
   <p>La tappa 02 ha dato i coefficienti della correzione al primo ordine. Rimessi insieme, Ballentine li scrive nella sua (10.68):</p>
@@ -2703,9 +843,9 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[-0.5,0.5], yr:[-0.05,1.6], height:280, ticks:true,
      title:'psi_1 imperturbata (blu) e corretta al primo ordine (arancio)',
      curves:[{f:'Math.sqrt(2)*Math.cos(Math.PI*x)', col:'#5aa9ff', width:2.4, label:'imperturbata'},
-             {f:'Math.sqrt(2)*(Math.cos(Math.PI*x)-3*0.0397887*Math.cos(3*Math.PI*x)+3*0.0044210*Math.cos(5*Math.PI*x)+3*0.0022105*Math.cos(7*Math.PI*x))', col:'#ffb86b', width:2.4, label:'corretta, V0 = 3 eps1'},
+             {f:'Math.sqrt(2)*(Math.cos(Math.PI*x)-3*0.0397887*Math.cos(3*Math.PI*x)+3*0.0044210*Math.cos(5*Math.PI*x)+3*0.0022105*Math.cos(7*Math.PI*x))', col:'#ffb86b', width:2.4, label:'corretta, V₀ = 3ε₁'},
              {f:'Math.abs(x)<=0.25?1.5:0', col:'#6f7a90', width:1.4, label:'gradino'}],
-     xlabel:'x / L', ylabel:'psi'}],
+     xlabel:'x / L', ylabel:'ψ'}],
    leggi:R`<p><b>Che cosa guardare.</b> La curva arancione è più bassa al centro e più alta ai fianchi della curva blu: la probabilità si è spostata dalla regione del gradino verso le regioni dove il potenziale è nullo. La differenza è piccola, circa il $10\%$ al centro, pur con un $V_{0}$ pari a tre volte l&rsquo;energia di punto zero della buca.</p>
    <p><b>Che cosa impararne.</b> La correzione allo stato è controllata dal rapporto $V_{0}/8\pi\varepsilon_{1}$, molto più piccolo di $V_{0}/\varepsilon_{1}$. Il fattore $8$ è la distanza fra i livelli che la parità lascia collegare, il fattore $\pi$ viene dall&rsquo;elemento di matrice. Un criterio di validità scritto come «$V_{0}$ piccolo rispetto a $\varepsilon_{1}$» sarebbe troppo prudente: il criterio corretto confronta elementi di matrice con differenze di energia, ed è quello che la serie ha costruito.</p>`},
   {t:'reveal', title:'La norma dello stato corretto, e che cosa significa', tag:'teorema', steps:[
@@ -2732,7 +872,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 06 · IL SECONDO ORDINE ---------------- */
-{ num:'06', title:'Il secondo ordine: il segno sul fondamentale, i livelli che si respingono, e quelli che non si incrociano', meta:'la formula e il cambio di segno di Picasso · perché sul fondamentale è sempre negativo · la repulsione a coppie · il teorema di non incrocio di Wigner e von Neumann · l oscillatore deformato rifatto al secondo ordine',
+{ num:'06', title:'Il secondo ordine: il segno sul fondamentale, i livelli che si respingono, e quelli che non si incrociano', meta:'la formula e il cambio di segno di Picasso · perché sul fondamentale è sempre negativo · la repulsione a coppie · il teorema di non incrocio di Wigner e von Neumann · l’oscillatore deformato rifatto al secondo ordine',
   blocchi:[
   {t:'prosa', title:'La formula, scritta come la scrive Picasso', tag:'architettura', html:R`
   <p>La tappa 02 ha dato il secondo ordine come conseguenza della formula generale
@@ -2758,10 +898,10 @@ CONTROLLO*/
    intro:R`<p>Due livelli imperturbati che si incrociano linearmente in un parametro esterno $s$, $E_{1}^{0}=s$ e $E_{2}^{0}=-s$, accoppiati da un elemento di matrice costante $V=0{,}3$. In grigio i livelli imperturbati, in blu e arancione gli autovalori esatti $\pm\sqrt{s^{2}+V^{2}}$.</p>`,
    plots:[{kind:'func2d', xr:[-1.5,1.5], yr:[-1.6,1.6], height:290, ticks:true,
      title:'incrocio evitato: autovalori esatti contro livelli imperturbati',
-     curves:[{f:'x', col:'#6f7a90', width:1.2, label:'E1 imperturbato'},
-             {f:'-x', col:'#6f7a90', width:1.2, label:'E2 imperturbato'},
-             {f:'Math.sqrt(x*x+0.09)', col:'#5aa9ff', width:2.6, label:'E+ esatto'},
-             {f:'-Math.sqrt(x*x+0.09)', col:'#ffb86b', width:2.6, label:'E- esatto'}],
+     curves:[{f:'x', col:'#6f7a90', width:1.2, label:'E₁ imperturbato'},
+             {f:'-x', col:'#6f7a90', width:1.2, label:'E₂ imperturbato'},
+             {f:'Math.sqrt(x*x+0.09)', col:'#5aa9ff', width:2.6, label:'E₊ esatto'},
+             {f:'-Math.sqrt(x*x+0.09)', col:'#ffb86b', width:2.6, label:'E₋ esatto'}],
      xlabel:'s', ylabel:'E'}],
    leggi:R`<p><b>Che cosa guardare.</b> Lontano da $s=0$ gli autovalori esatti seguono le rette imperturbate, e la differenza è quella del secondo ordine: $\sqrt{s^{2}+V^{2}}\simeq|s|+V^{2}/2|s|$, lo spostamento verso l&rsquo;esterno della formula di Picasso. Vicino a $s=0$ le rette si incrociano, gli autovalori no: restano separati da $2V=0{,}6$. Chi segue un livello lungo la curva blu passa con continuità da «essere» $E_{2}^{0}$ a sinistra a «essere» $E_{1}^{0}$ a destra: gli stati si scambiano il carattere.</p>
    <p><b>Che cosa impararne.</b> Nella regione $|s|\lesssim V$ la teoria non degenere è inutilizzabile: il denominatore $2|s|$ va a zero e la correzione diverge, mentre l&rsquo;autovalore esatto è finito. È la situazione che Picasso chiama dei livelli quasi degeneri, e che la tappa 09 tratta. Fuori da quella regione la serie funziona, e la figura dice quanto è largo il «fuori»: qualche volta $V$.</p>`},
@@ -2775,17 +915,17 @@ CONTROLLO*/
    {label:'La somma', body:R`
    <p>La formula del secondo ordine, moltiplicata per $\epsilon^{2}$, dà</p>
    $$E^{(2)}=\epsilon^{2}\frac{2\cdot\tfrac{2}{16}\hbar^{2}\omega^{2}}{-2\hbar\omega}=-\frac{\epsilon^{2}}{8}\hbar\omega,$$
-   <p>esattamente il coefficiente dello sviluppo della soluzione esatta. I segni opposti dei due elementi di matrice non contano, perché entrano al quadrato: lungo $x$ la molla si irrigidisce e lungo $y$ si ammorbidisce, ma entrambe le deformazioni abbassano l&rsquo;energia al secondo ordine. È la convessità della radice, $\sqrt{1+\epsilon}+\sqrt{1-\epsilon}\lt2$, letta come un teorema sul segno.</p>`}
+   <p>esattamente il coefficiente dello sviluppo della soluzione esatta. I segni opposti dei due elementi di matrice non contano, perché entrano al quadrato: lungo $x$ la molla si irrigidisce e lungo $y$ si ammorbidisce, ma entrambe le deformazioni abbassano l&rsquo;energia al secondo ordine. È la concavità della radice, $\sqrt{1+\epsilon}+\sqrt{1-\epsilon}\lt2$, letta come un teorema sul segno.</p>`}
   ]},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Il secondo ordine sul livello più alto di un sistema con un numero finito di stati ha un segno definito?`,
     a:R`Sì, positivo: tutti gli altri stati stanno sotto, ogni contributo è positivo, e il livello più alto viene spinto ancora più su. È il simmetrico dell&rsquo;argomento per il fondamentale, e vale solo se lo spettro è limitato superiormente, il che in meccanica quantistica accade solo con un numero finito di stati, come per lo spin. Per un oscillatore o un atomo non esiste un livello più alto, e solo l&rsquo;argomento sul fondamentale resta valido.`},
-   {q:R`Due livelli dell&rsquo;idrogeno con $m$ diverso possono incrociarsi al variare di un campo magnetico lungo $z$? E due con lo stesso $m$?`,
+   {q:R`Due livelli di un atomo con $m$ diverso possono incrociarsi al variare di un campo magnetico lungo $z$? E due con lo stesso $m$?`,
     a:R`Con $m$ diverso sì: la hamiltoniana commuta con $L_{z}$ per ogni valore del campo, quindi gli elementi di matrice fra stati con $m$ diverso sono nulli e l&rsquo;incrocio richiede una sola condizione. Picasso lo mostra nella sua figura 16.4, dove la linea con $m=-3/2$ incrocia linee con $m=\pm1/2$. Con lo stesso $m$ no, salvo coincidenze: le linee con lo stesso $m$ si avvicinano e si respingono. È il criterio con cui si legge qualunque diagramma di livelli in funzione di un parametro.`}
   ]}
 ]},
 /* ---------------- 07 · DUE PROBLEMI ESATTI COME BANCO DI PROVA ---------------- */
-{ num:'07', title:'Due problemi esatti come banco di prova della serie', meta:'l oscillatore con una forza costante, esatto al secondo ordine · lo stato fondamentale che trasla, e il coefficiente che lo riproduce · l oscillatore con la molla cambiata, ordine per ordine fino al terzo',
+{ num:'07', title:'Due problemi esatti come banco di prova della serie', meta:'l’oscillatore con una forza costante, esatto al secondo ordine · lo stato fondamentale che trasla, e il coefficiente che lo riproduce · l’oscillatore con la molla cambiata, ordine per ordine fino al terzo',
   blocchi:[
   {t:'prosa', title:'Perché risolvere con le perturbazioni un problema che si sa risolvere', tag:'architettura', html:R`
   <p>Ballentine e Sakurai fanno la stessa scelta, e la dichiarano quasi con le stesse parole. Ballentine, prima del suo primo esempio: <i>«This problem can be solved exactly [...] Solving this problem by perturbation theory will only serve to illustrate the technique»</i>. Sakurai, come si è visto alla tappa 03, chiama il suo <i>«the silliest problem in the world to which to apply perturbation theory»</i>. Il valore di un problema esatto è che permette di controllare ogni coefficiente della serie, non solo il primo, e di vedere che cosa la serie riproduce oltre all&rsquo;energia: lo stato. È il controllo che in un problema vero non si può fare, e che rende credibili i conti fatti dopo.</p>`},
@@ -2811,7 +951,7 @@ CONTROLLO*/
      curves:[{f:'Math.pow(Math.PI,-0.25)*Math.exp(-x*x/2)', col:'#6f7a90', width:1.4, label:'imperturbata'},
              {f:'Math.pow(Math.PI,-0.25)*Math.exp(-(x+0.4)*(x+0.4)/2)', col:'#5aa9ff', width:2.6, label:'esatta, traslata'},
              {f:'Math.pow(Math.PI,-0.25)*Math.exp(-x*x/2)*(1-0.4*x)', col:'#ffb86b', width:2.0, label:'primo ordine'}],
-     xlabel:'x', ylabel:'psi'}],
+     xlabel:'x', ylabel:'ψ'}],
    leggi:R`<p><b>Che cosa guardare.</b> Vicino al massimo la curva arancione segue bene quella blu: il massimo si sposta verso sinistra della quantità giusta. Sulla coda destra, per $x\gt1/b=2{,}5$, il fattore $1-bx$ diventa negativo e la curva arancione scende sotto zero, cosa che la gaussiana esatta non fa mai. La correzione al primo ordine non conserva la positività, perché è un troncamento di una serie, non una funzione d&rsquo;onda di un problema vero.</p>
    <p><b>Che cosa impararne.</b> Il criterio della tappa 02 chiedeva $|c_{1}|\ll1$, cioè $b\ll\sqrt{2\hbar M\omega^{3}}$: la traslazione deve essere piccola rispetto alla larghezza della gaussiana. Con $b=0{,}4$ in queste unità la traslazione è il $40\%$ della larghezza, e l&rsquo;approssimazione è già visibilmente imperfetta sulle code, dove pesa poco nelle medie.</p>`},
   {t:'reveal', title:'L’oscillatore con la molla cambiata, fino al terzo ordine', tag:'esempio', steps:[
@@ -2833,7 +973,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 08 · L'OSCILLATORE ANARMONICO ---------------- */
-{ num:'08', title:'L oscillatore anarmonico: due ordini diversi che contano allo stesso modo', meta:'il problema 3 del paragrafo 38 di Landau · gli elementi di matrice di x al cubo e alla quarta · perché il secondo ordine del termine cubico pesa quanto il primo del quartico · i livelli che si infittiscono · che cosa succede quando il potenziale non è limitato',
+{ num:'08', title:'L’oscillatore anarmonico: due ordini diversi che contano allo stesso modo', meta:'il problema 3 del paragrafo 38 di Landau · gli elementi di matrice di x al cubo e alla quarta · perché il secondo ordine del termine cubico pesa quanto il primo del quartico · i livelli che si infittiscono · che cosa succede quando il potenziale non è limitato',
   blocchi:[
   {t:'prosa', title:'Il problema, e la domanda che pone sugli ordini', tag:'architettura', html:R`
   <p>Il problema 3 del paragrafo 38 di Landau chiede di <i>«determinare i livelli energetici di un oscillatore anarmonico lineare»</i>, con hamiltoniana</p>
@@ -2865,11 +1005,11 @@ CONTROLLO*/
      title:'V(x) anarmonico e livelli E0...E4 al secondo ordine',
      curves:[{f:'0.5*x*x-0.1*x*x*x+0.02*x*x*x*x', col:'#5aa9ff', width:2.6, label:'V anarmonico'},
              {f:'0.5*x*x', col:'#6f7a90', width:1.2, label:'parabola'},
-             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=0.50125?0.50125:NaN', col:'#ffb86b', width:2, label:'E0 = 0.501'},
-             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=1.48625?1.48625:NaN', col:'#ffb86b', width:2, label:'E1 = 1.486'},
-             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=2.45625?2.45625:NaN', col:'#ffb86b', width:2, label:'E2 = 2.456'},
-             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=3.41125?3.41125:NaN', col:'#ffb86b', width:2, label:'E3 = 3.411'},
-             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=4.35125?4.35125:NaN', col:'#ffb86b', width:2, label:'E4 = 4.351'}],
+             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=0.50125?0.50125:NaN', col:'#ffb86b', width:2, label:'E₀ = 0,501'},
+             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=1.48625?1.48625:NaN', col:'#ffb86b', width:2, label:'E₁ = 1,486'},
+             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=2.45625?2.45625:NaN', col:'#ffb86b', width:2, label:'E₂ = 2,456'},
+             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=3.41125?3.41125:NaN', col:'#ffb86b', width:2, label:'E₃ = 3,411'},
+             {f:'(0.5*x*x-0.1*x*x*x+0.02*x*x*x*x)<=4.35125?4.35125:NaN', col:'#ffb86b', width:2, label:'E₄ = 4,351'}],
      xlabel:'x', ylabel:'E'}],
    leggi:R`<p><b>Che cosa guardare.</b> Il potenziale blu è più largo della parabola a destra e più stretto a sinistra: il termine cubico negativo lo apre dal lato delle $x$ positive. Le distanze fra i livelli arancioni sono $0{,}985$, $0{,}970$, $0{,}955$, $0{,}940$: decrescono di $0{,}015$ a ogni passo, e la formula dice perché, $-\tfrac{15}{2}\alpha^{2}+3\beta=-0{,}075+0{,}06=-0{,}015$.</p>
    <p><b>Che cosa impararne.</b> I livelli si infittiscono perché il potenziale si allarga salendo. Un potenziale più largo è come una buca più ampia, con livelli più vicini. Con i parametri scelti il termine quartico, positivo, frena l&rsquo;infittimento ma non lo inverte. Il segno della pendenza dice quale dei due termini vince, ed è la prima cosa che si legge in uno spettro vibrazionale.</p>`},
@@ -2884,14 +1024,14 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 09 · DOVE LA SERIE SI FERMA ---------------- */
-{ num:'09', title:'Dove la serie si ferma: i criteri di validità, un caso in cui non esiste, e i livelli quasi degeneri', meta:'i criteri di Picasso, di Landau e di Sakurai messi a confronto · la stima di Picasso per l effetto Stark e il livello oltre cui non vale · la buca debole di Sakurai, dove lo sviluppo non esiste · includere i livelli vicini nella parte risolubile · la serie di Brillouin e Wigner',
+{ num:'09', title:'Dove la serie si ferma: i criteri di validità, un caso in cui non esiste, e i livelli quasi degeneri', meta:'i criteri di Picasso, di Landau e di Sakurai messi a confronto · la stima di Picasso per l’effetto Stark e il livello oltre cui non vale · la buca debole di Sakurai, dove lo sviluppo non esiste · includere i livelli vicini nella parte risolubile · la serie di Brillouin e Wigner',
   blocchi:[
   {t:'prosa', title:'Quattro criteri, e che cosa controlla ciascuno', tag:'architettura', html:R`
   <p>Il movimento ha incontrato finora quattro modi diversi di dire che la perturbazione è «piccola». Conviene metterli in fila, perché non sono equivalenti.</p>
   <p><b>Il criterio sugli elementi di matrice.</b> È la (38,9) di Landau e la (12.11) di Picasso: ogni elemento di matrice fuori diagonale deve essere piccolo rispetto alla differenza di energia fra i due livelli che collega, $|V_{mn}|\ll|\varepsilon_{m}-\varepsilon_{n}|$. Si controlla prima del conto, ed è quello che decide se il metodo si può applicare.</p>
-  <p><b>Il criterio a posteriori.</b> È quello che Picasso raccomanda di usare in pratica (12.4): si fa il conto e poi si guarda. Distingue due casi. Se il primo ordine non è nullo, il secondo ordine deve essere piccolo rispetto al primo. Se il primo ordine è nullo, il secondo deve essere piccolo rispetto a $\delta E_{0}$, <i>«dove $\delta E_{0}$ è la distanza fra il livello imperturbato considerato e quello ad esso più vicino. In ogni caso, grosso modo, la condizione è che gli elementi di matrice di $H'$ siano molto minori di $\delta E_{0}$»</i>. Le due disuguaglianze sono riscritte qui in parole, perché nel testo estratto del libro le formule sono illeggibili.</p>
+  <p><b>Il criterio a posteriori.</b> È quello che Picasso raccomanda di usare in pratica (12.4): si fa il conto e poi si guarda. Distingue due casi. Se il primo ordine non è nullo, il secondo ordine deve essere piccolo rispetto al primo. Se il primo ordine è nullo, il secondo deve essere piccolo rispetto a $\delta E_{0}$, <i>«dove $\delta E_{0}$ è la distanza fra il livello imperturbato considerato e quello ad esso più vicino. In ogni caso, grosso modo, la condizione è che gli elementi di matrice di $H'$ siano molto minori di $\delta E_{0}$»</i>.</p>
   <p><b>Il criterio sullo stato.</b> È quello che la tappa 05 ha ricavato dal fattore di rinormalizzazione di Sakurai: la probabilità di «fuga» $1-Z_{n}$ deve essere piccola, cioè lo stato perturbato deve somigliare a quello da cui prende il nome.</p>
-  <p><b>Il criterio di convergenza.</b> È quello di Sakurai (5.1.17), visto alla tappa 01: la serie converge al valore fisico $\lambda=1$ solo se le singolarità della funzione $E_{n}(\lambda)$ nel piano complesso stanno fuori dal cerchio di raggio uno. È il più severo dei quattro, e il meno usato, perché la tappa 08 ha mostrato che per perturbazioni non limitate la serie non converge mai, e tuttavia i primi termini funzionano.</p>
+  <p><b>Il criterio di convergenza.</b> È quello di Sakurai (5.1.17), visto alla tappa 01: la serie converge al valore fisico $\lambda=1$ solo se le singolarità della funzione $E_{n}(\lambda)$ nel piano complesso stanno fuori dal cerchio di raggio uno. È il più severo dei quattro, e il meno usato, perché la tappa 08 ha mostrato che per una perturbazione come $\beta x^{4}$ la serie non converge per nessun $\beta\neq0$, e tuttavia i primi termini funzionano.</p>
   <p>I primi tre controllano se i <i>primi termini</i> sono buoni, il quarto se la <i>somma di tutti</i> esiste. In fisica serve quasi sempre la prima risposta.</p>`},
   {t:'reveal', title:'Una stima che fa il lavoro: l’effetto Stark sull’idrogeno', tag:'esempio', steps:[
    {label:'Quanto vale la perturbazione', body:R`
@@ -2928,9 +1068,9 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[0.02,2.5], yr:[0,2], height:280, ticks:true,
      title:'livello superiore: esatto (= Brillouin-Wigner) e Rayleigh-Schrodinger al 2o ordine',
      curves:[{f:'Math.sqrt(x*x/4+0.09)', col:'#5aa9ff', width:2.6, label:'esatto'},
-             {f:'x/2+0.09/x', col:'#ffb86b', width:2.0, label:'RS 2o ordine'},
+             {f:'x/2+0.09/x', col:'#ffb86b', width:2.0, label:'RS 2° ordine'},
              {f:'x/2', col:'#6f7a90', width:1.2, label:'imperturbato'}],
-     xlabel:'Delta', ylabel:'E+'}],
+     xlabel:'Δ', ylabel:'E₊'}],
    leggi:R`<p><b>Che cosa guardare.</b> Per $\Delta\gtrsim1$, cioè per una distanza fra i livelli più di tre volte l&rsquo;accoppiamento, la curva arancione è sovrapposta a quella blu. Sotto $\Delta\approx0{,}6=2v$ si stacca e diverge come $v^{2}/\Delta$, mentre la curva esatta tende con calma a $v$. La soglia è il raggio di convergenza della tappa 01, $v=\Delta/2$.</p>
    <p><b>Che cosa impararne.</b> Il problema non è la perturbazione, che resta la stessa: è la distanza fra i livelli che la rende grande o piccola. La serie di Rayleigh e Schrödinger tratta la distanza come fissa e l&rsquo;accoppiamento come piccolo. Quando la distanza diventa confrontabile con l&rsquo;accoppiamento la serie va riorganizzata, includendo i livelli vicini nella parte risolubile alla Picasso, o mettendo l&rsquo;energia esatta al denominatore alla Brillouin e Wigner. Nel limite $\Delta\to0$ si arriva al caso degenere, dove il blocco va diagonalizzato prima di qualunque serie.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
@@ -2941,10 +1081,10 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 10 · EFFETTO STARK QUADRATICO E POLARIZZABILITA' ---------------- */
-{ num:'10', title:'Un atomo in un campo elettrico: l effetto Stark quadratico e la polarizzabilità dell idrogeno', meta:'perché il primo ordine è nullo, con tre regole di selezione · la polarizzabilità come coefficiente del secondo ordine · la stima dall alto di Sakurai con la completezza · il conto esatto di Dalgarno e Lewis senza nessuna somma · due vie che devono coincidere',
+{ num:'10', title:'Un atomo in un campo elettrico: l’effetto Stark quadratico e la polarizzabilità dell’idrogeno', meta:'perché il primo ordine è nullo, con tre regole di selezione · la polarizzabilità come coefficiente del secondo ordine · la stima dall’alto di Sakurai con la completezza · il conto esatto di Dalgarno e Lewis senza nessuna somma · due vie che devono coincidere',
   blocchi:[
   {t:'prosa', title:'Il problema, e perché il primo ordine non dice niente', tag:'architettura', html:R`
-  <p>Un atomo di idrogeno nel suo stato fondamentale è messo in un campo elettrico uniforme $\mathcal E$ diretto lungo $z$. L&rsquo;elettrone ha carica $-e$, il dipolo dell&rsquo;atomo è $\mathbf d=-e\mathbf r$, e l&rsquo;energia di interazione è $H_{1}=-\mathbf d\cdot\boldsymbol{\mathcal E}=e\mathcal E z$. Il fondamentale $|100\rangle$ è non degenere, e il metodo di questo movimento si applica. I livelli eccitati dell&rsquo;idrogeno invece sono degeneri, e lì il campo produce un effetto lineare che richiede un altro trattamento.</p>
+  <p>Un atomo di idrogeno nel suo stato fondamentale è messo in un campo elettrico uniforme $\mathcal E$ diretto lungo $z$. L&rsquo;elettrone ha carica $-e$, il dipolo dell&rsquo;atomo è $\mathbf d=-e\mathbf r$, e l&rsquo;energia di interazione è $H_{1}=-\mathbf d\cdot\boldsymbol{\mathcal E}=e\mathcal E z$. Il fondamentale $|100\rangle$, con funzione d&rsquo;onda $\psi_{100}=e^{-r/a_{0}}/\sqrt{\pi a_{0}^{3}}$ presa come dato dal movimento sull&rsquo;atomo di idrogeno, è non degenere, e il metodo di questo movimento si applica. I livelli eccitati dell&rsquo;idrogeno invece sono degeneri, e lì il campo produce un effetto lineare che richiede un altro trattamento.</p>
   <p>Il primo ordine è $e\mathcal E\langle100|z|100\rangle$, e Picasso mostra in tre modi che è nullo, attraverso tre regole di selezione. <b>Sul momento angolare</b>: se $|B\rangle$ è uno stato $s$, la sua funzione d&rsquo;onda dipende solo da $r$, e $z|B\rangle$ ha funzione d&rsquo;onda $z\,f(r)=r\cos\theta\,f(r)$, che è uno stato $p$; uno stato $s$ e uno $p$ sono ortogonali, perché appartengono ad autovalori diversi di $L^{2}$. <b>Sulla parità</b>: $z$ è dispari, il fondamentale ha parità definita, e il valor medio di un operatore dispari su uno stato di parità definita è nullo. <b>Su $L_{z}$</b>: $z$ commuta con $L_{z}$, quindi collega solo stati con lo stesso $m$. Le prime due bastano già per il primo ordine; la terza serve per il secondo, perché riduce gli stati intermedi a quelli con $m=0$.</p>
   <p>Picasso aggiunge una riflessione sul significato di queste regole: sono legate <i>«a numeri quantici [...] che caratterizzano gli stati [...] che stiamo considerando, cioè agli autovalori di osservabili che commutano con $H_{0}$: esaurito l&rsquo;insieme dei numeri quantici che sappiamo attribuire a questi stati viene meno la possibilità di scoprire altre regole di selezione»</i>. È il motivo per cui conviene classificare gli stati con il maggior numero possibile di numeri quantici prima di calcolare elementi di matrice. Landau trae la conseguenza per tutti gli atomi: siccome gli elementi diagonali del dipolo sono nulli, <i>«la separazione dei livelli in un campo elettrico è un effetto del secondo ordine rispetto al campo»</i>.</p>`},
   {t:'reveal', title:'Il secondo ordine e la polarizzabilità', tag:'costruzione', steps:[
@@ -2974,10 +1114,10 @@ CONTROLLO*/
   {t:'plot', title:'L’atomo deformato dal campo, lungo l’asse z',
    intro:R`<p>In unità $a_{0}=e=1$: la densità di probabilità del fondamentale lungo l&rsquo;asse $z$ (blu) e quella corretta al primo ordine con la soluzione di Dalgarno e Lewis, $\psi(z)\propto e^{-|z|}\big[1-\mathcal E z(1+|z|/2)\big]$, per $\mathcal E=0{,}1$ (arancio).</p>`,
    plots:[{kind:'func2d', xr:[-4,4], yr:[0,0.45], height:270, ticks:true,
-     title:'|psi(z)|^2 lungo l asse del campo, senza e con campo',
+     title:'|psi(z)|^2 lungo l’asse del campo, senza e con campo',
      curves:[{f:'Math.exp(-2*Math.abs(x))/Math.PI', col:'#5aa9ff', width:2.4, label:'campo nullo'},
-             {f:'Math.exp(-2*Math.abs(x))*Math.pow(1-0.1*x*(1+Math.abs(x)/2),2)/Math.PI', col:'#ffb86b', width:2.4, label:'campo 0.1 (unita atomiche)'}],
-     xlabel:'z / a0', ylabel:'densita'}],
+             {f:'Math.exp(-2*Math.abs(x))*Math.pow(1-0.1*x*(1+Math.abs(x)/2),2)/Math.PI', col:'#ffb86b', width:2.4, label:'campo 0,1 (unità atomiche)'}],
+     xlabel:'z / a₀', ylabel:'densità'}],
    leggi:R`<p><b>Che cosa guardare.</b> La curva arancione è più alta a sinistra, per $z\lt0$, e più bassa a destra. Il campo è diretto verso $z$ positivi, la forza sull&rsquo;elettrone, che ha carica negativa, è diretta verso $z$ negativi, e la nuvola si sposta di conseguenza. Il dipolo $-e\langle z\rangle$ che ne risulta punta lungo il campo, ed è il dipolo indotto della definizione.</p>
    <p><b>Che cosa impararne.</b> Il campo scelto, $0{,}1$ in unità atomiche, vale circa $5\times10^{10}$ V/m, molto più di qualunque campo statico di laboratorio, eppure la deformazione è modesta. Per i campi realistici la correzione al primo ordine dello stato è piccolissima, e la teoria delle perturbazioni è esatta a tutti gli effetti pratici. La deformazione cresce allontanandosi dal nucleo, come $z^{2}$: le parti esterne della nuvola, legate più debolmente, sono le più polarizzabili.</p>`},
   {t:'prosa', title:'I numeri, in unità di laboratorio', tag:'esempio', html:R`
@@ -2994,7 +1134,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 11 · L'ELIO AL PRIMO ORDINE ---------------- */
-{ num:'11', title:'L elio al primo ordine: una perturbazione che non è piccola', meta:'la repulsione fra i due elettroni come perturbazione · il valor medio calcolato con l elettrostatica, come fa Picasso · venti virgola quattro elettronvolt contro ventiquattro virgola sei · lo ione H meno che la teoria non lega · perché l errore relativo cala con Z',
+{ num:'11', title:'L’elio al primo ordine: una perturbazione che non è piccola', meta:'la repulsione fra i due elettroni come perturbazione · il valor medio calcolato con l’elettrostatica, come fa Picasso · venti virgola quattro elettronvolt contro ventiquattro virgola sei · lo ione H meno che la teoria non lega · perché l’errore relativo cala con Z',
   blocchi:[
   {t:'prosa', title:'Il problema, e la scelta della parte risolubile', tag:'architettura', html:R`
   <p>Un atomo con due elettroni e un nucleo di carica $Ze$, che Picasso tratta insieme per $Z$ qualunque: lo ione H$^{-}$ ($Z=1$), l&rsquo;elio ($Z=2$), il litio ionizzato Li$^{+}$ ($Z=3$). La hamiltoniana, con il nucleo fermo, è</p>
@@ -3027,9 +1167,9 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[0.01,2.5], yr:[-3,2.2], height:290, ticks:true,
      title:'carica racchiusa, potenziale della nuvola e potenziale puntiforme',
      curves:[{f:'1-Math.exp(-4*x)*(1+4*x+8*x*x)', col:'#5aa9ff', width:2.4, label:'frazione di carica entro r'},
-             {f:'-1/x+(1/x+2)*Math.exp(-4*x)', col:'#ffb86b', width:2.4, label:'phi(r) della nuvola'},
-             {f:'-1/x', col:'#6f7a90', width:1.2, label:'-1/r, carica puntiforme'}],
-     xlabel:'r / a0', ylabel:''}],
+             {f:'-1/x+(1/x+2)*Math.exp(-4*x)', col:'#ffb86b', width:2.4, label:'φ(r) della nuvola'},
+             {f:'-1/x', col:'#6f7a90', width:1.2, label:'−1/r, carica puntiforme'}],
+     xlabel:'r / a₀', ylabel:''}],
    leggi:R`<p><b>Che cosa guardare.</b> La curva blu sale da zero a uno in un raggio di circa $a_{0}$: oltre $r\approx1{,}5\,a_{0}$ quasi tutta la carica dell&rsquo;elettrone è racchiusa. Il potenziale arancione coincide con quello puntiforme dove la curva blu è vicina a uno, e se ne stacca all&rsquo;interno, dove resta finito invece di divergere.</p>
    <p><b>Che cosa impararne.</b> Visto da fuori, un elettrone nell&rsquo;orbitale $1s$ dell&rsquo;elio scherma una carica unitaria del nucleo; visto da dentro la sua stessa nuvola, scherma solo la parte racchiusa. È l&rsquo;immagine che porta oltre il primo ordine: ciascun elettrone sente una carica nucleare efficace minore di $Z$. Picasso la usa nel passo successivo, che il programma del corso esclude: un calcolo variazionale con carica efficace $Z'=Z-5/16$, che porta l&rsquo;energia di ionizzazione dell&rsquo;elio a $23{,}1$ eV.</p>`},
   {t:'prosa', title:'Lo ione H meno, e perché l’errore cala con Z', tag:'teorema', html:R`
@@ -3078,8 +1218,8 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[1.27,3], yr:[-0.35,0.02], height:280, ticks:true,
      title:'energia di van der Waals nel modello a oscillatori',
      curves:[{f:'0.5*(2*(Math.sqrt(1+Math.pow(x,-3))+Math.sqrt(1-Math.pow(x,-3)))+Math.sqrt(1+2*Math.pow(x,-3))+Math.sqrt(Math.max(0,1-2*Math.pow(x,-3))))-3', col:'#5aa9ff', width:2.6, label:'esatto'},
-             {f:'-0.75*Math.pow(x,-6)', col:'#ffb86b', width:2.0, label:'-(3/4) kappa^2'}],
-     xlabel:'r / r0', ylabel:'Delta E / hbar omega'}],
+             {f:'-0.75*Math.pow(x,-6)', col:'#ffb86b', width:2.0, label:'−¾κ²'}],
+     xlabel:'r / r₀', ylabel:'ΔE / ħω'}],
    leggi:R`<p><b>Che cosa guardare.</b> A $r=2\,r_{0}$ le due curve differiscono dell&rsquo;$1{,}5\%$, a $r=1{,}6\,r_{0}$ del $6\%$; più lontano sono indistinguibili. Avvicinandosi, la curva esatta scende più rapidamente e, a $r=2^{1/3}r_{0}\approx1{,}26\,r_{0}$, la frequenza del modo $\omega\sqrt{1-2\kappa}$ si annulla: il modello diventa instabile, perché l&rsquo;attrazione fra i dipoli supera la molla che lega gli elettroni.</p>
    <p><b>Che cosa impararne.</b> Il secondo ordine descrive bene la regione a grande distanza, che è quella in cui l&rsquo;approssimazione di dipolo ha senso fisico. L&rsquo;instabilità a piccola distanza non è un difetto della teoria delle perturbazioni ma del modello di dipolo, che a distanze confrontabili con le dimensioni atomiche non vale più. Lì gli atomi si sovrappongono, entrano in gioco lo scambio e la repulsione, e lo sviluppo in multipoli perde senso.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
@@ -3099,8 +1239,8 @@ CONTROLLO*/
   {t:'prosa', title:'Due strade per lo stesso risultato, e due cure per lo stesso guaio', tag:'architettura', html:R`
   <p><b>Serie o derivata.</b> Dirac, Landau, Ballentine e Sakurai costruiscono la serie sostituendo gli sviluppi nell&rsquo;equazione agli autovalori e uguagliando le potenze. Picasso fa un&rsquo;altra cosa: separa la perturbazione nella parte che resta dentro i livelli imperturbati e in quella che li collega, sposta la prima nella parte risolubile, e mostra che la seconda non contribuisce al primo ordine <i>derivando</i> l&rsquo;equazione agli autovalori. La strada di Picasso è meno meccanica per gli ordini alti, ma ha un vantaggio concettuale: tratta il caso non degenere e quello degenere con la stessa decomposizione, e rende naturale la procedura per i livelli quasi degeneri. La strada della serie è quella che dà la formula generale $E^{(r)}=\langle n|V|\Psi^{(r-1)}\rangle$, e con essa il metodo di Dalgarno e Lewis.</p>
   <p><b>I livelli vicini.</b> Quando due livelli imperturbati sono vicini, la serie di Rayleigh e Schrödinger diventa inaffidabile. Picasso la cura cambiando la separazione: i livelli vicini entrano nella parte risolubile, e il blocco che li contiene si diagonalizza esattamente. Ballentine la cura cambiando la serie: con l&rsquo;energia esatta al denominatore, la serie di Brillouin e Wigner resta esatta per due livelli anche nel limite degenere. Sakurai dà il criterio che separa i due regimi, il raggio di convergenza $|V|\lt\Delta/2$. Sono risposte complementari e nessun libro le dà tutte e tre.</p>`},
-  {t:'prosa', title:'Il metodo variazionale: una divergenza con il documento di sintesi, e una misura', tag:'architettura', html:R`
-  <p>Il documento di sintesi sui postulati che Giuseppe ha caricato, scritto da un compagno di corso, elenca fra le formulazioni della meccanica quantistica quella variazionale e la indica come <i>«metodo variazionale (spesso in esercizi)»</i>. Per questo corso la misura dice altro. Sui cinquantuno file di compiti d&rsquo;esame raccolti per il corso la parola «variazionale» non compare mai, e il programma ufficiale esclude esplicitamente il metodo variazionale insieme alle perturbazioni dipendenti dal tempo, allo scattering tridimensionale e al WKB. La divergenza si dichiara invece di sceglierne una in silenzio: l&rsquo;affermazione del documento può valere per altri corsi o per altri anni, ma su questi scritti lo strumento che si chiede è il primo ordine di Rayleigh e Schrödinger, in ventuno file su cinquantuno. Il metodo variazionale compare in questo movimento solo come confronto numerico nella tappa 11, con il valore che Picasso ne ricava per l&rsquo;elio.</p>`},
+  {t:'prosa', title:'Il metodo variazionale, e che cosa chiedono gli scritti', tag:'architettura', html:R`
+  <p>Alcuni riassunti del corso elencano il metodo variazionale fra le formulazioni della meccanica quantistica e lo danno come <i>«spesso in esercizi»</i>. Per questo corso non è così: negli scritti d&rsquo;esame la parola «variazionale» non compare mai, e il programma ufficiale esclude esplicitamente il metodo variazionale insieme alle perturbazioni dipendenti dal tempo, allo scattering tridimensionale e al WKB. Lo strumento che gli scritti chiedono è il primo ordine di Rayleigh e Schrödinger, in ventuno compiti su cinquantuno. Il metodo variazionale compare in questo movimento solo come confronto numerico nella tappa 11, con il valore che Picasso ne ricava per l&rsquo;elio.</p>`},
   {t:'prosa', title:'Dove la teoria delle perturbazioni riappare, in fisica', tag:'architettura', html:R`
   <p><b>Nella struttura degli atomi.</b> La struttura fine dell&rsquo;idrogeno, l&rsquo;interazione spin-orbita, l&rsquo;effetto Zeeman e l&rsquo;effetto Stark sono tutti calcolati come perturbazioni dei livelli coulombiani. Picasso, al paragrafo 16.6, mostra come struttura fine e campo magnetico, quando sono confrontabili, vadano trattati insieme con la procedura per i livelli quasi degeneri, e lì incontra il teorema di non incrocio.</p>
   <p><b>Nella spettroscopia molecolare.</b> Le costanti di anarmonicità che si misurano negli spettri vibrazionali sono, al primo ordine non banale, i coefficienti della formula di Landau della tappa 08. La pendenza con cui le distanze fra livelli calano misura la forma del potenziale oltre la parabola.</p>
@@ -3138,7 +1278,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -3147,13 +1287,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -3163,7 +1303,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -3180,7 +1320,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -3199,7 +1339,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -3209,12 +1349,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -3225,8 +1365,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -3235,13 +1375,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -3252,7 +1392,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -3261,12 +1401,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -3307,7 +1447,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

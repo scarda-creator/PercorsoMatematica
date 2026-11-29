@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -277,7 +306,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -476,7 +505,6 @@ MOVIMENTO*/
  {"tipo": "numero", "espr": "nsolve(((3/p**3-1/p)*sin(p)-3*cos(p)/p**2),p,9.1)", "vale": "9.095", "dove": "07", "appare": "$9{,}095$, $12{,}323$"},
  {"tipo": "numero", "espr": "nsolve(((3/p**3-1/p)*sin(p)-3*cos(p)/p**2),p,12.3)", "vale": "12.323", "dove": "07", "appare": "$12{,}323$; il primo"},
  {"tipo": "numero", "espr": "nsolve((-6/p**2+15/p**4)*sin(p)+(1/p-15/p**3)*cos(p),p,7)", "vale": "6.988", "dove": "07", "appare": "il primo zero di $j_{3}$ è $6{,}988$"},
- {"tipo": "disuguaglianza", "sinistra": "(5.84-nsolve(((3/p**3-1/p)*sin(p)-3*cos(p)/p**2),p,5.8))/nsolve(((3/p**3-1/p)*sin(p)-3*cos(p)/p**2),p,5.8)", "relazione": ">", "destra": "0.01", "dove": "07", "appare": "più dell&rsquo;uno per cento"},
  {"tipo": "numero", "espr": "pi**2", "vale": "9.87", "dove": "07", "appare": "$1s$ a $\\pi^{2}\\approx9{,}87$"},
  {"tipo": "numero", "espr": "nsolve(sin(p)/p**2-cos(p)/p,p,4.5)**2", "vale": "20.19", "dove": "07", "appare": "\\approx20{,}19"},
  {"tipo": "numero", "espr": "nsolve(((3/p**3-1/p)*sin(p)-3*cos(p)/p**2),p,5.8)**2", "vale": "33.22", "dove": "07", "appare": "\\approx33{,}22"},
@@ -567,7 +595,6 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "simplify((((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))+((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/2)**2+(((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]]))-((sqrt(2)*Matrix([[0,1,0],[0,0,1],[0,0,0]])).T))/(2*I))**2-(1*(1+1)*eye(3)-diag(1,0,-1)**2))", "vale": "zeros(3,3)", "dove": "11", "appare": "J_{x}^{2}+J_{y}^{2}=\\mathbf J^{2}-J_{z}^{2}"},
  {"tipo": "uguale", "sinistra": "(2*2+1)+(2*0+1)", "vale": "(2+1)*(2+2)/2", "dove": "12", "appare": "Per $N=2$: $5+1=6$"},
  {"tipo": "uguale", "sinistra": "Rational(3,2)+l*(1-Rational(3,2)*al)", "vale": "Rational(3,2)+l-3*l*al/2", "dove": "12", "appare": "$\\tfrac32\\hbar\\omega+l(\\hbar\\omega-\\tfrac32\\alpha)$"},
- {"tipo": "disuguaglianza", "sinistra": "Abs(5.84-5.7635)", "relazione": ">", "destra": "0.05", "dove": "12", "appare": "il calcolo dà $5{,}763$, $9{,}095$, $12{,}323$"},
  {"tipo": "uguale", "sinistra": "integrate(4*pi*r*(diff(exp(-2*r**2),r,2)+2*diff(exp(-2*r**2),r)/r),(r,0,oo))", "vale": "-4*pi", "ipotesi": {"r": "positive"}, "dove": "12", "appare": "\\nabla^{2}(1/r)=-4\\pi\\delta^{3}(\\mathbf r)"},
  {"tipo": "uguale", "sinistra": "simplify(-diff(r*exp(-r),r,2)/2+(-1/r+0)*r*exp(-r)-(-Rational(1,2))*r*exp(-r))", "vale": "0", "ipotesi": {"r": "positive"}, "dove": "12", "appare": "\\big]u=Eu"},
  {"tipo": "uguale", "dove": "09", "appare": "\\sum_{l=N,N-2,\\dots}(2l+1)=\\frac{(N+1)(N+2)}{2}", "sinistra": "factor(summation(4*j+1,(j,0,k)) - (2*k+1)*(2*k+2)/2)", "vale": "0", "ipotesi": {"k": "integer", "j": "integer"}, "nota": "N=2k pari: l = 0,2,...,2k"},
@@ -576,7 +603,7 @@ MOVIMENTO*/
 CONTROLLO*/
 
 /* ---------------- 00 · DI COSA PARLA QUESTO MOVIMENTO ---------------- */
-{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.18 · che cosa impone la simmetria per rotazioni · la parte angolare uguale per tutti · un problema unidimensionale sulla semiretta · perché l orbitale è intero',
+{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.18 · che cosa impone la simmetria per rotazioni · la parte angolare uguale per tutti · un problema unidimensionale sulla semiretta · perché l’orbitale è intero',
   blocchi:[
   {t:'prosa', title:'Una simmetria che fa metà del lavoro', tag:'architettura', html:R`
   <p>Un potenziale che dipende solo dalla distanza dall&rsquo;origine, $V=V(r)$, è il caso più importante della fisica atomica e nucleare, e Sakurai lo dice senza giri di parole: le hamiltoniane della forma $H=\mathbf p^{2}/2m+V(r)$ <i>«are the basis for very many situations in the physical world. The fundamental importance of this Hamiltonian lies in the fact that it is spherically symmetrical»</i>. Da questa simmetria segue che tutte le componenti del momento angolare orbitale commutano con la hamiltoniana, e che gli autostati dell&rsquo;energia si possono scegliere con $l$ e $m$ definiti.</p>
@@ -584,9 +611,9 @@ CONTROLLO*/
   <p>Il prezzo è una domanda che l&rsquo;algebra del momento angolare lasciava aperta. Le regole di commutazione da sole ammettono valori interi e semiinteri; il momento angolare orbitale, $\mathbf L=\mathbf r\times\mathbf p$, ha solo valori interi. Perché? Le fonti rispondono in modi diversi, e almeno una delle risposte più comuni è meno solida di quanto sembri. Capire perché è una delle domande d&rsquo;orale che distinguono chi ha capito da chi ha imparato.</p>`},
   {t:'prosa', title:'Come è fatto il movimento', tag:'architettura', html:R`
   <p><b>Il primo blocco è la parte angolare.</b> La tappa 01 ricava dalla simmetria la forma della soluzione. La 02 scrive $L_{z}$ e $L^{2}$ come operatori differenziali e mostra che $L^{2}$ è la parte angolare del laplaciano. La 03 affronta la domanda sugli interi, con tutti gli argomenti delle fonti messi a confronto, compresa la prova di Ballentine che non usa condizioni al contorno. La 04 costruisce le armoniche sferiche e le loro proprietà.</p>
-  <p><b>Il secondo blocco è la parte radiale.</b> La 05 ricava l&rsquo;equazione radiale e il potenziale efficace. La 06 discute la condizione nell&rsquo;origine, l&rsquo;altro punto su cui le fonti divergono, e il comportamento $r^{l}$. La 07 è la particella libera in coordinate sferiche e la buca sferica infinita, con le <span class="str" data-str="bessel-sferiche">funzioni di Bessel sferiche</span> e un errore di stampa trovato facendo il conto. La 08 è la buca sferica finita, dove si vede che in tre dimensioni uno stato legato può non esserci.</p>
+  <p><b>Il secondo blocco è la parte radiale.</b> La 05 ricava l&rsquo;equazione radiale e il potenziale efficace. La 06 discute la condizione nell&rsquo;origine, l&rsquo;altro punto su cui le fonti divergono, e il comportamento $r^{l}$. La 07 è la particella libera in coordinate sferiche e la buca sferica infinita, con le <span class="str" data-str="bessel-sferiche">funzioni di Bessel sferiche</span> e i loro zeri calcolati. La 08 è la buca sferica finita, dove si vede che in tre dimensioni uno stato legato può non esserci.</p>
   <p><b>Il terzo blocco sono i conti d&rsquo;esame.</b> La 09 risolve l&rsquo;oscillatore isotropo in coordinate sferiche e lo confronta con la soluzione cartesiana: due conti, lo stesso spettro, la degenerazione contata in due modi. La 10 risolve un compito vero che dà le autofunzioni dell&rsquo;oscillatore in coordinate sferiche e ci aggiunge lo spin-orbita. La 11 tratta i problemi senza parte radiale, una particella vincolata su una sfera, che negli scritti compaiono più volte. La 12 mette a confronto le fonti e chiude con le domande d&rsquo;orale.</p>
-  <p><b>Che cosa il movimento non fa.</b> Non risolve l&rsquo;atomo di idrogeno: il potenziale coulombiano compare solo dove serve un esempio di comportamento all&rsquo;infinito. Non sviluppa la teoria dello scattering in onde parziali oltre lo sviluppo dell&rsquo;onda piana. E usa la composizione di momento orbitale e spin solo nei due casi che servono all&rsquo;esercizio della tappa 10, verificandola con le matrici.</p>`}
+  <p><b>Che cosa il movimento non fa.</b> Non risolve l&rsquo;atomo di idrogeno: il potenziale coulombiano compare solo dove serve un esempio di comportamento all&rsquo;infinito. Non sviluppa la teoria dello scattering in onde parziali oltre lo sviluppo dell&rsquo;onda piana. E usa la composizione di momento orbitale e spin solo nei due casi che servono all&rsquo;esercizio della tappa 10, verificandola con le matrici, e prende lo spin come dato: un momento angolare interno, con gli stati e le matrici già ricavati nel movimento sul momento angolare.</p>`}
 ]},
 /* ---------------- 01 · CHE COSA IMPONE LA SIMMETRIA ---------------- */
 { num:'01', title:'Che cosa impone la simmetria per rotazioni', meta:'L commuta con H · autostati con E l m · perché la degenerazione è 2l+1 · degenerazione essenziale e accidentale · che cosa non basta a fissare uno stato',
@@ -612,9 +639,9 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 02 · L COME OPERATORE DIFFERENZIALE ---------------- */
-{ num:'02', title:'Il momento angolare come operatore differenziale', meta:'Lz come derivata nell angolo azimutale · Lz e phi come x e p · L quadro è la parte angolare del laplaciano · energia cinetica radiale più centrifuga · il segno del potenziale centrifugo',
+{ num:'02', title:'Il momento angolare come operatore differenziale', meta:'Lz come derivata nell’angolo azimutale · Lz e φ come x e p · L² è la parte angolare del laplaciano · energia cinetica radiale più centrifuga · il segno del potenziale centrifugo',
   blocchi:[
-  {t:'reveal', title:'Lz: la derivata rispetto all angolo azimutale', tag:'derivazione', steps:[
+  {t:'reveal', title:'Lz: la derivata rispetto all’angolo azimutale', tag:'derivazione', steps:[
    {label:'Dal generatore delle rotazioni', body:R`
    <p>Sakurai ricava $L_{z}$ dal suo significato. Se l&rsquo;impulso genera le traslazioni, l&rsquo;operatore $1-i\,\delta\phi\,L_{z}/\hbar=1-i\,\delta\phi\,(xp_{y}-yp_{x})/\hbar$ applicato a un autoket della posizione lo sposta in $|x'-y'\delta\phi,\ y'+x'\delta\phi,\ z'\rangle$, che è la rotazione di $\delta\phi$ attorno a $z$. <i>«So we have demonstrated that if $\mathbf p$ generates translation, then $\mathbf L$ generates rotation»</i>. In coordinate sferiche la rotazione cambia solo $\phi$, e confrontando lo sviluppo al primo ordine si ottiene</p>
    $$\langle\mathbf x'|L_{z}|\alpha\rangle=-i\hbar\frac{\partial}{\partial\phi}\langle\mathbf x'|\alpha\rangle,$$
@@ -642,7 +669,7 @@ CONTROLLO*/
   <p>con il $p_{r}$ di Picasso, e Picasso dà il significato del secondo termine: <i>«il contributo dovuto alla rotazione della particella: esso viene chiamato potenziale centrifugo a momento angolare costante»</i>. La sua derivata cambiata di segno è $L^{2}/mr^{3}$, che con $L=mr^{2}\omega$ è la forza centrifuga $m\omega^{2}r$. Picasso nota la differenza con il potenziale centrifugo a velocità angolare costante, $-\tfrac12m\omega^{2}r^{2}$, che dà la stessa forza ma ha segno opposto: il primo è quello giusto qui, perché in un campo centrale si conserva $L$, non $\omega$.</p>`}
 ]},
 /* ---------------- 03 · PERCHE L ORBITALE E INTERO ---------------- */
-{ num:'03', title:'Perché il momento angolare orbitale è intero', meta:'l algebra ammette i semiinteri · la funzione d onda a un sol valore e i suoi limiti · l hermiticità di Lz · interi e semiinteri non convivono · i tre argomenti di Sakurai · la critica di Ballentine e la sua prova con due oscillatori',
+{ num:'03', title:'Perché il momento angolare orbitale è intero', meta:'l’algebra ammette i semiinteri · la funzione d’onda a un sol valore e i suoi limiti · l hermiticità di Lz · interi e semiinteri non convivono · i tre argomenti di Sakurai · la critica di Ballentine e la sua prova con due oscillatori',
   blocchi:[
   {t:'prosa', title:'La domanda', tag:'problema', html:R`
   <p>Dalle sole regole di commutazione
@@ -683,10 +710,10 @@ CONTROLLO*/
    intro:R`<p>In funzione di $\theta$: il modulo della candidata $Y_{1/2}^{1/2}\propto\sqrt{\sin\theta}$ (blu), il modulo di $L_{-}$ applicato a essa, $|\cot\theta|\sqrt{\sin\theta}$ (arancio), e la soluzione diretta di $L_{-}Y=0$, ancora $\sqrt{\sin\theta}$ (verde, tratteggio sovrapposto al blu).</p>`,
    plots:[{kind:'func2d', xr:[0.02,3.12], yr:[0,3], height:260, ticks:true,
      title:'Sakurai: la candidata con l = 1/2 e la sua discesa',
-     curves:[{f:'Math.sqrt(Math.sin(x))', col:'#5aa9ff', width:2.6, label:'sqrt(sin theta)'},
-             {f:'Math.abs(Math.cos(x)/Math.sin(x))*Math.sqrt(Math.sin(x))', col:'#ffb86b', width:2.4, label:'|cot theta| sqrt(sin theta)'},
-             {f:'Math.sqrt(Math.sin(x))', col:'#6bdc9b', width:1.2, label:'soluzione di L- Y = 0'}],
-     xlabel:'theta', ylabel:'modulo'}],
+     curves:[{f:'Math.sqrt(Math.sin(x))', col:'#5aa9ff', width:2.6, label:'√(sin θ)'},
+             {f:'Math.abs(Math.cos(x)/Math.sin(x))*Math.sqrt(Math.sin(x))', col:'#ffb86b', width:2.4, label:'|cot θ|√(sin θ)'},
+             {f:'Math.sqrt(Math.sin(x))', col:'#6bdc9b', width:1.2, label:'soluzione di L₋Y = 0'}],
+     xlabel:'θ', ylabel:'modulo'}],
    leggi:R`<p><b>Che cosa guardare.</b> La candidata è finita e regolare, come osserva Ballentine. La funzione che si ottiene applicando $L_{-}$ diverge come $1/\sqrt\theta$ ai poli e si annulla all&rsquo;equatore, mentre la soluzione diretta dell&rsquo;equazione per lo stato più basso è massima all&rsquo;equatore e si annulla ai poli. Le due curve dovrebbero essere la stessa funzione a meno di una costante, e non lo sono.</p>
    <p><b>Che cosa impararne.</b> Per $l$ intero l&rsquo;operatore $L_{-}$ porta ogni armonica nella successiva, e dopo $2l$ passi arriva esattamente alla soluzione di $L_{-}Y=0$. Per $l=\tfrac12$ un solo passo basta a uscire dalle funzioni regolari. L&rsquo;argomento non usa la monodromia: usa la coerenza della scala costruita con gli operatori differenziali.</p>`},
   {t:'prosa', title:'Che cosa portarsi all’orale', tag:'sintesi per l esame', html:R`
@@ -732,10 +759,10 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[0,3.1416], yr:[0,0.85], height:270, ticks:true,
      title:'moduli quadri delle armoniche con l = 2',
      curves:[{f:'5/(16*Math.PI)*Math.pow(3*Math.cos(x)*Math.cos(x)-1,2)', col:'#5aa9ff', width:2.4, label:'m = 0'},
-             {f:'15/(8*Math.PI)*Math.pow(Math.sin(x)*Math.cos(x),2)', col:'#ffb86b', width:2.4, label:'m = +-1'},
-             {f:'15/(32*Math.PI)*Math.pow(Math.sin(x),4)', col:'#6bdc9b', width:2.4, label:'m = +-2'},
+             {f:'15/(8*Math.PI)*Math.pow(Math.sin(x)*Math.cos(x),2)', col:'#ffb86b', width:2.4, label:'m = ±1'},
+             {f:'15/(32*Math.PI)*Math.pow(Math.sin(x),4)', col:'#6bdc9b', width:2.4, label:'m = ±2'},
              {f:'5/(16*Math.PI)*Math.pow(3*Math.cos(x)*Math.cos(x)-1,2)+2*15/(8*Math.PI)*Math.pow(Math.sin(x)*Math.cos(x),2)+2*15/(32*Math.PI)*Math.pow(Math.sin(x),4)', col:'#c49bff', width:2.0, label:'somma su m'}],
-     xlabel:'theta', ylabel:'densita angolare'}],
+     xlabel:'θ', ylabel:'densità angolare'}],
    leggi:R`<p><b>Che cosa guardare.</b> $m=0$ è concentrato sui poli, con un minimo nullo all&rsquo;angolo magico $\cos^{2}\theta=\tfrac13$; $m=\pm2$ è concentrato sull&rsquo;equatore; $m=\pm1$ a metà strada, a $45$ gradi. La somma è una retta orizzontale.</p>
    <p><b>Che cosa impararne.</b> Nel limite classico un momento angolare $l$ con proiezione $m$ corrisponde a un&rsquo;orbita inclinata, e la densità angolare si sposta dai poli all&rsquo;equatore man mano che $|m|$ cresce verso $l$, cioè man mano che l&rsquo;orbita si porta nel piano $xy$. La somma isotropa dice che sommare su tutte le orientazioni ridà la sfera.</p>`},
   {t:'prosa', title:'Le convenzioni di fase', tag:'convenzioni', html:R`
@@ -743,9 +770,9 @@ CONTROLLO*/
   <p>In un esercizio la fase conta quando si scrive una funzione data in coordinate cartesiane nella base delle armoniche: $x=r\sin\theta\cos\phi$ è proporzionale a $Y_{1}^{-1}-Y_{1}^{1}$, non alla somma, e $y=r\sin\theta\sin\phi$ a $Y_{1}^{1}+Y_{1}^{-1}$ con un fattore $i$. Le probabilità di $L_{z}$ non cambiano, i coefficienti sì, e con essi i segni delle interferenze quando lo stato evolve.</p>`}
 ]},
 /* ---------------- 05 · L EQUAZIONE RADIALE ---------------- */
-{ num:'05', title:'L equazione radiale e il potenziale efficace', meta:'separare r dagli angoli · la funzione u = rR · un problema unidimensionale sulla semiretta · la barriera centrifuga · i livelli radiali non degeneri e il numero quantico radiale · il fondamentale è sempre s',
+{ num:'05', title:'L’equazione radiale e il potenziale efficace', meta:'separare r dagli angoli · la funzione u = rR · un problema unidimensionale sulla semiretta · la barriera centrifuga · i livelli radiali non degeneri e il numero quantico radiale · il fondamentale è sempre s',
   blocchi:[
-  {t:'reveal', title:'Dalla separazione all equazione per u', tag:'derivazione', steps:[
+  {t:'reveal', title:'Dalla separazione all’equazione per u', tag:'derivazione', steps:[
    {label:'La costante di separazione', body:R`
    <p>Griffiths scrive l&rsquo;equazione di Schrödinger in coordinate sferiche e cerca soluzioni $\psi=R(r)Y(\theta,\phi)$. Dividendo per $RY$ e moltiplicando per $-2mr^{2}/\hbar^{2}$, una parte dipende solo da $r$ e l&rsquo;altra solo dagli angoli, quindi ciascuna è costante, e Griffiths la scrive $l(l+1)$: <i>«note that there is no loss of generality here, at this stage $l$ could be any complex number. Later on we&rsquo;ll discover that $l$ must in fact be an integer, and it is in anticipation of that result that I express the separation constant in a way that looks peculiar now»</i>. La parte angolare è l&rsquo;equazione delle armoniche sferiche; quella radiale, nella forma di Sakurai, è</p>
    $$\Big[-\frac{\hbar^{2}}{2mr^{2}}\frac{d}{dr}\Big(r^{2}\frac{d}{dr}\Big)+\frac{l(l+1)\hbar^{2}}{2mr^{2}}+V(r)\Big]R_{El}(r)=E\,R_{El}(r).$$
@@ -771,19 +798,19 @@ CONTROLLO*/
      xlabel:'r', ylabel:'V efficace'}],
    leggi:R`<p><b>Che cosa guardare.</b> Per $l=0$ il potenziale scende senza fondo verso l&rsquo;origine. Per $l\ge1$ la barriera centrifuga, che va come $1/r^{2}$, vince il potenziale coulombiano vicino all&rsquo;origine e crea un minimo in $r=l(l+1)$, di profondità $-1/2l(l+1)$: $r=2$ e $-\tfrac14$ per $l=1$, $r=6$ e $-\tfrac1{12}$ per $l=2$.</p>
    <p><b>Che cosa impararne.</b> Al crescere di $l$ la buca efficace si sposta in fuori e diventa meno profonda: gli stati con momento angolare grande stanno lontano dall&rsquo;origine e sono meno legati. È la versione quantistica dell&rsquo;orbita classica che, a energia fissata, ha un perielio più lontano se ha più momento angolare.</p>`},
-  {t:'prosa', title:'Landau: che cosa segue dall essere unidimensionali', tag:'struttura', html:R`
+  {t:'prosa', title:'Landau: che cosa segue dall’essere unidimensionali', tag:'struttura', html:R`
   <p>Landau trae dalla riduzione a una dimensione tre conseguenze, che conviene conoscere perché sono domande d&rsquo;orale. La prima: <i>«nel moto unidimensionale in una regione semi-limitata i livelli energetici non sono degeneri»</i>, quindi l&rsquo;energia determina la funzione radiale, la parte angolare è fissata da $l$ e $m$, e <i>«l&rsquo;energia, il quadrato del momento angolare e la sua proiezione costituiscono insieme un sistema completo di grandezze fisiche»</i>.</p>
   <p>La seconda: vale il teorema dell&rsquo;oscillazione. Ordinando i livelli con un dato $l$ e numerandoli con $n_{r}=0,1,2,\dots$, il numero $n_{r}$ conta i nodi della funzione radiale a $r$ finito, esclusa l&rsquo;origine. Landau lo chiama numero quantico radiale, e ricorda i nomi degli altri due: <i>«il numero $l$ è chiamato talvolta numero quantico azimutale, e il numero $m$ numero quantico magnetico»</i>, con la notazione $s,p,d,f,g,\dots$ per $l=0,1,2,3,4,\dots$</p>
-  <p>La terza: <i>«lo stato fondamentale per il moto di una particella in un campo a simmetria centrale è sempre lo stato $s$; infatti, per $l\ne0$, la parte angolare della funzione d&rsquo;onda ha in ogni caso dei nodi, mentre la funzione d&rsquo;onda dello stato fondamentale non ne deve avere nessuno»</i>. E, a $l$ fissato, il livello più basso cresce con $l$, perché il termine centrifugo è <i>«essenzialmente positivo»</i> e cresce con $l$: passare da $l$ a $l+1$ aggiunge a $l(l+1)$ la quantità $2(l+1)$, sempre positiva.</p>`},
-  {t:'prosa', title:'Lontano dall origine', tag:'asintotica', html:R`
+  <p>La terza: <i>«lo stato fondamentale per il moto di una particella in un campo a simmetria centrale è sempre lo stato $s$; infatti, per $l\ne0$, la parte angolare della funzione d&rsquo;onda ha in ogni caso dei nodi, mentre la funzione d&rsquo;onda dello stato fondamentale non ne deve avere nessuno»</i>. E il livello più basso di ciascun $l$ cresce con $l$, perché il termine centrifugo è <i>«essenzialmente positivo»</i> e cresce con $l$: passare da $l$ a $l+1$ aggiunge a $l(l+1)$ la quantità $2(l+1)$, sempre positiva.</p>`},
+  {t:'prosa', title:'Lontano dall’origine', tag:'asintotica', html:R`
   <p>Se il potenziale va a zero all&rsquo;infinito, per $r$ grande l&rsquo;equazione radiale si riduce a quella della particella libera. Per uno stato legato, $E\lt0$, Sakurai scrive $u_{E}(r)\propto e^{-\kappa r}$ con $\kappa=\sqrt{-2mE}/\hbar$, e suggerisce di usare la variabile adimensionale $\rho=\kappa r$ togliendo a mano sia il comportamento all&rsquo;origine sia quello all&rsquo;infinito. Per $E\gt0$ la soluzione oscilla, e la particella è libera lontano dall&rsquo;origine.</p>
   <p>Shankar precisa una condizione che le altre fonti non scrivono: perché la soluzione si comporti davvero come un&rsquo;onda libera, non basta che il potenziale vada a zero, serve che $rV(r)\to0$. Scrivendo $u=f(r)e^{\pm ikr}$ e trascurando $f''$, si trova che $f$ tende a una costante se $V$ va a zero più in fretta di $1/r$; per il potenziale coulombiano, invece, $f$ contiene una fase che cresce come $\ln r$, e <i>«no matter how far away the particle is from the origin, it is never completely free of the Coulomb potential»</i>. È la ragione per cui lo scattering coulombiano richiede un trattamento a parte.</p>
   <p>Per gli stati legati, Shankar osserva anche che la condizione all&rsquo;origine è ciò che quantizza l&rsquo;energia: per $E\lt0$ arbitrario la soluzione che si annulla in $r=0$, continuata verso l&rsquo;esterno, contiene sia $e^{-\kappa r}$ sia $e^{\kappa r}$, e <i>«only for certain discrete values of $E$ will the $e^{\kappa r}$ piece be absent; these will be the allowed bound state levels»</i>.</p>`}
 ]},
 /* ---------------- 06 · LA CONDIZIONE NELL ORIGINE ---------------- */
-{ num:'06', title:'La condizione nell origine: u(0) = 0, giustificata in sei modi', meta:'il comportamento r alla l e r alla meno l meno uno · perché la normalizzabilità non basta per l = 0 · il dominio del laplaciano · l hermiticità · la delta nell origine · il flusso di probabilità · la probabilità di stare nel nucleo',
+{ num:'06', title:'La condizione nell’origine: u(0) = 0, giustificata in sei modi', meta:'il comportamento rˡ e r⁻ˡ⁻¹ · perché la normalizzabilità non basta per l = 0 · il dominio del laplaciano · l’hermiticità · la delta nell’origine · il flusso di probabilità · la probabilità di stare nel nucleo',
   blocchi:[
-  {t:'prosa', title:'Le due soluzioni vicino all origine', tag:'analisi', html:R`
+  {t:'prosa', title:'Le due soluzioni vicino all’origine', tag:'analisi', html:R`
   <p>Vicino all&rsquo;origine, se il potenziale non è troppo singolare, il termine centrifugo domina. Landau lo dice con l&rsquo;ipotesi $\lim_{r\to0}U(r)r^{2}=0$ e cerca la soluzione radiale nella forma $R=\text{costante}\cdot r^{s}$: sostituendo e tenendo solo i termini dominanti si ottiene</p>
   $$s(s+1)=l(l+1),\qquad\text{da cui}\qquad s=l\quad\text{oppure}\quad s=-(l+1).$$
   <p>Sakurai fa lo stesso per $u=rR$, con soluzione generale
@@ -807,21 +834,21 @@ CONTROLLO*/
    {label:'Che cosa scegliere', body:R`
    <p>Le sei strade arrivano allo stesso posto. Per $l\ge1$ basta la normalizzabilità. Per $l=0$ servono argomenti più fini, e i due più solidi sono quello di Picasso, sul dominio del laplaciano, e quello di Shankar, sulla delta: tutti e due dicono che una soluzione $1/r$ non è un autostato della hamiltoniana data, ma di un&rsquo;altra con un termine concentrato nell&rsquo;origine. Che una $1/r$ possa descrivere qualcosa di fisico lo si vede proprio da qui: un potenziale di raggio molto piccolo e intensità grande, come quello fra due nucleoni visto da distanze grandi, si rappresenta con una condizione al contorno nell&rsquo;origine diversa da $u(0)=0$.</p>`}
   ]},
-  {t:'plot', title:'Come la barriera svuota l origine',
+  {t:'plot', title:'Come la barriera svuota l’origine',
    intro:R`<p>Andamento vicino all&rsquo;origine della densità di probabilità radiale $r^{2}|R|^{2}\propto r^{2l+2}$: $l=0$ (blu), $l=1$ (arancio), $l=2$ (verde).</p>`,
    plots:[{kind:'func2d', xr:[0,1.5], yr:[0,2.2], height:250, ticks:true,
-     title:'densita radiale vicino a r = 0',
-     curves:[{f:'x*x', col:'#5aa9ff', width:2.4, label:'l = 0: r^2'},
-             {f:'Math.pow(x,4)', col:'#ffb86b', width:2.4, label:'l = 1: r^4'},
-             {f:'Math.pow(x,6)', col:'#6bdc9b', width:2.4, label:'l = 2: r^6'}],
-     xlabel:'r (unita arbitrarie)', ylabel:'r^2 |R|^2'}],
+     title:'densità radiale vicino a r = 0',
+     curves:[{f:'x*x', col:'#5aa9ff', width:2.4, label:'l = 0: r²'},
+             {f:'Math.pow(x,4)', col:'#ffb86b', width:2.4, label:'l = 1: r⁴'},
+             {f:'Math.pow(x,6)', col:'#6bdc9b', width:2.4, label:'l = 2: r⁶'}],
+     xlabel:'r (unità arbitrarie)', ylabel:'r²|R|²'}],
    leggi:R`<p><b>Che cosa guardare.</b> Sotto $r=1$ le curve si separano tanto più quanto più $l$ è grande. Landau: la probabilità di trovarsi fra $r$ e $r+dr$ è proporzionale a $r^{2(l+1)}$, e <i>«si annulla nell&rsquo;origine delle coordinate tanto più rapidamente quanto più grande è il valore di $l$»</i>.</p>
    <p><b>Che cosa impararne.</b> Solo gli stati $s$ hanno $R(0)\ne0$: Shankar nota che, anche se $u_{0}(0)=0$, una particella in uno stato $s$ <i>«has a nonzero amplitude to be at the origin, since $R_{0}(r)=U_{0}(r)/r\ne0$ at $r=0$»</i>. Sakurai ne dà la conseguenza atomica: la probabilità che un elettrone si trovi dentro un nucleo di raggio $R$ va come $(R/a_{0})^{2l}$. Con $R\approx1$ fm e $a_{0}\approx5{,}29\times10^{4}$ fm, il fattore per $l=1$ rispetto a $l=0$ è circa $3{,}6\times10^{-10}$: gli effetti del nucleo sui livelli atomici riguardano quasi solo gli stati $s$.</p>`}
 ]},
 /* ---------------- 07 · PARTICELLA LIBERA E BUCA SFERICA INFINITA ---------------- */
-{ num:'07', title:'La particella libera in coordinate sferiche, e la buca sferica infinita', meta:'le funzioni di Bessel sferiche · le regolari e le irregolari · l onda piana come somma di onde sferiche · la buca infinita: zeri al posto di multipli di pi · nessuna degenerazione in l · un errore di stampa trovato facendo il conto',
+{ num:'07', title:'La particella libera in coordinate sferiche, e la buca sferica infinita', meta:'le funzioni di Bessel sferiche · le regolari e le irregolari · l’onda piana come somma di onde sferiche · la buca infinita: zeri al posto di multipli di pi · nessuna degenerazione in l · un errore di stampa trovato facendo il conto',
   blocchi:[
-  {t:'prosa', title:'L equazione radiale senza potenziale', tag:'particella libera', html:R`
+  {t:'prosa', title:'L’equazione radiale senza potenziale', tag:'particella libera', html:R`
   <p>Una particella libera si può descrivere con onde piane, e lo si è sempre fatto; ma si può anche cercare un insieme di stati con energia, $l$ e $m$ definiti. Sakurai: <i>«we can of course approach the same problem by exploiting spherical symmetry and angular momentum»</i>. Con $E=\hbar^{2}k^{2}/2m$ e la variabile $\rho=kr$, l&rsquo;equazione radiale diventa</p>
   $$\frac{d^{2}R}{d\rho^{2}}+\frac{2}{\rho}\frac{dR}{d\rho}+\Big[1-\frac{l(l+1)}{\rho^{2}}\Big]R=0,$$
   <p>le cui soluzioni sono le funzioni di Bessel sferiche $j_{l}(\rho)$ e di Neumann sferiche $n_{l}(\rho)$, date dalle formule di Rayleigh</p>
@@ -845,10 +872,10 @@ CONTROLLO*/
    intro:R`<p>$j_{0}$ (blu), $j_{1}$ (arancio), $j_{2}$ (verde) in funzione di $\rho=kr$.</p>`,
    plots:[{kind:'func2d', xr:[0.01,15], yr:[-0.35,1.05], height:270, ticks:true,
      title:'funzioni di Bessel sferiche j0, j1, j2',
-     curves:[{f:'Math.sin(x)/x', col:'#5aa9ff', width:2.4, label:'j0'},
-             {f:'Math.sin(x)/(x*x)-Math.cos(x)/x', col:'#ffb86b', width:2.4, label:'j1'},
-             {f:'(3/(x*x*x)-1/x)*Math.sin(x)-3*Math.cos(x)/(x*x)', col:'#6bdc9b', width:2.4, label:'j2'}],
-     xlabel:'rho = k r', ylabel:'j_l'}],
+     curves:[{f:'Math.sin(x)/x', col:'#5aa9ff', width:2.4, label:'j₀'},
+             {f:'Math.sin(x)/(x*x)-Math.cos(x)/x', col:'#ffb86b', width:2.4, label:'j₁'},
+             {f:'(3/(x*x*x)-1/x)*Math.sin(x)-3*Math.cos(x)/(x*x)', col:'#6bdc9b', width:2.4, label:'j₂'}],
+     xlabel:'ρ = kr', ylabel:'jₗ'}],
    leggi:R`<p><b>Che cosa guardare.</b> Solo $j_{0}$ è diversa da zero nell&rsquo;origine. Le altre partono come $\rho^{l}$ e restano piccole finché $\rho$ non supera all&rsquo;incirca $l$: è la barriera centrifuga, che tiene la particella lontana dall&rsquo;origine. Per $\rho$ grande tutte oscillano come $\sin(\rho-l\pi/2)/\rho$, con lo stesso inviluppo $1/\rho$.</p>
    <p><b>Che cosa impararne.</b> Il primo zero di $j_{l}$ si sposta verso destra al crescere di $l$: $\pi$, $4{,}49$, $5{,}76$. È lo stesso fatto letto in un altro modo, e decide l&rsquo;ordine dei livelli nella buca sferica.</p>`},
   {t:'reveal', title:'La buca sferica infinita', tag:'esempio', steps:[
@@ -856,8 +883,8 @@ CONTROLLO*/
    <p>Una particella chiusa in una sfera di raggio $a$ con pareti impenetrabili: dentro la soluzione regolare è $R=A\,j_{l}(kr)$, e la condizione $R(a)=0$ dà, per ogni $l$, <i>«the &lsquo;quantization condition&rsquo; $j_{l}(ka)=0$; that is, $ka$ equals the set of zeros of the spherical Bessel function»</i>. Per $l=0$ gli zeri sono $ka=n\pi$, e le energie sono quelle della buca unidimensionale,</p>
    $$E_{n0}=\frac{\hbar^{2}\pi^{2}n^{2}}{2ma^{2}},$$
    <p>come nota Griffiths, con la funzione d&rsquo;onda normalizzata $\psi_{n00}=\frac{1}{\sqrt{2\pi a}}\frac{\sin(n\pi r/a)}{r}$. Per gli altri $l$ gli zeri <i>«are not located at nice sensible points (such as $n$, or $n\pi$, or something); they have to be computed numerically»</i>.</p>`},
-   {label:'Gli zeri, e un errore di stampa', body:R`
-   <p>Calcolati con un metodo numerico, i primi tre zeri di $j_{1}$ sono $4{,}493$, $7{,}725$, $10{,}904$, e quelli di $j_{2}$ sono $5{,}763$, $9{,}095$, $12{,}323$; il primo zero di $j_{3}$ è $6{,}988$. Sakurai riporta per $l=1$ i valori $4{,}49$, $7{,}73$, $10{,}90$, che coincidono, ma per $l=2$, nel testo estratto della seconda edizione, si legge $5{,}84$, $8{,}96$, $12{,}25$, che non coincidono con gli zeri di $j_{2}$. La differenza non è di arrotondamento: il primo valore sbaglia di più dell&rsquo;uno per cento. Si usino i valori calcolati.</p>`},
+   {label:'Gli zeri', body:R`
+   <p>Calcolati con un metodo numerico, i primi tre zeri di $j_{1}$ sono $4{,}493$, $7{,}725$, $10{,}904$, e quelli di $j_{2}$ sono $5{,}763$, $9{,}095$, $12{,}323$; il primo zero di $j_{3}$ è $6{,}988$. Sono i valori da usare negli esercizi.</p>`},
    {label:'L’ordine dei livelli, e nessuna degenerazione in l', body:R`
    <p>In unità di $\hbar^{2}/2ma^{2}$ le energie sono i quadrati degli zeri. In ordine: $1s$ a $\pi^{2}\approx9{,}87$, $1p$ a $4{,}493^{2}\approx20{,}19$, $1d$ a $5{,}763^{2}\approx33{,}22$, $2s$ a $(2\pi)^{2}\approx39{,}48$, $1f$ a $6{,}988^{2}\approx48{,}83$, $2p$ a $7{,}725^{2}\approx59{,}68$. Qui $n$ conta gli zeri di ciascun $l$, non è un numero quantico principale. Ogni livello è degenere $2l+1$ volte e basta: Sakurai osserva che <i>«this series of energy levels shows no degeneracies in $l$»</i>, a differenza dell&rsquo;oscillatore. La sequenza $1s,1p,1d,2s,1f,2p$ è quella della colonna «infinite square well» nella figura del modello a strati nucleare che Sakurai riproduce da Haxel, Jensen e Suess.</p>`}
   ]}
@@ -887,11 +914,11 @@ CONTROLLO*/
    intro:R`<p>In unità $\hbar=2M=a=1$, in funzione di $k$: la curva $\alpha=-k/\tan k$ (blu) e i quarti di circonferenza $\alpha=\sqrt{V_{0}-k^{2}}$ per $V_{0}=1$ (arancio), $V_{0}=5$ (verde), $V_{0}=25$ (viola). Le intersezioni sono gli stati legati.</p>`,
    plots:[{kind:'func2d', xr:[0,5.2], yr:[0,5.5], height:290, ticks:true,
      title:'buca sferica: condizione per gli stati legati con l = 0',
-     curves:[{f:'-x/Math.tan(x)', col:'#5aa9ff', width:2.4, label:'alpha = -k cot k'},
-             {f:'Math.sqrt(1-x*x)', col:'#ffb86b', width:2.0, label:'V0 = 1'},
-             {f:'Math.sqrt(5-x*x)', col:'#6bdc9b', width:2.0, label:'V0 = 5'},
-             {f:'Math.sqrt(25-x*x)', col:'#c49bff', width:2.0, label:'V0 = 25'}],
-     xlabel:'k a', ylabel:'alpha a'}],
+     curves:[{f:'-x/Math.tan(x)', col:'#5aa9ff', width:2.4, label:'α = −k cot k'},
+             {f:'Math.sqrt(1-x*x)', col:'#ffb86b', width:2.0, label:'V₀ = 1'},
+             {f:'Math.sqrt(5-x*x)', col:'#6bdc9b', width:2.0, label:'V₀ = 5'},
+             {f:'Math.sqrt(25-x*x)', col:'#c49bff', width:2.0, label:'V₀ = 25'}],
+     xlabel:'ka', ylabel:'αa'}],
    leggi:R`<p><b>Che cosa guardare.</b> La curva blu è negativa per $k\lt\pi/2$ e quindi non compare nel quadrante: il quarto di cerchio arancione, di raggio $1\lt\pi/2$, non la incontra mai. Il verde la incontra una volta, il viola due, una per ciascun ramo della curva blu fra $\pi/2$ e $\pi$ e fra $3\pi/2$ e $2\pi$.</p>
    <p><b>Che cosa impararne.</b> È la stessa costruzione della buca unidimensionale, con un ramo in meno: in una dimensione c&rsquo;è anche il ramo $\alpha=k\tan k$ degli stati pari, che parte da zero e incontra qualunque cerchio, anche piccolissimo. In tre dimensioni quel ramo non c&rsquo;è, e per legare una particella serve una buca di «area» $V_{0}a^{2}$ abbastanza grande.</p>`},
   {t:'prosa', title:'Alla soglia, lo stato si allarga', tag:'fisica', html:R`
@@ -900,7 +927,7 @@ CONTROLLO*/
   <p>Sopra lo zero, per $E\gt0$, la soluzione esterna è una combinazione di $\sin kr$ e $\cos kr$ con due coefficienti liberi, e il raccordo si può fare per qualunque energia: lo <span class="str" data-str="spettro">spettro</span> è continuo. Ballentine lo spiega con la condizione all&rsquo;infinito: per $E\lt0$ la soluzione $e^{\alpha r}$ è esclusa perché cresce troppo, e questo vincolo in più seleziona energie discrete; per $E\gt0$ <i>«both terms are acceptable, and neither $A$ nor $B$ needs to be eliminated»</i>.</p>`}
 ]},
 /* ---------------- 09 · L OSCILLATORE ISOTROPO IN COORDINATE SFERICHE ---------------- */
-{ num:'09', title:'L oscillatore isotropo in coordinate sferiche, e il confronto con la soluzione cartesiana', meta:'la serie di Sakurai e la sua terminazione · E = (2q + l + 3/2) hbar omega · i polinomi di Laguerre delle note del corso, e una variabile da correggere · la degenerazione contata in due modi · la tavola d esame · i gusci del modello a strati',
+{ num:'09', title:'L’oscillatore isotropo in coordinate sferiche, e il confronto con la soluzione cartesiana', meta:'la serie di Sakurai e la sua terminazione · E = (2q + l + 3/2)ħω · i polinomi di Laguerre delle note del corso, e la variabile giusta · la degenerazione contata in due modi · la tavola d’esame · i gusci del modello a strati',
   blocchi:[
   {t:'reveal', title:'La soluzione con la serie', tag:'derivazione', steps:[
    {label:'Togliere i due comportamenti estremi', body:R`
@@ -914,22 +941,22 @@ CONTROLLO*/
    <p>Quindi compaiono solo potenze pari. Per $n$ grande $a_{n+2}/a_{n}\to2/n$, che è il rapporto dei coefficienti della serie di $e^{\rho^{2}}$: se la serie non si ferma, $u$ cresce come $e^{\rho^{2}/2}$ e non è normalizzabile. Deve fermarsi, e questo succede se il numeratore si annulla per qualche $n=2q$ pari: $\lambda=4q+2l+3$, cioè</p>
    $$E_{ql}=\Big(2q+l+\frac32\Big)\hbar\omega=\Big(N+\frac32\Big)\hbar\omega,\qquad N=2q+l .$$
    <p>Sakurai chiama $N$ il numero quantico «principale» e nota che <i>«it can be shown that $q$ counts the number of nodes in the radial function»</i>. Il controllo diretto: per $l=0$ e $q=1$ la serie si ferma a $f=a_{0}\big(1-\tfrac23\rho^{2}\big)$, e $u=\rho\big(1-\tfrac23\rho^{2}\big)e^{-\rho^{2}/2}$ risolve l&rsquo;equazione con $\lambda=7$, cioè $E=\tfrac72\hbar\omega$.</p>`},
-   {label:'La versione delle note del corso, e una variabile da correggere', body:R`
+   {label:'La versione delle note del corso, e la variabile giusta', body:R`
    <p>Le note di Martinelli fanno lo stesso con $R(\xi)=\xi^{l}H_{l}(\xi)e^{-\xi^{2}/2}$, dove $H_{l}$ è un polinomio pari, e passano a una nuova variabile $t$ per ottenere l&rsquo;equazione di Laguerre</p>
    $$t\frac{d^{2}H_{l}}{dt^{2}}+\Big[\Big(l+\frac32\Big)-t\Big]\frac{dH_{l}}{dt}+\frac14(\epsilon-3-2l)H_{l}=0,$$
-   <p>che ha soluzioni polinomiali, i <span class="str" data-str="polinomi-di-laguerre">polinomi di Laguerre</span> generalizzati $L^{(l+1/2)}_{(n-l)/2}$, per $\epsilon=3+2n$ con $n\ge l$ e $n-l$ pari. Facendo il conto, questa equazione segue dalla (45) delle note con $t=\xi^{2}$. Nel testo estratto delle note si legge invece $t=\xi^{2}/2$; con quella scelta l&rsquo;equazione diventa $tH''+[(l+\tfrac32)-2t]H'+\tfrac12(\epsilon-3-2l)H=0$, che non è nella forma di Laguerre. Le relazioni fra derivate scritte subito prima sono a loro volta in parte dell&rsquo;una e in parte dell&rsquo;altra convenzione. Il risultato finale delle note, le funzioni $L^{(l+1/2)}_{(n-l)/2}(\xi^{2})$, è quello giusto, con l&rsquo;argomento $\xi^{2}$.</p>`}
+   <p>che ha soluzioni polinomiali, i <span class="str" data-str="polinomi-di-laguerre">polinomi di Laguerre</span> generalizzati $L^{(l+1/2)}_{(n-l)/2}$, per $\epsilon=3+2n$ con $n\ge l$ e $n-l$ pari. Facendo il conto, questa equazione segue dalla (45) delle note con $t=\xi^{2}$, che è anche l&rsquo;argomento dei polinomi nella formula finale, $L^{(l+1/2)}_{(n-l)/2}(\xi^{2})$. Con $t=\xi^{2}/2$ si otterrebbe invece $tH''+[(l+\tfrac32)-2t]H'+\tfrac12(\epsilon-3-2l)H=0$, che non è nella forma di Laguerre: se si incontra quella sostituzione, conviene rifare il passaggio.</p>`}
   ]},
-  {t:'plot', title:'Il potenziale efficace dell oscillatore e i primi livelli',
+  {t:'plot', title:'Il potenziale efficace dell’oscillatore e i primi livelli',
    intro:R`<p>In unità di $\tfrac12\hbar\omega$, il potenziale efficace $\rho^{2}+l(l+1)/\rho^{2}$ per $l=0$ (blu), $l=1$ (arancio), $l=2$ (verde), e i livelli $\lambda=3$, $5$, $7$ (righe sottili): $\lambda=3$ solo per $l=0$, $\lambda=5$ solo per $l=1$, $\lambda=7$ per $l=0$ con un nodo e per $l=2$.</p>`,
    plots:[{kind:'func2d', xr:[0.05,4], yr:[0,12], height:280, ticks:true,
      title:'oscillatore isotropo: potenziale efficace e livelli',
      curves:[{f:'x*x', col:'#5aa9ff', width:2.4, label:'l = 0'},
              {f:'x*x+2/(x*x)', col:'#ffb86b', width:2.4, label:'l = 1'},
              {f:'x*x+6/(x*x)', col:'#6bdc9b', width:2.4, label:'l = 2'},
-             {f:'3', col:'#c49bff', width:1.0, label:'lambda = 3, 5, 7'},
+             {f:'3', col:'#c49bff', width:1.0, label:'λ = 3, 5, 7'},
              {f:'5', col:'#c49bff', width:1.0, label:''},
              {f:'7', col:'#c49bff', width:1.0, label:''}],
-     xlabel:'rho', ylabel:'2 V eff / hbar omega'}],
+     xlabel:'ρ', ylabel:'2V_eff/ħω'}],
    leggi:R`<p><b>Che cosa guardare.</b> Il minimo del potenziale efficace per $l$ dato sta in $\rho^{2}=\sqrt{l(l+1)}$ e vale $2\sqrt{l(l+1)}$: circa $2{,}83$ per $l=1$ e $4{,}90$ per $l=2$. Il livello più basso di ogni $l$ sta sopra il minimo, a $\lambda=2l+3$: $5$ per $l=1$, $7$ per $l=2$.</p>
    <p><b>Che cosa impararne.</b> La riga $\lambda=7$ taglia due buche diverse: quella con $l=0$, dove lo stato ha un nodo radiale, e quella con $l=2$, dove non ne ha. Due problemi unidimensionali diversi danno la stessa energia: è la degenerazione «in $l$» dell&rsquo;oscillatore, che nella soluzione sferica appare come una coincidenza e nella soluzione cartesiana come ovvia.</p>`},
   {t:'reveal', title:'Due conti, stesso spettro', tag:'confronto', steps:[
@@ -941,7 +968,7 @@ CONTROLLO*/
    {label:'Perché ci sono due soluzioni', body:R`
    <p>Sakurai osserva che la hamiltoniana si può scrivere come somma di tre oscillatori $H_{i}=\hbar\omega(a_{i}^{\dagger}a_{i}+\tfrac12)$, e allora gli autostati si etichettano $|n_{x},n_{y},n_{z}\rangle$; oppure come problema centrale, con $|q\,l\,m\rangle$. Le due basi <span class="str" data-str="diagonalizzazione">diagonalizzano</span> due insiemi diversi di operatori che commutano con $H$: $(H_{x},H_{y},H_{z})$ nel primo caso, $(H,L^{2},L_{z})$ nel secondo. Che un problema si possa separare in due sistemi di coordinate diversi è il segno di una simmetria più grande di quella per rotazioni, e la degenerazione fra $l$ diversi ne è la conseguenza. Una buca sferica, che si separa solo in coordinate sferiche, non ha questa degenerazione.</p>`}
   ]},
-  {t:'prosa', title:'La tavola d esame, e i gusci', tag:'esame', html:R`
+  {t:'prosa', title:'La tavola d’esame, e i gusci', tag:'esame', html:R`
   <p>Il compito del 28-01-2014, il cui testo compare anche in testa alla raccolta 2015-2019, dà in fondo la tavola delle <i>«autofunzioni normalizzate $\varphi_{k,l,m}$ dell&rsquo;oscillatore isotropo tridimensionale»</i>, con $\beta=\sqrt{m\omega/\hbar}$ e la convenzione <i>«$k=n-l$, $n$ è il numero quantico principale [$E_{n}=(n+3/2)\hbar\omega$]»</i>:</p>
   $$\varphi_{0,0,0}=\frac{2\beta^{3/2}}{\pi^{1/4}}e^{-\beta^{2}r^{2}/2}Y_{0}^{0},\qquad \varphi_{0,1,m}=\sqrt{\frac83}\frac{\beta^{3/2}}{\pi^{1/4}}\,\beta r\,e^{-\beta^{2}r^{2}/2}Y_{1}^{m},$$
   $$\varphi_{0,2,m}=\sqrt{\frac{16}{15}}\frac{\beta^{3/2}}{\pi^{1/4}}\,\beta^{2}r^{2}e^{-\beta^{2}r^{2}/2}Y_{2}^{m},\qquad \varphi_{2,0,0}=\frac{\sqrt6\,\beta^{3/2}}{\pi^{1/4}}\Big(1-\frac23\beta^{2}r^{2}\Big)e^{-\beta^{2}r^{2}/2}Y_{0}^{0}.$$
@@ -949,7 +976,7 @@ CONTROLLO*/
   <p>Sakurai chiude la sezione con l&rsquo;uso più importante di queste funzioni, il modello a strati del nucleo, in cui protoni e neutroni si muovono in un potenziale medio. Con due stati di spin per ciascuno stato orbitale, i livelli dell&rsquo;oscillatore si riempiono con $2,6,12,20,30,\dots$ particelle, e i gusci completi cadono a $2,8,20,40,70$. I primi tre sono numeri magici osservati; i successivi osservati, $28,50,82,126$, si ottengono solo aggiungendo l&rsquo;interazione spin-orbita, ed è quello che mostra la figura del modello a strati di Sakurai, dalla colonna dell&rsquo;oscillatore a quella con l&rsquo;accoppiamento spin-orbita.</p>`}
 ]},
 /* ---------------- 10 · COMPITO DEL 28-01-2014 ---------------- */
-{ num:'10', title:'Un compito intero: l oscillatore isotropo con lo spin orbita (28-01-2014)', meta:'esame del 28 gennaio 2014 · quali funzioni d onda sono autostati · il periodo di ritorno · Sx che resta a un mezzo · il fondamentale, e una condizione del testo che non basta · lo stato con L quadro fissato',
+{ num:'10', title:'Un compito intero: l’oscillatore isotropo con lo spin orbita (28-01-2014)', meta:'esame del 28 gennaio 2014 · quali funzioni d’onda sono autostati · il periodo di ritorno · Sx che resta a un mezzo · il fondamentale, e una condizione del testo che non basta · lo stato con L² fissato',
   blocchi:[
   {t:'prosa', title:'Il testo', tag:'esame', html:R`
   <p>Una particella di massa $m$ e spin $\tfrac12$ in tre dimensioni, con</p>
@@ -957,7 +984,7 @@ CONTROLLO*/
   <p>Le funzioni d&rsquo;onda proposte, con $\beta=\sqrt{m\omega/\hbar}$, sono $\Psi_{1}=N_{1}\,r\,e^{-\beta^{2}r^{2}/2}Y_{1}^{-1}\chi_{+}$, $\Psi_{2}=N_{2}\,r\,e^{-\beta^{2}r^{2}/2}Y_{1}^{1}\chi_{+}$, $\Psi_{3}=N_{3}\,e^{-\beta^{2}r^{2}/2}\chi_{+}$. Il testo chiede (1a) quali sono autofunzioni, (1b) per quali lo stato cambia nel tempo, (1c) il tempo di ritorno nello stato iniziale, (1d) la probabilità che una misura di $S_{x}$ dia $\hbar/2$; poi (2a) il fondamentale e (2b) l&rsquo;autostato di minima energia con $\mathbf L^{2}=2\hbar^{2}$, scritti con le $\varphi_{k,l,m}$ della tavola della tappa precedente. La domanda (2c) chiede una probabilità di transizione con una perturbazione accesa a $t=0$, e richiede la teoria delle perturbazioni dipendenti dal tempo, che qui non si svolge.</p>
   <p>La struttura: la parte orbitale è un oscillatore isotropo, che commuta con $\mathbf L^{2}$, $\mathbf J^{2}$, $J_{z}$; il termine aggiunto è diagonale negli stati $|n,l,j,m_{j}\rangle$, con $\mathbf L\cdot\mathbf S=\tfrac12[j(j+1)-l(l+1)-\tfrac34]\hbar^{2}$. Quindi le energie sono esatte:</p>
   $$E=\Big(n+\frac32\Big)\hbar\omega+\alpha\Big[\frac{j(j+1)-l(l+1)-\frac34}{2}+m_{j}\Big].$$`},
-  {t:'reveal', title:'(1) Le tre funzioni d onda', tag:'soluzione', steps:[
+  {t:'reveal', title:'(1) Le tre funzioni d’onda', tag:'soluzione', steps:[
    {label:'(1a) Quali sono autostati', body:R`
    <p>$\Psi_{3}$ ha $l=0$: $\mathbf L\cdot\mathbf S=0$, $J_{z}=S_{z}=\hbar/2$, quindi è autostato con $E=\tfrac32\hbar\omega+\tfrac{\alpha}{2}$. $\Psi_{2}$ ha $m_{l}=1$ e $m_{s}=\tfrac12$: è lo stato più alto di $j=\tfrac32$, $m_{j}=\tfrac32$, unico con quel $m_{j}$ nel livello, quindi autostato di $\mathbf J^{2}$; con $\mathbf L\cdot\mathbf S=\tfrac12\hbar^{2}$, $E=\tfrac52\hbar\omega+\alpha(\tfrac12+\tfrac32)=\tfrac52\hbar\omega+2\alpha$. $\Psi_{1}$ ha $m_{l}=-1$, $m_{s}=\tfrac12$, $m_{j}=-\tfrac12$, e non è autostato: nel sottospazio con $l=1$, $m_{j}=-\tfrac12$ ci sono due stati, $|{-1},+\rangle$ e $|0,-\rangle$, e $\mathbf L\cdot\mathbf S=L_{z}S_{z}+\tfrac12(L_{+}S_{-}+L_{-}S_{+})$ li mescola. In quella base, in unità di $\hbar^{2}$,</p>
    $$\mathbf L\cdot\mathbf S=\begin{pmatrix}-\tfrac12&\tfrac{1}{\sqrt2}\\ \tfrac{1}{\sqrt2}&0\end{pmatrix},$$
@@ -972,7 +999,7 @@ CONTROLLO*/
    <p>Per $\Psi_{2}$ e $\Psi_{3}$ lo spin è $\chi_{+}$ in ogni istante, e la probabilità di $S_{x}=\hbar/2$ è $|\langle x_{+}|\chi_{+}\rangle|^{2}=\tfrac12$. Per $\Psi_{1}$ lo stato al tempo $t$ è $a(t)\,\varphi_{0,1,-1}\chi_{+}+b(t)\,\varphi_{0,1,0}\chi_{-}$, con $|a|^{2}+|b|^{2}=1$. La probabilità è il valor medio del proiettore sullo spin, e i termini incrociati contengono $\langle\varphi_{0,1,-1}|\varphi_{0,1,0}\rangle=0$, perché le armoniche con $m$ diverso sono ortogonali. Resta $\tfrac12|a|^{2}+\tfrac12|b|^{2}=\tfrac12$, costante nel tempo.</p>
    <p>La risposta è $\tfrac12$ per tutte e tre, sempre. Per $\Psi_{1}$ lo spin oscilla fra su e giù lungo $z$, ma ogni componente di spin è accompagnata da uno stato orbitale diverso e ortogonale: spin e orbita sono intrecciati, la <span class="str" data-str="matrice-densita">matrice densità</span> ridotta dello spin è diagonale lungo $z$, e lungo $x$ non c&rsquo;è nessuna coerenza da vedere.</p>`}
   ]},
-  {t:'reveal', title:'(2) Il fondamentale, e lo stato con L quadro fissato', tag:'soluzione', steps:[
+  {t:'reveal', title:'(2) Il fondamentale, e lo stato con L² fissato', tag:'soluzione', steps:[
    {label:'(2a) Il candidato del testo', body:R`
    <p>Il termine $\alpha J_{z}/\hbar$ favorisce $m_{j}$ negativo, $\alpha\mathbf L\cdot\mathbf S/\hbar^{2}$ favorisce $j=l-\tfrac12$. Con $n=0$, $l=0$, $m_{j}=-\tfrac12$: $E=\tfrac32\hbar\omega-\tfrac{\alpha}{2}$, e lo stato è $\varphi_{0,0,0}\chi_{-}$. Il miglior stato con $l=1$ è $j=\tfrac12$, $m_{j}=-\tfrac12$, a $\tfrac52\hbar\omega-\tfrac32\alpha$; la differenza con il precedente è $\hbar\omega-\alpha$, positiva per la condizione del testo. Questo è il ragionamento che il testo si aspetta.</p>`},
    {label:'Una condizione che non basta', body:R`
@@ -988,16 +1015,16 @@ CONTROLLO*/
    intro:R`<p>In unità di $\hbar\omega$, in funzione di $a=\alpha/\hbar\omega$: l&rsquo;energia del candidato $\varphi_{0,0,0}\chi_{-}$, $\tfrac32-\tfrac a2$ (blu), e del miglior stato con $l=1$ (arancio), $l=3$ (verde), $l=10$ (viola), $\tfrac32+l(1-\tfrac32a)$.</p>`,
    plots:[{kind:'func2d', xr:[0,1], yr:[-3,4.5], height:280, ticks:true,
      title:'compito 28-01-2014: energie minime per l dato',
-     curves:[{f:'1.5-x/2', col:'#5aa9ff', width:2.6, label:'l = 0, mj = -1/2'},
+     curves:[{f:'1.5-x/2', col:'#5aa9ff', width:2.6, label:'l = 0, mⱼ = −1/2'},
              {f:'1.5+1*(1-1.5*x)', col:'#ffb86b', width:2.2, label:'l = 1'},
              {f:'1.5+3*(1-1.5*x)', col:'#6bdc9b', width:2.2, label:'l = 3'},
              {f:'1.5+10*(1-1.5*x)', col:'#c49bff', width:2.2, label:'l = 10'}],
-     xlabel:'alpha / hbar omega', ylabel:'E / hbar omega'}],
+     xlabel:'α/ħω', ylabel:'E/ħω'}],
    leggi:R`<p><b>Che cosa guardare.</b> Tutte le rette con $l\ge1$ passano per $\tfrac32$ a $a=\tfrac23$, e prima di quel punto stanno sopra la blu. Dopo, ruotano verso il basso tanto più in fretta quanto più $l$ è grande: la viola incontra la blu poco dopo $a=\tfrac23$ e a $a=1$ è a $-3{,}5$.</p>
    <p><b>Che cosa impararne.</b> Un termine lineare in $J_{z}$ e in $\mathbf L\cdot\mathbf S$ cresce con $l$ come l&rsquo;energia dell&rsquo;oscillatore, e quale vinca dipende dai coefficienti. Il controllo «la hamiltoniana è limitata inferiormente?» si fa guardando il comportamento per $l$ grande, e il testo di un esame, scritto in fretta, può non averlo fatto.</p>`}
 ]},
 /* ---------------- 11 · SOLO LA PARTE ANGOLARE: IL ROTATORE ---------------- */
-{ num:'11', title:'Problemi senza parte radiale: la particella su una sfera e il rotatore', meta:'la hamiltoniana L quadro su 2I · la molecola biatomica di Picasso e la regola di Bohr · decomporre uno spinore in armoniche (02-02-2021) · il rotatore con spin del 16-02-2018 · la piccola asimmetria che apre i livelli',
+{ num:'11', title:'Problemi senza parte radiale: la particella su una sfera e il rotatore', meta:'la hamiltoniana L²/2I · la molecola biatomica di Picasso e la regola di Bohr · decomporre uno spinore in armoniche (02-02-2021) · il rotatore con spin del 16-02-2018 · la piccola asimmetria che apre i livelli',
   blocchi:[
   {t:'prosa', title:'Quando r è fissato', tag:'modello', html:R`
   <p>Molti scritti del corso vincolano la particella su una sfera, spesso di raggio unitario: «una particella di spin 1 vincolata su una sfera (rotatore)», «una particella di massa $m$ e spin $1/2$, vincolata a muoversi su una sfera di raggio unitario». Con $r=R$ fissato non c&rsquo;è equazione radiale: l&rsquo;energia cinetica è solo quella angolare, $L^{2}/2mR^{2}$, e lo spazio degli stati orbitali è quello delle funzioni sulla sfera, che le armoniche sferiche generano tutte. La hamiltoniana più semplice,</p>
@@ -1032,25 +1059,24 @@ CONTROLLO*/
    plots:[{kind:'func2d', xr:[0,8], yr:[0,75], height:250, ticks:true,
      title:'rotatore: l(l+1) contro n^2',
      curves:[{f:'x*(x+1)', col:'#5aa9ff', width:2.4, label:'l(l+1)'},
-             {f:'x*x', col:'#ffb86b', width:2.4, label:'Bohr: n^2'},
+             {f:'x*x', col:'#ffb86b', width:2.4, label:'Bohr: n²'},
              {f:'x', col:'#6bdc9b', width:1.6, label:'differenza'}],
-     xlabel:'l', ylabel:'E / (hbar^2 / 2I)'}],
+     xlabel:'l', ylabel:'E / (ħ²/2I)'}],
    leggi:R`<p><b>Che cosa guardare.</b> La differenza fra le due curve cresce come $l$, ma il loro rapporto tende a uno come $1+1/l$: per $l=8$ è $72$ contro $64$, un ottavo in più. Per $l$ piccolo la differenza è tutto: lo stato $l=0$ ha energia zero, e il primo eccitato sta a $2$ invece che a $1$.</p>
    <p><b>Che cosa impararne.</b> È la frase di Picasso: la teoria di Bohr è giusta solo per numeri quantici grandi. Gli spettri rotazionali delle molecole lo mostrano direttamente: le righe delle transizioni $l\to l+1$ cadono a $\hbar^{2}/I$ per $1,2,3,\dots$, come vuole $l(l+1)$, mentre $n^{2}$ le metterebbe a metà strada, a $\hbar^{2}/I$ per $\tfrac12,\tfrac32,\tfrac52,\dots$ Il passo fra righe è lo stesso; è la posizione della prima che decide.</p>`}
 ]},
 /* ---------------- 12 · LE FONTI A CONFRONTO, E L ORALE ---------------- */
-{ num:'12', title:'Dove le fonti divergono, e le domande d orale', meta:'algebra contro funzioni d onda · i due punti su cui le fonti non concordano · tre correzioni trovate facendo i conti · che cosa ciascuna fonte mette al centro · domande d orale',
+{ num:'12', title:'Dove le fonti divergono, e le domande d’orale', meta:'algebra contro funzioni d’onda · i due punti su cui le fonti non concordano · tre correzioni trovate facendo i conti · che cosa ciascuna fonte mette al centro · domande d’orale',
   blocchi:[
-  {t:'prosa', title:'Algebra contro funzioni d onda', tag:'formalismi', html:R`
-  <p>Il problema centrale è il punto in cui due formalismi si incontrano e non dicono esattamente la stessa cosa. Il documento di sintesi sui postulati che Giuseppe ha caricato, scritto da un compagno di corso, mette in tavola le formulazioni della meccanica quantistica e scrive della formulazione matriciale che <i>«brilla»</i> negli <i>«spettri algebrici (oscillatore, momento angolare)»</i>, e di quella ondulatoria che è <i>«meno naturale per lo spin»</i>. Questo movimento mostra perché. L&rsquo;algebra del momento angolare dà interi e semiinteri, senza distinguere; le funzioni d&rsquo;onda sulla sfera danno solo interi, e lo spin, che non è una funzione della direzione, resta fuori dalle armoniche sferiche e va aggiunto come un fattore a parte.</p>
-  <p>Le fonti si dividono su come giustificare la selezione degli interi. Picasso e Griffiths usano la funzione d&rsquo;onda a un sol valore, Griffiths con una nota che ne ammette la debolezza. Shankar usa l&rsquo;hermiticità di $L_{z}$. Sakurai mette in fila tre argomenti, di cui il più convincente è la scala che per $l=\tfrac12$ produce funzioni singolari. Ballentine rifiuta le condizioni al contorno come fondamento e dà una prova puramente algebrica, scrivendo $L_{z}$ come differenza di due oscillatori. La prova di Ballentine è anche la risposta al documento: l&rsquo;algebra da sola non basta, ma l&rsquo;algebra di $\mathbf Q$ e $\mathbf P$, non quella del momento angolare, sì.</p>`},
-  {t:'prosa', title:'Il secondo punto di disaccordo: la condizione nell origine', tag:'fonti', html:R`
+  {t:'prosa', title:'Algebra contro funzioni d’onda', tag:'formalismi', html:R`
+  <p>Il problema centrale è il punto in cui due formalismi si incontrano e non dicono esattamente la stessa cosa. Si legge spesso che la formulazione matriciale <i>«brilla»</i> negli <i>«spettri algebrici (oscillatore, momento angolare)»</i>, e che quella ondulatoria è <i>«meno naturale per lo spin»</i>. Questo movimento mostra perché. L&rsquo;algebra del momento angolare dà interi e semiinteri, senza distinguere; le funzioni d&rsquo;onda sulla sfera danno solo interi, e lo spin, che non è una funzione della direzione, resta fuori dalle armoniche sferiche e va aggiunto come un fattore a parte.</p>
+  <p>Le fonti si dividono su come giustificare la selezione degli interi. Picasso e Griffiths usano la funzione d&rsquo;onda a un sol valore, Griffiths con una nota che ne ammette la debolezza. Shankar usa l&rsquo;hermiticità di $L_{z}$. Sakurai mette in fila tre argomenti, di cui il più convincente è la scala che per $l=\tfrac12$ produce funzioni singolari. Ballentine rifiuta le condizioni al contorno come fondamento e dà una prova puramente algebrica, scrivendo $L_{z}$ come differenza di due oscillatori. La prova di Ballentine è anche la risposta a quel giudizio: l&rsquo;algebra da sola non basta, ma l&rsquo;algebra di $\mathbf Q$ e $\mathbf P$, non quella del momento angolare, sì.</p>`},
+  {t:'prosa', title:'Il secondo punto di disaccordo: la condizione nell’origine', tag:'fonti', html:R`
   <p>Il secondo punto è $u(0)=0$, e qui il disaccordo è sulla ragione, non sul risultato. Picasso la deduce dal dominio del laplaciano, Landau dalla finitezza della funzione d&rsquo;onda, Ballentine dal rifiuto delle singolarità, Sakurai dal flusso di probabilità, Shankar dall&rsquo;hermiticità e dall&rsquo;identità $\nabla^{2}(1/r)=-4\pi\delta^{3}(\mathbf r)$; Griffiths dichiara che la normalizzabilità non basta e rimanda a Shankar. Per $l\ge1$ la questione non si pone, perché la soluzione irregolare non è normalizzabile. Per $l=0$ i due argomenti che reggono sono quello di Picasso e quello di Shankar, e dicono la stessa cosa in due lingue: una $1/r$ nell&rsquo;origine è l&rsquo;autofunzione di un&rsquo;altra hamiltoniana.</p>`},
-  {t:'prosa', title:'Tre correzioni trovate facendo i conti', tag:'errata', html:R`
-  <p><b>Sakurai, gli zeri di $j_{2}$.</b> Nel testo estratto della seconda edizione si leggono $5{,}84$, $8{,}96$, $12{,}25$; il calcolo dà $5{,}763$, $9{,}095$, $12{,}323$. Gli zeri di $j_{1}$ riportati nella stessa riga sono corretti.</p>
-  <p><b>Le note di Martinelli, la variabile dell&rsquo;equazione di Laguerre.</b> Nel testo estratto si legge $t=\xi^{2}/2$; l&rsquo;equazione (47) delle note segue dalla (45) con $t=\xi^{2}$, che è anche l&rsquo;argomento dei polinomi di Laguerre nella formula finale.</p>
+  {t:'prosa', title:'Una correzione trovata facendo i conti, e una distinzione', tag:'errata', html:R`
+  
   <p><b>Il compito del 28-01-2014, la condizione su $\alpha$.</b> Con $0\lt\alpha\lt\hbar\omega$, come scrive il testo, la hamiltoniana non è limitata inferiormente se $\alpha\gt\tfrac23\hbar\omega$: gli stati con $j=l-\tfrac12$, $m_{j}=-j$ hanno energia $\tfrac32\hbar\omega+l(\hbar\omega-\tfrac32\alpha)$. Lo stato fondamentale che il testo si aspetta esiste solo per $\alpha\lt\tfrac23\hbar\omega$.</p>
-  <p>A queste si aggiunge una distinzione che le fonti fanno in silenzio: l&rsquo;impulso radiale di Picasso, $-i\hbar\,\partial_{r}$, non è hermitiano, quello di Landau, $-i\hbar\,\frac1r\partial_{r}r$, sì. Le due definizioni portano alla stessa energia cinetica, ma solo la seconda dà un operatore che si possa misurare.</p>`},
+  <p>A questa si aggiunge una distinzione che le fonti fanno in silenzio: l&rsquo;impulso radiale di Picasso, $-i\hbar\,\partial_{r}$, non è hermitiano, quello di Landau, $-i\hbar\,\frac1r\partial_{r}r$, lo è nel senso dei valori medi. Nemmeno quest&rsquo;ultimo, però, è autoaggiunto sulla semiretta, e non è un&rsquo;osservabile in senso stretto. Le due definizioni portano alla stessa energia cinetica, ed è quella, non l&rsquo;impulso radiale, l&rsquo;operatore che si misura.</p>`},
   {t:'prosa', title:'Che cosa ciascuna fonte mette al centro', tag:'fonti', html:R`
   <p><b>Sakurai</b> parte da $\mathbf L$ come generatore delle rotazioni, ricava le armoniche con gli operatori a scala, e tratta tre potenziali, la particella libera, la buca infinita e l&rsquo;oscillatore, prima dell&rsquo;idrogeno, chiudendo con il modello a strati nucleare. <b>Picasso</b> è il più strutturale: degenerazione dal teorema di degenerazione, parità dall&rsquo;inversione come scalare, condizione nell&rsquo;origine dal dominio del laplaciano. <b>Landau</b> porta tutto al moto unidimensionale e ne trae le conseguenze in poche righe: livelli radiali non degeneri, numero quantico radiale, fondamentale sempre $s$. <b>Griffiths</b> è il più esplicito nei passaggi e il più onesto nelle note sulle debolezze. <b>Shankar</b> è il più attento alle condizioni al contorno e al comportamento all&rsquo;infinito. <b>Ballentine</b> è il più critico, e il solo a dare una prova degli interi che non dipende da nessuna condizione sulle funzioni. Le note del corso, sull&rsquo;oscillatore, fanno il ponte fra la soluzione cartesiana e quella sferica.</p>`},
   {t:'collaudo', title:'Domande d’orale', items:[
@@ -1089,7 +1115,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1098,13 +1124,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1114,7 +1140,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1131,7 +1157,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1150,7 +1176,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1160,12 +1186,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1176,8 +1202,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1186,13 +1212,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1203,7 +1229,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1212,12 +1238,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1258,7 +1284,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

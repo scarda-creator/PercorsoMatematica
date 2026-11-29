@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -274,7 +303,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -458,7 +487,7 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "expand(n**2+n/2-(3*n**2-(n-1)*n)/2)", "vale": "0", "dove": "08", "appare": "per $l=n-1$, $n^{2}+\\tfrac n2$"},
  {"tipo": "uguale", "sinistra": "(Rational(3,2)*n**2)/(n**2)-1", "vale": "Rational(1,2)", "dove": "08", "appare": "un raggio medio del $50\\%$ più grande"},
  {"tipo": "numero", "espr": "1.5*100**2*0.529e-10*1e6", "vale": "0.79", "dove": "08", "appare": "ha dimensioni dell&rsquo;ordine del micron"},
- {"tipo": "uguale", "sinistra": "Rational(3,4)*3", "vale": "Rational(9,4)", "dove": "08", "appare": "$\\langle r^{2}\\rangle\\langle P^{2}\\rangle\\ge\\tfrac34\\hbar^{2}\\cdot3$"},
+ {"tipo": "uguale", "sinistra": "3*Rational(1,4)", "vale": "Rational(3,4)", "dove": "08", "appare": "\\ge3\\cdot\\tfrac14\\hbar^{2}"},
  {"tipo": "uguale", "sinistra": "simplify((Rational(9,4)*hbar**2)/(2*mu)-3*hbar**2/(8*mu))", "vale": "3*hbar**2/(4*mu)", "dove": "08", "appare": "cioè $\\langle r^{2}\\rangle\\langle T\\rangle\\ge3\\hbar^{2}/8\\mu$"},
  {"tipo": "uguale", "sinistra": "expand(3*(3*Rational(1,4)))*Rational(1,2)", "vale": "Rational(9,8)", "dove": "08", "appare": "\\ge\\frac{9\\hbar^{2}}{8\\mu},"},
  {"tipo": "uguale", "sinistra": "simplify(3*a**2*hbar**2/(2*mu*a**2))", "vale": "3*hbar**2/(2*mu)", "dove": "08", "appare": "il prodotto vale $3\\hbar^{2}/2\\mu$", "ipotesi": {"a": "positive"}},
@@ -527,7 +556,7 @@ MOVIMENTO*/
 CONTROLLO*/
 
 /* ---------------- 00 · DI COSA PARLA QUESTO MOVIMENTO ---------------- */
-{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.19 · il solo atomo risolto per intero · uno spettro che Bohr aveva già scritto · una degenerazione che le rotazioni non spiegano · le cose che servono all esame',
+{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.19 · il solo atomo risolto per intero · uno spettro che Bohr aveva già scritto · una degenerazione che le rotazioni non spiegano · le cose che servono all’esame',
   blocchi:[
   {t:'prosa', title:'Il problema più importante, risolto una volta', tag:'architettura', html:R`
   <p>Griffiths introduce la formula dei livelli dell&rsquo;idrogeno come <i>«by any measure the most important result in all of quantum mechanics»</i>, e Shankar chiude il suo capitolo dicendo che tutte le correzioni successive sono <i>«icing on the cake»</i>: <i>«the simple nonrelativistic Schrödinger equation by itself provides an excellent description of the hydrogen spectrum»</i>. È anche uno dei pochissimi sistemi realistici che si risolvono esattamente; Griffiths, davanti alle autofunzioni normalizzate, scrive: <i>«They are not pretty, but don&rsquo;t complain, this is one of the very few realistic systems that can be solved at all, in exact closed form»</i>.</p>
@@ -540,7 +569,7 @@ CONTROLLO*/
   <p><b>Che cosa il movimento non fa.</b> Non calcola la struttura fine né l&rsquo;effetto Stark, che sono perturbazioni su questi livelli; non tratta lo spettro continuo oltre a dire che esiste. Usa lo spin solo nel compito della tappa 09.</p>`}
 ]},
 /* ---------------- 01 · LE SCALE ---------------- */
-{ num:'01', title:'La hamiltoniana e le scale dell atomo', meta:'dal problema a due corpi alla particella di massa ridotta · raggio di Bohr e rydberg · la costante di struttura fine · le unità atomiche di Landau · un argomento dimensionale che indovina troppo',
+{ num:'01', title:'La hamiltoniana e le scale dell’atomo', meta:'dal problema a due corpi alla particella di massa ridotta · raggio di Bohr e rydberg · la costante di struttura fine · le unità atomiche di Landau · un argomento dimensionale che indovina troppo',
   blocchi:[
   {t:'prosa', title:'La hamiltoniana', tag:'impostazione', html:R`
   <p>L&rsquo;atomo di idrogeno è un elettrone e un protone. Ballentine parte dalla hamiltoniana dei due corpi e passa alle coordinate del centro di massa e relative, con l&rsquo;osservazione che il cambio di variabili <i>«is an example of a canonical transformation»</i>; il centro di massa <i>«behaves as a free particle, and its motion is not coupled to the relative coordinate»</i>, e resta il problema di una particella di massa ridotta $\mu$ nel potenziale coulombiano:</p>
@@ -596,9 +625,9 @@ CONTROLLO*/
    intro:R`<p>Per $l=0$ e $\rho_{0}=2{,}2$, appena sopra il valore permesso $\rho_{0}=2$: la soluzione regolare nell&rsquo;origine, calcolata sommando la serie, $\rho e^{-\rho}v(\rho)$ (blu), e la soluzione permessa $\rho e^{-\rho}$ per $\rho_{0}=2$ (arancio).</p>`,
    plots:[{kind:'func2d', xr:[0,12], yr:[-0.6,0.6], height:260, ticks:true,
      title:'idrogeno, l = 0: energia sbagliata contro energia giusta',
-     curves:[{f:'(function(r){var c=1,s=0,t=1;for(var j=0;j<80;j++){s+=c*t;c=c*(2*(j+1)-2.2)/((j+1)*(j+2));t*=r;}return r*Math.exp(-r)*s;})(x)', col:'#5aa9ff', width:2.4, label:'rho0 = 2.2'},
-             {f:'x*Math.exp(-x)', col:'#ffb86b', width:2.4, label:'rho0 = 2 (n = 1)'}],
-     xlabel:'rho', ylabel:'u(rho)'}],
+     curves:[{f:'(function(r){var c=1,s=0,t=1;for(var j=0;j<80;j++){s+=c*t;c=c*(2*(j+1)-2.2)/((j+1)*(j+2));t*=r;}return r*Math.exp(-r)*s;})(x)', col:'#5aa9ff', width:2.4, label:'ρ₀ = 2,2'},
+             {f:'x*Math.exp(-x)', col:'#ffb86b', width:2.4, label:'ρ₀ = 2 (n = 1)'}],
+     xlabel:'ρ', ylabel:'u(ρ)'}],
    leggi:R`<p><b>Che cosa guardare.</b> Vicino all&rsquo;origine le due curve partono insieme, come $\rho$. Già a $\rho=1$ la blu sta sotto, $0{,}315$ contro $0{,}368$; fra $\rho=2$ e $\rho=3$ attraversa l&rsquo;asse, e invece di andare a zero diverge verso il basso, a $\rho=10$ vale già circa $-44$: la serie che non si ferma ricostruisce un pezzo di $e^{\rho}$, che vince il fattore $e^{-\rho}$.</p>
    <p><b>Che cosa impararne.</b> La quantizzazione dell&rsquo;energia non è imposta dall&rsquo;esterno: per un&rsquo;energia qualunque la soluzione regolare nell&rsquo;origine esiste sempre, ma all&rsquo;infinito esplode. Solo per i valori discreti $\rho_{0}=2n$ le due condizioni, all&rsquo;origine e all&rsquo;infinito, si possono soddisfare insieme. È la stessa cosa che Shankar dice in generale per i potenziali centrali.</p>`}
 ]},
@@ -623,7 +652,7 @@ CONTROLLO*/
    intro:R`<p>Energie $E_{n}=-13{,}6/n^{2}$ eV in funzione di $n$, lette sugli interi (blu), e i limiti delle serie di Lyman ($-13{,}6$ eV), Balmer ($-3{,}4$ eV) e Paschen ($-1{,}51$ eV), da cui partono le transizioni (righe sottili).</p>`,
    plots:[{kind:'func2d', xr:[1,12], yr:[-14.5,0.5], height:280, ticks:true,
      title:'idrogeno: livelli di energia',
-     curves:[{f:'-13.6/(x*x)', col:'#5aa9ff', width:2.6, label:'E_n'},
+     curves:[{f:'-13.6/(x*x)', col:'#5aa9ff', width:2.6, label:'Eₙ'},
              {f:'-13.6', col:'#ffb86b', width:1.0, label:'n = 1 (Lyman)'},
              {f:'-3.4', col:'#6bdc9b', width:1.0, label:'n = 2 (Balmer)'},
              {f:'-13.6/9', col:'#c49bff', width:1.0, label:'n = 3 (Paschen)'},
@@ -633,7 +662,7 @@ CONTROLLO*/
    <p><b>Che cosa impararne.</b> Le serie stanno in regioni dello spettro elettromagnetico separate perché le distanze dal livello più basso della serie sono di ordini di grandezza diversi: ultravioletto per Lyman, visibile per Balmer, infrarosso per Paschen. Ogni serie si accumula verso il suo limite, l&rsquo;energia di ionizzazione dal livello di arrivo.</p>`}
 ]},
 /* ---------------- 04 · LA DEGENERAZIONE ---------------- */
-{ num:'04', title:'La degenerazione n quadro: contarla, e leggerla classicamente', meta:'per ogni n gli l da 0 a n meno 1 · la somma 2l+1 · accidentale, nome sbagliato, non accidentale · l energia dipende dal semiasse maggiore · il fattore quattro degli spin',
+{ num:'04', title:'La degenerazione n²: contarla, e leggerla classicamente', meta:'per ogni n gli l da 0 a n − 1 · la somma 2l+1 · accidentale, nome sbagliato, non accidentale · l’energia dipende dal semiasse maggiore · il fattore quattro degli spin',
   blocchi:[
   {t:'prosa', title:'Il conteggio', tag:'conto', html:R`
   <p>L&rsquo;energia dipende solo da $n=n_{r}+l+1$, con $n_{r}$ il numero quantico radiale:
@@ -651,9 +680,9 @@ CONTROLLO*/
   <p>Il confronto con Bohr completa il quadro: con orbite circolari, $E_{n}=-e^{2}/2r_{n}$ e $r_{n}=n^{2}a_{0}$, cioè lo stesso spettro, ma con un solo momento angolare per livello, $n\hbar$. La meccanica quantistica dà per lo stesso $n$ tutti gli $l$ da $0$ a $n-1$, e nessuno uguale a $n$: il fondamentale ha $l=0$, non $l=1$. Sakurai sottolinea il disaccordo: <i>«there is a stark disagreement between the energy-level properties predicted by modern quantum mechanics, and those of the old Bohr model of the atom»</i>.</p>`}
 ]},
 /* ---------------- 05 · IL VETTORE DI LENZ ---------------- */
-{ num:'05', title:'Il vettore di Lenz e la simmetria in quattro dimensioni', meta:'una costante del moto in più · orbite chiuse · la versione hermitiana · l algebra di SO(4) · i livelli di Pauli senza equazione di Schroedinger · Fock e le traiettorie chiuse di Landau',
+{ num:'05', title:'Il vettore di Lenz e la simmetria in quattro dimensioni', meta:'una costante del moto in più · orbite chiuse · la versione hermitiana · l’algebra di SO(4) · i livelli di Pauli senza equazione di Schroedinger · Fock e le traiettorie chiuse di Landau',
   blocchi:[
-  {t:'prosa', title:'Classicamente: l ellisse che non ruota', tag:'meccanica classica', html:R`
+  {t:'prosa', title:'Classicamente: l’ellisse che non ruota', tag:'meccanica classica', html:R`
   <p>Sakurai parte dalle orbite. Nel problema di Keplero le orbite sono ellissi chiuse, e <i>«the fact that the solution leads to elliptical orbits that are closed means that there should be some (vector) constant of the motion that maintains the orientation of the major axis of the ellipse. We know that even a small deviation from a $1/r$ potential leads to precession of this axis»</i>. La costante è il vettore di Lenz, o di Runge-Lenz,</p>
   $$\mathbf M=\frac{\mathbf p\times\mathbf L}{m}-\frac{Ze^{2}}{r}\,\mathbf r .$$
   <p>Che si conservi si verifica con le <span class="str" data-str="parentesi-di-poisson">parentesi di Poisson</span>: $\{M_{z},H\}=0$ per $H=p^{2}/2m-Ze^{2}/r$, e lo stesso per le altre componenti. $\mathbf M$ è perpendicolare a $\mathbf L$, perché $\mathbf L\cdot(\mathbf p\times\mathbf L)=0$ e $\mathbf L\cdot\mathbf r=0$, quindi sta nel piano dell&rsquo;orbita; il suo modulo è fissato dall&rsquo;energia e dal momento angolare, $M^{2}=\frac{2H}{m}L^{2}+Z^{2}e^{4}$. Per un&rsquo;orbita circolare è nullo. Shankar fa vedere nell&rsquo;esercizio 13.2.1 che $\mathbf M$ punta lungo l&rsquo;asse maggiore: <i>«the conservation of $\mathbf n$ implies that not only is the orbit confined to a plane perpendicular to $\mathbf l$ (as in any rotationally invariant problem) it is also closed»</i>.</p>
@@ -662,11 +691,11 @@ CONTROLLO*/
    intro:R`<p>Ellissi kepleriane con lo stesso semiasse maggiore $A=1$ e quindi la stessa energia $-Ze^{2}/2A$, con il fuoco nell&rsquo;origine: eccentricità $0$ (blu), $0{,}6$ (arancio), $0{,}9$ (verde). Il momento angolare è proporzionale al semiasse minore $A\sqrt{1-\epsilon^{2}}$.</p>`,
    plots:[{kind:'func2d', xr:[-2,1], yr:[-1.1,1.1], height:280, ticks:true,
      title:'Keplero: stessa energia, momenti angolari diversi',
-     curves:[{f:'Math.sqrt(Math.max(0,1-x*x))', col:'#5aa9ff', width:2.2, label:'e = 0'},
+     curves:[{f:'Math.sqrt(Math.max(0,1-x*x))', col:'#5aa9ff', width:2.2, label:'ε = 0'},
              {f:'-Math.sqrt(Math.max(0,1-x*x))', col:'#5aa9ff', width:2.2, label:''},
-             {f:'0.8*Math.sqrt(1-(x+0.6)*(x+0.6))', col:'#ffb86b', width:2.2, label:'e = 0.6'},
+             {f:'0.8*Math.sqrt(1-(x+0.6)*(x+0.6))', col:'#ffb86b', width:2.2, label:'ε = 0,6'},
              {f:'-0.8*Math.sqrt(1-(x+0.6)*(x+0.6))', col:'#ffb86b', width:2.2, label:''},
-             {f:'0.4359*Math.sqrt(1-(x+0.9)*(x+0.9))', col:'#6bdc9b', width:2.2, label:'e = 0.9'},
+             {f:'0.4359*Math.sqrt(1-(x+0.9)*(x+0.9))', col:'#6bdc9b', width:2.2, label:'ε = 0,9'},
              {f:'-0.4359*Math.sqrt(1-(x+0.9)*(x+0.9))', col:'#6bdc9b', width:2.2, label:''}],
      xlabel:'x / A', ylabel:'y / A'}],
    leggi:R`<p><b>Che cosa guardare.</b> Le tre orbite hanno lo stesso asse maggiore, di lunghezza $2A$, e il fuoco nell&rsquo;origine. Il perielio, il punto più vicino al fuoco, sta a distanza $A(1-\epsilon)$: $1$ per il cerchio, $0{,}4$ e $0{,}1$ per le due ellissi. Il vettore di Lenz punta dal fuoco verso il perielio, con modulo $Ze^{2}\epsilon$: zero per il cerchio.</p>
@@ -686,7 +715,7 @@ CONTROLLO*/
    $$I^{2}+K^{2}=\tfrac12\big(L^{2}+N^{2}\big)=\tfrac12\Big(L^{2}-\frac{m}{2E}M^{2}\Big)=\tfrac12\Big(-\hbar^{2}-\frac{mZ^{2}e^{4}}{2E}\Big),$$
    <p>dove $L^{2}$ si è cancellato grazie alla relazione per $M^{2}$. Con $I^{2}+K^{2}=2k(k+1)\hbar^{2}$ si ricava</p>
    $$E=-\frac{mZ^{2}e^{4}}{2\hbar^{2}(2k+1)^{2}},$$
-   <p>cioè la formula di Bohr con $n=2k+1$, e $k$ che va da $0$ a semiinteri: $n=1,2,3,\dots$ La degenerazione è $(2i+1)(2k+1)=(2k+1)^{2}=n^{2}$. Sakurai conclude: <i>«it is now clear that the degeneracy is no accident. It is worth noting that we have just solved for the eigenvalues of the hydrogen atom without ever resorting to solving the Schrödinger equation [...] This solution was apparently first carried out by Pauli»</i>.</p>`}
+   <p>cioè la formula di Bohr con $n=2k+1$, con $k=0,\tfrac12,1,\dots$, cioè $n=1,2,3,\dots$ La degenerazione è $(2i+1)(2k+1)=(2k+1)^{2}=n^{2}$. Sakurai conclude: <i>«it is now clear that the degeneracy is no accident. It is worth noting that we have just solved for the eigenvalues of the hydrogen atom without ever resorting to solving the Schrödinger equation [...] This solution was apparently first carried out by Pauli»</i>.</p>`}
   ]}
 ]},
 /* ---------------- 06 · COORDINATE PARABOLICHE ---------------- */
@@ -706,7 +735,7 @@ CONTROLLO*/
   <p>Gli stati parabolici hanno una proprietà che quelli sferici non hanno: non sono di parità definita, e possono avere un dipolo elettrico. Ballentine osserva che $\langle z\rangle$ è approssimativamente proporzionale a $n(n_{2}-n_{1})$, e che <i>«among all states with fixed values of $n$ and $m$, the state with the largest value of $n_{2}-n_{1}$ will exhibit the greatest polarization. These state functions are useful in describing a hydrogen atom in an external electric field»</i>. È per questo che nell&rsquo;idrogeno un campo elettrico produce uno spostamento lineare dei livelli: la base parabolica è già quella che <span class="str" data-str="diagonalizzazione">diagonalizza</span> la perturbazione.</p>`}
 ]},
 /* ---------------- 07 · LE FUNZIONI D ONDA ---------------- */
-{ num:'07', title:'Le funzioni d onda: le R_nl che servono, e le convenzioni che cambiano', meta:'la tavola delle prime funzioni radiali · lo stato fondamentale · i nodi dal teorema di oscillazione · densità radiali · i polinomi di Laguerre in tre convenzioni',
+{ num:'07', title:'Le funzioni d’onda: le Rₙₗ che servono, e le convenzioni che cambiano', meta:'la tavola delle prime funzioni radiali · lo stato fondamentale · i nodi dal teorema di oscillazione · densità radiali · i polinomi di Laguerre in tre convenzioni',
   blocchi:[
   {t:'prosa', title:'Le prime funzioni radiali', tag:'tavola', html:R`
   <p>Le autofunzioni sono $\psi_{nlm}=R_{nl}(r)Y_{l}^{m}(\theta,\phi)$, con la parte radiale fatta di un polinomio di grado $n-l-1$, del fattore $r^{l}$ e dell&rsquo;esponenziale $e^{-r/na_{0}}$. Le prime, normalizzate con $\int_{0}^{\infty}R_{nl}^{2}r^{2}dr=1$, sono quelle della tavola 4.7 di Griffiths e della (11.41) di Picasso:</p>
@@ -723,13 +752,13 @@ CONTROLLO*/
      curves:[{f:'4*x*x*Math.exp(-2*x)', col:'#5aa9ff', width:2.4, label:'1s'},
              {f:'0.5*x*x*Math.pow(1-x/2,2)*Math.exp(-x)', col:'#ffb86b', width:2.4, label:'2s'},
              {f:'x*x*x*x*Math.exp(-x)/24', col:'#6bdc9b', width:2.4, label:'2p'}],
-     xlabel:'r / a0', ylabel:'P(r) a0'},
+     xlabel:'r / a₀', ylabel:'P(r)·a₀'},
      {kind:'func2d', xr:[0,25], yr:[0,0.12], height:240, ticks:true,
      title:'n = 3',
      curves:[{f:'4/27*x*x*Math.pow(1-2*x/3+2*x*x/27,2)*Math.exp(-2*x/3)', col:'#5aa9ff', width:2.4, label:'3s'},
              {f:'64/(729*6)*x*x*x*x*Math.pow(1-x/6,2)*Math.exp(-2*x/3)', col:'#ffb86b', width:2.4, label:'3p'},
              {f:'16/(6561*30)*Math.pow(x,6)*Math.exp(-2*x/3)', col:'#6bdc9b', width:2.4, label:'3d'}],
-     xlabel:'r / a0', ylabel:'P(r) a0'}],
+     xlabel:'r / a₀', ylabel:'P(r)·a₀'}],
    leggi:R`<p><b>Che cosa guardare.</b> $1s$ ha il massimo in $r=a_{0}$. $2p$ e $3d$, che hanno $l=n-1$, hanno una sola gobba con il massimo in $4a_{0}$ e $9a_{0}$. Gli stati con $l$ più piccolo hanno più gobbe, con una gobba interna piccola vicino al nucleo: è la penetrazione, e Picasso nota che <i>«anche se sembra il contrario»</i> le funzioni sono tutte normalizzate, perché il fattore $r^{2}$ pesa la regione esterna.</p>
    <p><b>Che cosa impararne.</b> Nell&rsquo;idrogeno la penetrazione non cambia l&rsquo;energia, perché $2s$ e $2p$ sono degeneri. Negli atomi con più elettroni gli elettroni interni schermano il nucleo, e gli stati che penetrano di più, quelli con $l$ piccolo, sentono più carica e scendono: è il motivo per cui la degenerazione in $l$ c&rsquo;è solo nell&rsquo;idrogeno.</p>`},
   {t:'prosa', title:'I polinomi di Laguerre: tre convenzioni', tag:'convenzioni', html:R`
@@ -737,7 +766,7 @@ CONTROLLO*/
   <p>Le funzioni radiali normalizzate sono le stesse in tutte le convenzioni; cambiano i nomi dei polinomi e il segno complessivo. In un esercizio conviene non partire dalla formula generale ma dalla ricorrenza, o dalla tavola, che non dipendono dalla convenzione.</p>`}
 ]},
 /* ---------------- 08 · QUANTO E GRANDE L ATOMO ---------------- */
-{ num:'08', title:'Quanto è grande l atomo: valori medi, viriale, indeterminazione', meta:'tre definizioni di raggio di Picasso · r medio, r quadro medio, uno su r medio · il teorema del viriale · i problemi di Griffiths · la disuguaglianza di Ballentine e il deutone',
+{ num:'08', title:'Quanto è grande l’atomo: valori medi, viriale, indeterminazione', meta:'tre definizioni di raggio di Picasso · ⟨r⟩, ⟨r²⟩, ⟨1/r⟩ · il teorema del viriale · i problemi di Griffiths · la disuguaglianza di Ballentine e il deutone',
   blocchi:[
   {t:'prosa', title:'Tre definizioni di dimensione', tag:'Picasso', html:R`
   <p>Nella teoria di Bohr l&rsquo;atomo aveva un raggio, quello dell&rsquo;orbita. Picasso osserva che <i>«nello schema attuale non ha più senso dire che l&rsquo;elettrone ruota su determinate orbite»</i>, ma che si può ancora parlare di dimensioni medie, e ne propone tre: il raggio della sfera entro cui la probabilità è, per esempio, il $90\%$; il valor medio di $r$; il reciproco del valor medio di $1/r$. Per il fondamentale danno $2{,}66\,a_{0}$, $\tfrac32a_{0}$ e $a_{0}$. In generale</p>
@@ -755,23 +784,23 @@ CONTROLLO*/
   <p>Shankar mostra come ottenere $\langle1/r\rangle$ senza integrali. In uno stato stazionario la derivata temporale del valor medio di $\mathbf R\cdot\mathbf P$ è nulla, e il teorema di Ehrenfest dà $2\langle T\rangle=\langle\mathbf r\cdot\nabla V\rangle$. Per $V=-e^{2}/r$ il secondo membro è $-\langle V\rangle$, quindi $\langle T\rangle=-\tfrac12\langle V\rangle$, <i>«which is just the quantum version of the classical virial theorem»</i>, ed</p>
   $$E_{n}=\tfrac12\langle V\rangle=-\frac{e^{2}}{2}\Big\langle\frac1r\Big\rangle\quad\Longrightarrow\quad\Big\langle\frac1r\Big\rangle=\frac{1}{n^{2}a_{0}} .$$
   <p>Shankar aggiunge una cautela sul passaggio da $\langle1/r\rangle$ a $1/\langle r\rangle$: sono dello stesso ordine di grandezza in questo caso, ma <i>«it is not true in an $s$ state that $\langle1/r^{4}\rangle\sim1/\langle r^{4}\rangle$, since $\langle1/r^{4}\rangle$ is divergent while $1/\langle r^{4}\rangle$ is not»</i>.</p>`},
-  {t:'plot', title:'Come cresce l atomo con n',
+  {t:'plot', title:'Come cresce l’atomo con n',
    intro:R`<p>In unità di $a_{0}$: $\langle r\rangle$ per $l=0$, $\tfrac32n^{2}$ (blu), e per $l=n-1$, $n^{2}+\tfrac n2$ (arancio), confrontati con il raggio di Bohr $n^{2}$ (verde), che coincide con $1/\langle r^{-1}\rangle$.</p>`,
    plots:[{kind:'func2d', xr:[1,8], yr:[0,100], height:250, ticks:true,
      title:'raggio medio contro n',
      curves:[{f:'1.5*x*x', col:'#5aa9ff', width:2.4, label:'l = 0'},
-             {f:'x*x+x/2', col:'#ffb86b', width:2.4, label:'l = n-1'},
-             {f:'x*x', col:'#6bdc9b', width:2.0, label:'Bohr: n^2'}],
-     xlabel:'n', ylabel:'<r> / a0'}],
+             {f:'x*x+x/2', col:'#ffb86b', width:2.4, label:'l = n − 1'},
+             {f:'x*x', col:'#6bdc9b', width:2.0, label:'Bohr: n²'}],
+     xlabel:'n', ylabel:'⟨r⟩ / a₀'}],
    leggi:R`<p><b>Che cosa guardare.</b> Gli stati con $l=n-1$, le «orbite circolari», stanno appena sopra il raggio di Bohr; gli stati $s$, le orbite più schiacciate, hanno un raggio medio del $50\%$ più grande, perché passano molto tempo lontano dal nucleo.</p>
    <p><b>Che cosa impararne.</b> La crescita come $n^{2}$ è la stessa per tutti gli $l$: un atomo con $n=100$, uno stato di Rydberg, ha dimensioni dell&rsquo;ordine del micron. La dipendenza da $l$ è una correzione relativa dell&rsquo;ordine di $1/n$ nel rapporto fra le due curve.</p>`},
   {t:'reveal', title:'Ballentine: una disuguaglianza vera al posto della stima', tag:'indeterminazione', steps:[
    {label:'La disuguaglianza', body:R`
-   <p>Dalle regole di commutazione delle coordinate relative segue la disuguaglianza di indeterminazione per ciascuna componente. Per uno stato legato $\langle\mathbf P\rangle=0$, e scegliendo l&rsquo;origine in modo che $\langle\mathbf r\rangle=0$ si ottiene $\langle r^{2}\rangle\langle P^{2}\rangle\ge\tfrac34\hbar^{2}\cdot3$, cioè $\langle r^{2}\rangle\langle T\rangle\ge3\hbar^{2}/8\mu$. Per uno stato con $l=0$, che è a simmetria sferica, ogni componente porta un terzo, e la disuguaglianza si rafforza:</p>
+   <p>Dalle regole di commutazione delle coordinate relative segue la disuguaglianza di indeterminazione per ciascuna componente. Per uno stato legato $\langle\mathbf P\rangle=0$, e scegliendo l&rsquo;origine in modo che $\langle\mathbf r\rangle=0$ sommando le tre componenti si ottiene $\langle r^{2}\rangle\langle P^{2}\rangle\ge\sum_{i}\langle x_{i}^{2}\rangle\langle p_{i}^{2}\rangle\ge3\cdot\tfrac14\hbar^{2}$, cioè $\langle r^{2}\rangle\langle T\rangle\ge3\hbar^{2}/8\mu$. Per uno stato con $l=0$, che è a simmetria sferica, ogni componente porta un terzo, e la disuguaglianza si rafforza:</p>
    $$\langle r^{2}\rangle\langle T\rangle\ge\frac{9\hbar^{2}}{8\mu},$$
-   <p>che Ballentine attribuisce a Wolsky (1974). Nel fondamentale dell&rsquo;idrogeno $\langle r^{2}\rangle=3a_{0}^{2}$ e $\langle T\rangle=\hbar^{2}/2\mu a_{0}^{2}$, e il prodotto vale $3\hbar^{2}/2\mu$: <i>«this exceeds the lower bound (10.49) by a factor of 1.333»</i>, cioè $\tfrac43$.</p>`},
+   <p>che Ballentine attribuisce a Wolsky (1974). La forma forte vale in realtà per ogni stato con $\langle\mathbf r\rangle=\langle\mathbf P\rangle=0$, non solo per gli stati $s$: per la disuguaglianza di Cauchy-Schwarz $\big(\sum_{i}\langle x_{i}^{2}\rangle\big)\big(\sum_{i}\langle p_{i}^{2}\rangle\big)\ge\big(\sum_{i}\sqrt{\langle x_{i}^{2}\rangle\langle p_{i}^{2}\rangle}\big)^{2}\ge\big(\tfrac32\hbar\big)^{2}$. Nel fondamentale dell&rsquo;idrogeno $\langle r^{2}\rangle=3a_{0}^{2}$ e $\langle T\rangle=\hbar^{2}/2\mu a_{0}^{2}$, e il prodotto vale $3\hbar^{2}/2\mu$: <i>«this exceeds the lower bound (10.49) by a factor of 1.333»</i>, cioè $\tfrac43$.</p>`},
    {label:'Il deutone, e un numero che non torna', body:R`
-   <p>Ballentine applica la stessa disuguaglianza al deutone, con il raggio quadratico medio $2{,}11\times10^{-13}$ cm dedotto dallo scattering, e scrive che ne segue $\langle T\rangle\ge28{,}4$ MeV, e quindi, con l&rsquo;energia di legame di $2{,}2$ MeV, un&rsquo;energia potenziale media $\le-30{,}6$ MeV. Rifacendo il conto con $\mu c^{2}=m_{p}c^{2}/2\approx469$ MeV e $\hbar c\approx197{,}3$ MeV fm, la (10.49) dà $\langle T\rangle\ge9(\hbar c)^{2}/8\mu c^{2}\langle r^{2}\rangle\approx21{,}0$ MeV; se il raggio dato è la distanza dal centro di massa e non quella relativa, il limite scende ancora. Non sono riuscito a ricostruire il valore $28{,}4$ con i dati del testo, e lo dichiaro. La conclusione qualitativa resta: il potenziale nucleare medio è di alcune decine di MeV, molto più dell&rsquo;energia di legame, e con il valore ricalcolato è $\le-23$ MeV. Ballentine: <i>«when nuclear forces were not yet understood this was a very valuable piece of information»</i>.</p>`}
+   <p>Ballentine applica la stessa disuguaglianza al deutone, con il raggio quadratico medio $2{,}11\times10^{-13}$ cm dedotto dallo scattering, e scrive che ne segue $\langle T\rangle\ge28{,}4$ MeV, e quindi, con l&rsquo;energia di legame di $2{,}2$ MeV, un&rsquo;energia potenziale media $\le-30{,}6$ MeV. Rifacendo il conto con $\mu c^{2}=m_{p}c^{2}/2\approx469$ MeV e $\hbar c\approx197{,}3$ MeV fm, la (10.49) dà $\langle T\rangle\ge9(\hbar c)^{2}/8\mu c^{2}\langle r^{2}\rangle\approx21{,}0$ MeV; se il raggio dato è la distanza dal centro di massa e non quella relativa, il limite scende ancora. Il valore $28{,}4$ non si ricostruisce con i dati del testo. La conclusione qualitativa resta: il potenziale nucleare medio è di alcune decine di MeV, molto più dell&rsquo;energia di legame, e con il valore ricalcolato è $\le-23$ MeV. Ballentine: <i>«when nuclear forces were not yet understood this was a very valuable piece of information»</i>.</p>`}
   ]}
 ]},
 /* ---------------- 09 · COMPITO DEL 14-02-2020 ---------------- */
@@ -799,10 +828,10 @@ CONTROLLO*/
      title:'compito 14-02-2020: livelli contro il campo',
      curves:[{f:'-4-1.5', col:'#5aa9ff', width:2.4, label:'1s, singoletto'},
              {f:'-1-1.5', col:'#ffb86b', width:2.4, label:'2s, singoletto'},
-             {f:'-1+0.5-x', col:'#6bdc9b', width:2.4, label:'2p, M = -1'},
+             {f:'-1+0.5-x', col:'#6bdc9b', width:2.4, label:'2p, M = −1'},
              {f:'-1+0.5', col:'#c49bff', width:1.6, label:'2p, M = 0'},
              {f:'-1+0.5+x', col:'#999999', width:1.6, label:'2p, M = +1'}],
-     xlabel:'g0 hbar B', ylabel:'E'}],
+     xlabel:'g₀ħB', ylabel:'E'}],
    leggi:R`<p><b>Che cosa guardare.</b> Con questi numeri $E_{1}=-4$ ed $E_{2}=-1$. La retta verde incrocia l&rsquo;arancione a $b=2$, il campo in cui il secondo livello è quadruplo, e la blu a $b=5$, cioè la somma di $E_{2}-E_{1}=3$ e di $2\hbar\omega=2$: il campo critico della domanda (b).</p>
    <p><b>Che cosa impararne.</b> Le rette non interagiscono, perché tutti i termini commutano: si incrociano e basta. Senza la statistica il tripletto avrebbe anche un livello $1s$, a $E_{1}+\tfrac12\hbar\omega-b$, e sarebbe stato il fondamentale per un campo molto più piccolo.</p>`},
   {t:'reveal', title:'(c) La correzione relativistica', tag:'soluzione', steps:[
@@ -830,7 +859,7 @@ CONTROLLO*/
    intro:R`<p>Il rapporto $(Z\alpha)^{2}$ fra la struttura fine e i livelli di un atomo idrogenoide, in funzione della carica nucleare $Z$.</p>`,
    plots:[{kind:'func2d', xr:[1,100], yr:[0,0.6], height:250, ticks:true,
      title:'(Z alpha)^2 contro Z',
-     curves:[{f:'Math.pow(x/137.036,2)', col:'#5aa9ff', width:2.4, label:'(Z alpha)^2'}],
+     curves:[{f:'Math.pow(x/137.036,2)', col:'#5aa9ff', width:2.4, label:'(Zα)²'}],
      xlabel:'Z', ylabel:'correzione relativa'}],
    leggi:R`<p><b>Che cosa guardare.</b> A $Z=1$ la curva è praticamente a zero, $5{,}3\cdot10^{-5}$; cresce come una parabola e a $Z=80$ arriva a un terzo. Nessun punto della curva supera $1$ per gli atomi reali, ma per $Z$ intorno a $100$ la correzione è metà del termine principale.</p>
    <p><b>Che cosa impararne.</b> L&rsquo;idrogeno è un ottimo banco di prova della meccanica quantistica non relativistica perché $\alpha$ è piccolo. Il successo del modello nella tappa 03 dice quanto è piccolo $\alpha$, non che la relatività sia irrilevante.</p>`},
@@ -855,28 +884,27 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 11 · LE FONTI A CONFRONTO, E L ORALE ---------------- */
-{ num:'11', title:'Dove le fonti divergono, e le domande d orale', meta:'onde contro matrici sull atomo di idrogeno · tre nomi per la stessa degenerazione · tre convenzioni per gli stessi polinomi · un numero di Ballentine che non torna · che cosa ciascuna fonte mette al centro · domande d orale',
+{ num:'11', title:'Dove le fonti divergono, e le domande d’orale', meta:'onde contro matrici sull’atomo di idrogeno · tre nomi per la stessa degenerazione · tre convenzioni per gli stessi polinomi · un numero di Ballentine che non torna · che cosa ciascuna fonte mette al centro · domande d’orale',
   blocchi:[
-  {t:'prosa', title:'Onde o matrici: chi risolve l atomo', tag:'formalismi', html:R`
-  <p>Il documento di sintesi sui postulati che Giuseppe ha caricato, scritto da un compagno di corso sullo schema di Styer e collaboratori, <i>«Nine formulations of quantum mechanics»</i>, mette l&rsquo;atomo di idrogeno nella colonna della formulazione ondulatoria, <i>«intuitiva per potenziali, tunnel, scattering»</i>, e scrive della formulazione matriciale che <i>«brilla»</i> negli <i>«spettri algebrici (oscillatore, momento angolare)»</i> e <i>«soffre sui problemi di posizione»</i>. Per il programma del corso la collocazione è giusta: le tappe 02, 03 e 07 risolvono un&rsquo;equazione differenziale. Ma la storia raccontata da Landau, e il conto della tappa 05, dicono che l&rsquo;atomo di idrogeno è anche uno spettro algebrico: Pauli lo ottenne nel 1926 con le sole relazioni di commutazione, prima della soluzione di Schrödinger, perché il potenziale coulombiano ha una costante del moto in più, il vettore di Lenz, e con essa un&rsquo;algebra che chiude. L&rsquo;atomo d&rsquo;idrogeno è il caso in cui le due formulazioni lavorano entrambe, e il confronto fra i due conti mostra che cosa ciascuna vede: l&rsquo;equazione differenziale vede la serie che deve fermarsi, l&rsquo;algebra vede la <span class="str" data-str="simmetrie">simmetria</span> che rende la degenerazione $n^{2}$.</p>
+  {t:'prosa', title:'Onde o matrici: chi risolve l’atomo', tag:'formalismi', html:R`
+  <p>Una classificazione diffusa, che risale allo schema di Styer e collaboratori, «Nine formulations of quantum mechanics», mette l&rsquo;atomo di idrogeno fra i problemi naturali per la formulazione ondulatoria, e attribuisce a quella matriciale gli spettri algebrici, come l&rsquo;oscillatore e il momento angolare. Per il programma del corso la collocazione è giusta: le tappe 02, 03 e 07 risolvono un&rsquo;equazione differenziale. Ma la storia raccontata da Landau, e il conto della tappa 05, dicono che l&rsquo;atomo di idrogeno è anche uno spettro algebrico: Pauli lo ottenne nel 1926 con le sole relazioni di commutazione, prima della soluzione di Schrödinger, perché il potenziale coulombiano ha una costante del moto in più, il vettore di Lenz, e con essa un&rsquo;algebra che chiude. L&rsquo;atomo d&rsquo;idrogeno è il caso in cui le due formulazioni lavorano entrambe, e il confronto fra i due conti mostra che cosa ciascuna vede: l&rsquo;equazione differenziale vede la serie che deve fermarsi, l&rsquo;algebra vede la <span class="str" data-str="simmetrie">simmetria</span> che rende la degenerazione $n^{2}$.</p>
   <p>Le fonti si distribuiscono sulle due vie. Picasso e Griffiths fanno solo la serie, con la stessa logica e notazioni diverse; Sakurai e Landau riconoscono nell&rsquo;equazione la funzione ipergeometrica confluente e ne leggono la terminazione; Ballentine fa la serie e poi, in un paragrafo a parte, separa in coordinate paraboliche, che è la manifestazione analitica della simmetria nascosta; Shankar e Landau danno il vettore di Lenz e l&rsquo;algebra delle rotazioni in quattro dimensioni. Nessuna fonte, da sola, fa entrambe le cose fino in fondo: è il motivo per cui questo movimento le ha cucite.</p>`},
   {t:'prosa', title:'Tre nomi per la stessa degenerazione, tre convenzioni per gli stessi polinomi', tag:'fonti', html:R`
   <p>La degenerazione in $l$ si chiama accidentale in Landau, che però nello stesso paragrafo ne dà la ragione nella simmetria; Shankar scrive che il nome <i>«is, however, a misnomer»</i>; Sakurai che <i>«this degeneracy is in fact not accidental»</i>. Picasso non le dà un nome e la legge classicamente: l&rsquo;energia di un&rsquo;orbita kepleriana dipende solo dal semiasse maggiore. All&rsquo;orale conviene usare la parola di Landau e subito dopo la ragione di Sakurai, che è il modo in cui le quattro fonti stanno insieme.</p>
   <p>I polinomi di Laguerre associati compaiono in almeno tre convenzioni. Griffiths scrive $L^{p}_{q}$ con un coefficiente costante che, per esempio, dà $L^{1}_{1}=4-2x$; Ballentine $L^{2l+1}_{n+l}(\rho)$, con l&rsquo;indice in basso legato al polinomio di partenza, come Pauling-Wilson e Schiff, mentre Messiah e Merzbacher usano la normalizzazione moderna; Landau evita i polinomi e scrive la funzione ipergeometrica confluente $F(-n+l+1,2l+2,\rho)$. Le funzioni radiali normalizzate, da moltiplicare per le <span class="str" data-str="armoniche-sferiche">armoniche sferiche</span>, sono le stesse in tutte le fonti, a meno di un segno globale; cambiano le costanti davanti ai polinomi. È la ragione per cui conviene controllare una $R_{nl}$ verificando che risolve l&rsquo;equazione radiale ed è normalizzata, come fa la tabella della tappa 07, invece di confrontare le formule fra libri diversi.</p>`},
-  {t:'prosa', title:'Un numero che non torna, e una fonte non aperta', tag:'errata', html:R`
-  <p><b>Ballentine, il deutone.</b> Applicando la sua disuguaglianza $\langle r^{2}\rangle\langle T\rangle\ge9\hbar^{2}/8\mu$ al deutone, Ballentine scrive $\langle T\rangle\ge28{,}4$ MeV; il conto con i dati che lui stesso riporta dà circa $21{,}0$ MeV. La tappa 08 mostra il conto e dichiara che la discrepanza non si spiega con le interpretazioni del raggio che il testo lascia aperte. La conclusione qualitativa, che l&rsquo;energia potenziale media è molto più grande in modulo dell&rsquo;energia di legame, resta vera con entrambi i numeri.</p>
-  <p><b>Bransden e Joachain.</b> Il testo, presente fra le fonti del corso, è una scansione il cui testo estratto non si è potuto usare; non è stato citato in questo movimento.</p>`},
+  {t:'prosa', title:'Un numero che non torna', tag:'errata', html:R`
+  <p><b>Ballentine, il deutone.</b> Applicando la sua disuguaglianza $\langle r^{2}\rangle\langle T\rangle\ge9\hbar^{2}/8\mu$ al deutone, Ballentine scrive $\langle T\rangle\ge28{,}4$ MeV; il conto con i dati che lui stesso riporta dà circa $21{,}0$ MeV. La tappa 08 mostra il conto e dichiara che la discrepanza non si spiega con le interpretazioni del raggio che il testo lascia aperte. La conclusione qualitativa, che l&rsquo;energia potenziale media è molto più grande in modulo dell&rsquo;energia di legame, resta vera con entrambi i numeri.</p>`},
   {t:'prosa', title:'Che cosa mette al centro ciascuna fonte', tag:'fonti', html:R`
   <p>Picasso è la fonte del corso e la più vicina all&rsquo;esame: la soluzione con la serie, la degenerazione letta classicamente, le tre definizioni di dimensione dell&rsquo;atomo, le costanti di Rydberg con la massa ridotta. Griffiths è la più esplicita sui passaggi della serie e sui problemi numerici, dallo spettro alla Terra come atomo gravitazionale, e la sua tabella 6.1 è la mappa delle correzioni che il modello trascura. Ballentine porta i conti che gli altri non fanno: la stima dimensionale dei livelli, le coordinate paraboliche, la disuguaglianza che lega dimensione ed energia cinetica. Shankar insiste sugli ordini di grandezza e sulle due lunghezze più piccole del raggio di Bohr, e sul vettore di Lenz come simmetria. Sakurai e Landau danno la struttura: la funzione ipergeometrica confluente, la simmetria $SO(4)$, la storia di Pauli. Le note del corso e i compiti fissano che cosa serve saper fare in due ore: lo spettro, la degenerazione, le funzioni d&rsquo;onda più basse, i valori medi di $r$, e la combinazione con lo spin e la statistica del compito della tappa 09.</p>`},
   {t:'collaudo', title:'Domande d’orale', items:[
    {q:'Perché la serie deve fermarsi, e che cosa dà la condizione di terminazione?', a:R`Perché, se non si ferma, i coefficienti per indice grande crescono come quelli di $e^{2\rho}$ e la funzione radiale, moltiplicata per $e^{-\rho}$, esplode come $e^{\rho}$. La serie si ferma solo se $\rho_{0}=2n$ con $n$ intero positivo, e questa condizione, scritta per l&rsquo;energia, è la formula di Bohr; l&rsquo;intero $n$ è la somma del grado del polinomio, più $l$, più uno.`},
    {q:'Quanto vale la degenerazione del livello n, e da dove viene?', a:R`$n^{2}$ senza spin: per ogni $l$ da $0$ a $n-1$ ci sono $2l+1$ valori di $m$. La parte $2l+1$ viene dalle rotazioni, come per ogni potenziale centrale; la somma su $l$ viene da una costante del moto in più, il vettore di Lenz, che allarga la simmetria a quella delle rotazioni in quattro dimensioni. Con lo spin dell&rsquo;elettrone diventa $2n^{2}$, e con quello del protone $4n^{2}$.`},
    {q:'Che cosa rappresenta classicamente il vettore di Lenz?', a:R`È un vettore diretto verso il perielio, con modulo proporzionale all&rsquo;eccentricità dell&rsquo;orbita. Che si conservi vuol dire che l&rsquo;ellisse non ruota: le orbite chiuse del problema di Keplero sono la manifestazione classica della stessa simmetria che quantisticamente rende degeneri gli stati con lo stesso $n$ e $l$ diversi.`},
-   {q:'Quanto è grande l atomo di idrogeno?', a:R`Dipende da che cosa si misura, e Picasso ne dà tre definizioni: il raggio entro cui si trova la particella con il novanta per cento di probabilità, circa $2{,}66\,a_{0}$ nel fondamentale; il valor medio di $r$, $\tfrac32a_{0}$; l&rsquo;inverso del valor medio di $1/r$, $a_{0}$, che è quello legato all&rsquo;energia dal teorema del viriale. Per i livelli eccitati il valor medio di $r$ cresce come $n^{2}$.`},
+   {q:'Quanto è grande l’atomo di idrogeno?', a:R`Dipende da che cosa si misura, e Picasso ne dà tre definizioni: il raggio entro cui si trova la particella con il novanta per cento di probabilità, circa $2{,}66\,a_{0}$ nel fondamentale; il valor medio di $r$, $\tfrac32a_{0}$; l&rsquo;inverso del valor medio di $1/r$, $a_{0}$, che è quello legato all&rsquo;energia dal teorema del viriale. Per i livelli eccitati il valor medio di $r$ cresce come $n^{2}$.`},
    {q:'Dove sono i nodi delle funzioni radiali?', a:R`La funzione $R_{nl}$ ha $n-l-1$ nodi a $r$ finito, esclusa l&rsquo;origine: è il grado del polinomio, e il teorema di oscillazione applicato all&rsquo;equazione radiale. Le funzioni con $l=n-1$ non hanno nodi, e la loro densità radiale ha il massimo a $n^{2}a_{0}$, il raggio dell&rsquo;orbita di Bohr.`},
    {q:'Perché un atomo con due fermioni identici nel livello più basso è per forza in singoletto di spin?', a:R`Perché nel livello $n=1$ c&rsquo;è solo $l=0$, una funzione pari sotto lo scambio, e la funzione totale deve essere antisimmetrica, quindi lo spin deve essere nello stato antisimmetrico, il singoletto. È il punto che, nel compito del 14-02-2020, fa sì che il tripletto possa diventare il fondamentale solo scendendo da $n=2$.`},
    {q:'Quanto pesano le correzioni relativistiche, e perché?', a:R`Sono dell&rsquo;ordine di $\alpha^{2}$ rispetto ai livelli, perché la velocità tipica dell&rsquo;elettrone è $\alpha c$ e le correzioni vanno come $(v/c)^{2}$. Lo spostamento di Lamb è un altro fattore $\alpha$ più piccolo, la struttura iperfine è ridotta in più dal rapporto fra la massa dell&rsquo;elettrone e quella del protone. Per un idrogenoide di carica $Z$ il rapporto diventa $(Z\alpha)^{2}$.`},
-   {q:'Che cosa cambia passando dall idrogeno al deuterio, al positronio, all idrogeno muonico?', a:R`Solo la massa ridotta, che riscala tutte le energie e, inversamente, tutte le lunghezze. Nel deuterio le righe si spostano di una frazione dell&rsquo;ordine di $m_{e}/2m_{p}$; nel positronio le energie si dimezzano; nell&rsquo;idrogeno muonico crescono di circa $186$ volte e la riga Lyman-$\alpha$ finisce nei raggi X.`}
+   {q:'Che cosa cambia passando dall’idrogeno al deuterio, al positronio, all’idrogeno muonico?', a:R`Solo la massa ridotta, che riscala tutte le energie e, inversamente, tutte le lunghezze. Nel deuterio le righe si spostano di una frazione dell&rsquo;ordine di $m_{e}/2m_{p}$; nel positronio le energie si dimezzano; nell&rsquo;idrogeno muonico crescono di circa $186$ volte e la riga Lyman-$\alpha$ finisce nei raggi X.`}
   ]}
 ]}
 
@@ -900,7 +928,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -909,13 +937,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -925,7 +953,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -942,7 +970,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -961,7 +989,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -971,12 +999,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -987,8 +1015,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -997,13 +1025,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1014,7 +1042,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1023,12 +1051,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1069,7 +1097,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

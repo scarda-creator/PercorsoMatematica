@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -243,8 +272,6 @@ STRUM["applicazione-propria"] = {"nome":"Applicazione propria","riga":"$F$ e pro
 STRUM["valore-regolare"] = {"nome":"Valore regolare","riga":"$c$ e un valore regolare di $F:M\\to N$ quando il differenziale $dF_p$ e surgettivo in ogni punto di $F^{-1}(c)$, e in quel caso $F^{-1}(c)$ e una sottovarieta di dimensione $\\dim M-\\dim N$.","serve":"a riconoscere una sottovarieta senza esibire carte: si scrive l'insieme come luogo di zeri, si deriva, e si controlla che il differenziale non degeneri. E il criterio operativo per eccellenza, perche gli insiemi interessanti arrivano quasi sempre dati da equazioni. Attenzione al quantificatore: la richiesta e su tutti i punti della fibra, non su un punto scelto bene, e un valore non e regolare quando anche un solo punto della sua controimmagine e critico. Un valore fuori dall'immagine e regolare per vacuita, e la fibra vuota conta come sottovarieta.","esempio":"La sfera $S^2$ come fibra di $F(x,y,z)=x^2+y^2+z^2$. Le derivate parziali sono $\\partial_xF=2x$, $\\partial_yF=2y$, $\\partial_zF=2z$, dunque $dF_p=(2x,2y,2z)$ si annulla solo nell'origine, che sta in $F^{-1}(0)$ e non in $F^{-1}(1)$. Quindi $1$ e un valore regolare e la fibra $F^{-1}(1)$, che e la sfera, e una sottovarieta di dimensione $3-1=2$; mentre $0$ non lo e, e infatti $F^{-1}(0)$ e un punto solo. Lo stesso conto su $SL(2,\\mathbb{R})=\\det^{-1}(1)$: con $\\det=ad-bc$ si ha $\\partial_a\\det=d$, e nell'identita il differenziale vale $(1,0,0,1)\\neq0$, dunque $SL(2,\\mathbb{R})$ e una sottovarieta di $\\mathbb{R}^4$ di dimensione $4-1=3$.","pieno":{"file":"gd-08-valori-regolari.html","tappa":"02","come":"il teorema del valore regolare, l'uso in tre righe, e i gruppi di matrici"},"controllo":[{"tipo":"derivata","espr":"x**2+y**2+z**2","rispetto":["x"],"vale":"2*x","dove":"esempio","appare":"\\partial_xF=2x"},{"tipo":"derivata","espr":"x**2+y**2+z**2","rispetto":["y"],"vale":"2*y","dove":"esempio","appare":"\\partial_yF=2y"},{"tipo":"derivata","espr":"x**2+y**2+z**2","rispetto":["z"],"vale":"2*z","dove":"esempio","appare":"\\partial_zF=2z"},{"tipo":"uguale","sinistra":"3-1","vale":"2","dove":"esempio","appare":"3-1=2"},{"tipo":"derivata","espr":"a*d-b*c","rispetto":["a"],"vale":"d","dove":"esempio","appare":"\\partial_a\\det=d"},{"tipo":"uguale","sinistra":"4-1","vale":"3","dove":"esempio","appare":"4-1=3"}]};
 STRUM["omeomorfismo"] = {"nome":"Omeomorfismo","riga":"Una biiezione continua con inversa continua: due spazi omeomorfi sono lo stesso spazio scritto in due modi, per tutto ciò che la topologia sa vedere.","serve":"È la nozione di «uguale» che si usa quando si dice che una varietà è localmente come $\\mathbb{R}^n$. La richiesta che anche l'inversa sia continua non è pignoleria: senza di essa una biiezione continua può incollare cose lontane — l'applicazione $t\\mapsto(\\cos 2\\pi t,\\sin 2\\pi t)$ da $[0,1)$ alla circonferenza è continua e biunivoca, ma la sua inversa spezza la circonferenza in un punto, e infatti $[0,1)$ e $S^1$ non sono lo stesso spazio (uno è compatto, l'altro no). Le proprietà che si conservano per omeomorfismo — compattezza, connessione, dimensione, gruppo fondamentale — sono esattamente quelle di cui si può parlare su una varietà senza aver scelto una carta.","esempio":"L'intervallo aperto $(0,1)$ e la semiretta $(0,+\\infty)$ sono omeomorfi tramite $f(x)=\\dfrac{x}{1-x}$: è continua su $(0,1)$, manda $0^+$ in $0^+$ e $1^-$ in $+\\infty$, e la sua inversa è $g(y)=\\dfrac{y}{1+y}$, anch'essa continua. Che siano davvero una l'inversa dell'altra si verifica componendo: $g(f(x))=\\dfrac{x/(1-x)}{1+x/(1-x)}=x$. Ne segue che $(0,1)$ è omeomorfo anche a tutto $\\mathbb{R}$ (componendo con $y\\mapsto\\ln y$), il che dice una cosa che all'inizio sorprende: **la lunghezza non è una proprietà topologica**. Non lo è nemmeno l'essere limitato; lo è invece la compattezza, ed è per questo che $[0,1]$ non è omeomorfo a nessuno dei due.","debito":"nessun movimento del percorso tratta la topologia generale come argomento a sé: qui c'è ciò che serve per leggere la definizione di varietà. La classificazione di quali spazi sono omeomorfi a quali è il mestiere della topologia algebrica, e nel corso di Diverio entra solo per la numerabilità del gruppo fondamentale.","controllo":[{"tipo":"uguale","sinistra":"(x/(1-x))/(1+x/(1-x))","vale":"x","ipotesi":{"x":"positive"},"dove":"esempio","appare":"=x"}]};
 STRUM["caratteristica-di-eulero"] = {"nome":"Caratteristica di Eulero","riga":"È il numero intero $\\chi(M)$ che, per una superficie triangolata, vale vertici meno spigoli più facce, non dipende dalla triangolazione scelta, e su una varietà compatta conta con segno gli zeri di qualunque campo vettoriale.","serve":"a decidere se su una varietà compatta esistano oggetti globali che una partizione dell'unità non sa costruire, perché l'insieme in cui vivono non è convesso. Il fatto che si usa è il teorema di Poincaré-Hopf: se un campo vettoriale su una varietà compatta ha zeri isolati, la somma dei loro indici (il numero di giri che il campo compie su un cerchietto attorno allo zero, con segno) vale $\\chi(M)$, qualunque sia il campo. Ne seguono due conseguenze operative. Se $\\chi(M)\\neq0$, ogni campo ha almeno uno zero: è il teorema della palla pelosa per $S^2$, che ha $\\chi=2$. Se $\\chi(M)=0$, esiste un campo mai nullo, e su una varietà compatta questo equivale ad avere una metrica lorentziana, cioè a poter essere uno spazio-tempo. Le superfici compatte orientabili hanno $\\chi=2-2g$, con $g$ il numero di buchi: solo il toro ha caratteristica nulla, perché con $g=1$ viene $\\chi=2-2\\cdot1=0$.","esempio":"Si calcola sulla sfera con la triangolazione più piccola, il bordo di un tetraedro: $4$ vertici, $6$ spigoli, $4$ facce, quindi $\\chi(S^2)=4-6+4=2$. Con il bordo di un cubo, che è un'altra decomposizione della stessa sfera, si contano $8$ vertici, $12$ spigoli e $6$ facce quadrate, e torna lo stesso numero: $8-12+6=2$. Il toro si ottiene da un quadrato identificando i lati opposti, e la decomposizione minima ha un solo vertice (i quattro angoli diventano un punto), due spigoli e una faccia: $\\chi(T^2)=1-2+1=0$. Il confronto con i campi è immediato. Sul toro il campo $\\partial/\\partial\\vartheta_1$ della coordinata angolare non si annulla mai, coerentemente con $\\chi=0$. Sulla sfera il campo di rotazione attorno all'asse verticale si annulla nei due poli, e ciascuno ha indice $+1$: la somma $1+1=2$ è esattamente $\\chi(S^2)$, e nessun campo può fare meglio.","debito":"che $\\chi$ non dipenda dalla decomposizione scelta, e il teorema di Poincaré-Hopf che lega $\\chi$ agli zeri dei campi, si dimostrano con l'omologia (o con la teoria del grado) in un corso di topologia algebrica, che non è fra i prerequisiti; in Lee la palla pelosa è il Problem 16-6, risolto con la coomologia di de Rham. Qui si enuncia il teorema, si calcola $\\chi$ sui casi che servono, e si dichiara il confine: il corso usa $\\chi$ per sapere quando un'ostruzione esiste, non per dimostrarla.","controllo":[{"tipo":"uguale","sinistra":"4-6+4","vale":"2","dove":"esempio","appare":"\\chi(S^2)=4-6+4=2"},{"tipo":"uguale","sinistra":"8-12+6","vale":"2","dove":"esempio","appare":"8-12+6=2"},{"tipo":"uguale","sinistra":"1-2+1","vale":"0","dove":"esempio","appare":"\\chi(T^2)=1-2+1=0"},{"tipo":"uguale","sinistra":"1+1","vale":"2","dove":"esempio","appare":"1+1=2"},{"tipo":"uguale","sinistra":"2-2*1","vale":"0","dove":"serve","appare":"2-2\\cdot1=0"}]};
-STRUM["compattezza"] = {"nome":"Compattezza","riga":"Ogni ricoprimento aperto ammette un sottoricoprimento finito: è la proprietà che permette di passare da «vale vicino a ogni punto» a «vale su tutto», con un numero finito di passi.","serve":"È l'ipotesi che rende globali le conclusioni locali, ed è per questo che ricorre in ogni dimostrazione di geometria differenziale. In $\\mathbb{R}^n$ equivale a chiuso e limitato (Heine-Borel), ma su una varietà quell'equivalenza non si può usare come definizione, perché «limitato» richiede una distanza e una varietà non ne ha una privilegiata. La conseguenza che si usa più spesso è negativa: gli unici sottoinsiemi di $\\mathbb{R}^n$ che sono **insieme** aperti e compatti sono $\\emptyset$ e nient'altro — ed è l'argomento per cui una varietà compatta non può essere coperta da una sola carta.","esempio":"L'intervallo $(0,1)$ non è compatto, e si vede esibendo un ricoprimento senza sottoricoprimento finito: gli aperti $A_n=\\left(\\tfrac1n,1\\right)$ per $n\\ge2$ ricoprono $(0,1)$, perché ogni $x\\gt0$ sta in $A_n$ appena $\\tfrac1n\\lt x$, cioè appena $n\\gt1/x$. Ma una sottofamiglia finita $A_{n_1},\\dots,A_{n_k}$ ha un indice massimo $N$, quindi la sua unione è $\\left(\\tfrac1N,1\\right)$, e il punto $x=\\tfrac1{2N}$ resta fuori: è positivo, dunque sta in $(0,1)$, ed è minore di $\\tfrac1N$. Il conto che regge l'argomento è $\\lim_{n\\to\\infty}\\tfrac1n=0$: gli $A_n$ si avvicinano a coprire tutto, ma nessuno di essi contiene un intorno di $0$, e servirebbero tutti. Chiudendo l'intervallo, $[0,1]$ diventa compatto e quel ricoprimento smette di essere un ricoprimento — $0$ non sta in nessun $A_n$.","debito":"la dimostrazione del teorema di Heine-Borel e la teoria generale degli spazi compatti stanno fuori dal percorso: qui c'è l'uso che se ne fa. Nel corso di Diverio la compattezza entra come ipotesi (sfera, gruppi di Lie compatti) e come conclusione della locale compattezza delle varietà.","controllo":[{"tipo":"limite","espr":"1/n","var":"n","a":"oo","vale":"0","ipotesi":{"n":"positive"},"dove":"esempio","appare":"\\lim_{n\\to\\infty}\\tfrac1n=0"},{"tipo":"disuguaglianza","sinistra":"1/(2*N)","destra":"1/N","relazione":"<","ipotesi":{"N":"positive"},"dove":"esempio","appare":"minore di $\\tfrac1N$"}]};
-STRUM["palla-pelosa"] = {"nome":"Teorema della palla pelosa","riga":"Su $S^2$ ogni campo vettoriale tangente continuo si annulla in almeno un punto: non si può pettinare una sfera pelosa senza lasciare un vortice.","serve":"E' la prima ostruzione topologica che il corso incontra: dice che un oggetto definito localmente senza problemi — un campo mai nullo, una base di vettori tangenti — non esiste globalmente, e la ragione non sono le coordinate ma la forma dello spazio. Ne seguono fatti che si usano: $S^2$ non è parallelizzabile, quindi non è un gruppo di Lie, e non ammette una metrica lorentziana, quindi non può essere uno spazio-tempo. Vale su ogni sfera di dimensione pari, e cade su quelle dispari.","esempio":"Su $S^1$ il campo che gira, $(-y,x)$, non si annulla mai: la circonferenza si pettina. Su $S^3$ lo stesso trucco funziona in quattro coordinate, $(x,y,z,w)\\mapsto(-y,x,-w,z)$, che è tangente perché il suo prodotto scalare con il punto è $-xy+yx-zw+wz$, cioè zero, e non si annulla mai sulla sfera. Su $S^2$, con tre coordinate, non c&rsquo;è modo di accoppiarle a due a due, ed è un indizio del perché la dimensione pari è diversa.","pieno":{"file":"gd-07-fibrato-tangente.html","tappa":"06","come":"la palla pelosa dentro la discussione delle varietà parallelizzabili, con il confine di ciò che il corso dimostra e il rimando alla dimostrazione di Lee (Problem 16-6)"},"controllo":[{"tipo":"uguale","sinistra":"x*(-y)+y*x+z*(-w)+w*z","vale":"0","dove":"esempio","appare":"-xy+yx-zw+wz","nota":"il campo (-y,x,-w,z) e' ortogonale al punto, quindi tangente a S^3"}]};
 STRUM["coomologia"] = {"nome":"Coomologia (di de Rham)","riga":"La coomologia di de Rham misura quante forme chiuse non sono esatte: $H^k(M)$ è lo spazio delle $k$-forme $\\omega$ con $d\\omega=0$ modulo quelle della forma $d\\eta$.","serve":"Trasforma la domanda «un campo irrotazionale è un gradiente?» in un invariante: la risposta è sì per ogni campo se e solo se $H^1(M)=0$, e in grado due la domanda «un campo a divergenza nulla è un rotore?» ha risposta sì se e solo se $H^2(M)=0$. I periodi — circolazioni su lacci, flussi su superfici chiuse — sono ciò che un cambio di potenziale non può togliere: l'effetto Aharonov-Bohm è un periodo di grado uno, il monopolo di Dirac uno di grado due. In geometria differenziale la si incontra anche citata, per dire che cosa misura l'invariante di Hopf.","esempio":"Nel piano bucato la forma $\\dfrac{-y\\,dx+x\\,dy}{x^2+y^2}$ è chiusa ma non esatta: il suo integrale sul cerchio unitario vale $2\\pi$, non $0$. È il vortice di Analisi Vettoriale, e la sua classe genera $H^1(\\mathbb{R}^2\\setminus\\{0\\})$, che è una retta reale: un buco, una dimensione.","controllo":[{"tipo":"integrale","espr":"((-sin(t))*(-sin(t))+cos(t)*cos(t))/(cos(t)**2+sin(t)**2)","var":"t","da":"0","a":"2*pi","vale":"2*pi","dove":"esempio","appare":"vale $2\\pi$","nota":"la forma del vortice integrata sul cerchio unitario parametrizzato da (cos t, sin t)"},{"tipo":"simbolico","dove":"riga","appare":"H^k(M)","perche":"nome dello spazio di coomologia"},{"tipo":"simbolico","dove":"serve","appare":"H^1(M)=0","perche":"condizione topologica enunciata, non un conto"}],"pieno":{"file":"tp-15-forme-chiuse-esatte.html","tappa":"04","come":"il quoziente chiuse modulo esatte, il grado zero che conta le componenti, H^1 del piano bucato dimostrato uguale a R con i periodi; nello stesso movimento il lemma di Poincaré e il grado due del monopolo"}};
 
 function schedaHTML(s){
@@ -274,7 +301,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -313,8 +340,6 @@ MOVIMENTO*/
 
 /*CONTROLLO
 [
- {"tipo": "limite", "espr": "(1/t)**3*exp(-1/t)", "var": "t", "a": "0", "vale": "0", "ipotesi": {"t": "positive"}, "nota": "con P(s)=s^3: l'esponenziale batte il polinomio", "dove": "08", "appare": "\\lim_{t\\to0^{+}}P(1/t)\\,e^{-1/t}=0,"},
- {"tipo": "simbolico", "dove": "08", "appare": "\\tilde f(p)=\\sum_\\alpha\\rho_\\alpha(p)\\,f(p)=f(p).", "perche": "passaggio di una dimostrazione svolta in prosa nel testo, non un valore numerico"},
  {"tipo": "limite", "espr": "diff(exp(-1/t),t)", "var": "t", "a": "0", "vale": "0", "ipotesi": {"t": "positive"}, "dove": "01", "appare": "tutte le derivate tendono a zero"},
  {"tipo": "limite", "espr": "diff(exp(-1/t),t,2)", "var": "t", "a": "0", "vale": "0", "ipotesi": {"t": "positive"}, "dove": "01", "appare": "anche la seconda"},
  {"tipo": "limite", "espr": "diff(exp(-1/t),t,3)", "var": "t", "a": "0", "vale": "0", "ipotesi": {"t": "positive"}, "dove": "01", "appare": "e la terza"},
@@ -372,7 +397,7 @@ CONTROLLO*/
    {label:'La funzione di transizione fra 0 e 1', body:R`
    <p>Con due copie di $f$ si costruisce
    $$g(t)=\frac{f(t)}{f(t)+f(1-t)},$$
-   che è liscia, vale <b>$0$ per $t\le0$</b>, <b>$1$ per $t\ge1$</b>, e sale monotona in mezzo — <b>vale $\tfrac12$ a metà strada</b>. Il denominatore non si annulla mai, perché per ogni $t$ almeno uno dei due addendi è positivo. Lee (Lemma 2.21) la scrive con due soglie qualunque $r_1<r_2$, come $h(t)=f(r_2-t)/\big(f(r_2-t)+f(t-r_1)\big)$, che vale $1$ prima di $r_1$ e $0$ dopo $r_2$, e la chiama <b>funzione cutoff</b>; Manetti la chiama $\phi_\varepsilon$, con la rampa lunga $\varepsilon$.</p>`},
+   che è liscia, vale <b>$0$ per $t\le0$</b>, <b>$1$ per $t\ge1$</b>, e sale monotona in mezzo — <b>vale $\tfrac12$ a metà strada</b>. Il denominatore non si annulla mai, perché per ogni $t$ almeno uno dei due addendi è positivo. Lee (Lemma 2.21) la scrive con due soglie qualunque $r_1\lt r_2$, come $h(t)=f(r_2-t)/\big(f(r_2-t)+f(t-r_1)\big)$, che vale $1$ prima di $r_1$ e $0$ dopo $r_2$, e la chiama <b>funzione cutoff</b>; Manetti la chiama $\phi_\varepsilon$, con la rampa lunga $\varepsilon$.</p>`},
    {label:'Il bump, e perche le fonti lo scrivono in modi diversi', body:R`
    <p>Componendo il gradino con una funzione della distanza si ottiene una <b>bump function</b> — parente stretta della <span class="str" data-str="funzione-cut-off">funzione cut-off</span>, che e&rsquo; la stessa idea enunciata per un compatto dentro un aperto invece che per due palle concentriche —: liscia, identicamente $1$ su una palla $B_r$, identicamente $0$ fuori da $B_R$ con $R>r$, compresa fra $0$ e $1$ in mezzo. Il suo <b>supporto</b> — la chiusura dell&rsquo;insieme dove non si annulla, $\operatorname{supp}f$ — è compatto e contenuto nella palla chiusa di raggio $R$.</p>
    <p>Nella forma in cui serve dopo — su una varietà, e non su una palla — l&rsquo;enunciato è questo:</p>
@@ -435,7 +460,7 @@ CONTROLLO*/
   {t:'prosa', title:'La versione di Manetti, su R^n: le corone sferiche', tag:'teorema', html:R`
   <p>Manetti dimostra il teorema prima su $\mathbb{R}^n$ (Teorema 1.1), ed è la versione in cui l&rsquo;idea si vede nuda. Dato il ricoprimento $\{U_i\}$, ogni punto $x$ sta in una palla $B(x,r_x)$ con chiusura dentro qualche $U_i$, e si può prendere $r_x\le\tfrac12$. Sono troppe palle: il Lemma 1.1 ne estrae una famiglia localmente finita usando le <b>corone</b>
   $$K_m=\{x\in\mathbb{R}^n:\ m\le\|x\|\le m+1\},$$
-  che sono compatte. Ciascuna è coperta da un numero finito di palle centrate in suoi punti; e una palla di raggio al più $\tfrac12$ centrata in $K_m$ contiene solo punti di norma compresa fra $m-\tfrac12$ e $m+\tfrac32$, quindi tocca al più le tre corone $K_{m-1}$, $K_m$, $K_{m+1}$: si ha $m+\tfrac32<m+2$ e $m-1<m-\tfrac12$. Un punto qualunque ha un intorno che incontra un numero finito di corone, e ciascuna porta un numero finito di palle: <b>la famiglia è localmente finita</b>.</p>
+  che sono compatte. Ciascuna è coperta da un numero finito di palle centrate in suoi punti; e una palla di raggio al più $\tfrac12$ centrata in $K_m$ contiene solo punti di norma compresa fra $m-\tfrac12$ e $m+\tfrac32$, quindi tocca al più le tre corone $K_{m-1}$, $K_m$, $K_{m+1}$: si ha $m+\tfrac32\lt m+2$ e $m-1\lt m-\tfrac12$. Un punto qualunque ha un intorno che incontra un numero finito di corone, e ciascuna porta un numero finito di palle: <b>la famiglia è localmente finita</b>.</p>
   <p>Poi le funzioni: per ogni palla $B(x_h,r_h)$ si prende una bump $\lambda_h$ positiva esattamente sulla palla, si raggruppano le palle secondo l&rsquo;aperto $U_i$ che le contiene, $g_i=\sum_{h\to i}\lambda_h$, e si normalizza dividendo per la somma totale, che è positiva ovunque perché le palle ricoprono. Manetti verifica con cura che il supporto di $g_i$ sta in $U_i$: è l&rsquo;unione dei supporti delle palle raggruppate, e un&rsquo;unione <i>localmente finita</i> di chiusi è chiusa — il punto in cui la locale finitezza serve una seconda volta.</p>`},
   {t:'prosa', title:'La versione su una varieta: l’esaustione per compatti, e l’atlante di Abate', tag:'teorema', html:R`
   <p>Su una varietà non ci sono corone, e il loro posto lo prende una <span class="str" data-str="esaustione-per-compatti">esaustione per compatti</span>: una successione $K_1\subseteq K_2\subseteq\cdots$ di compatti con $K_j$ contenuto nella parte interna di $K_{j+1}$ e unione $M$. Abate la costruisce nel Lemma 2.7.10 a partire da una base numerabile $\{P_j\}$ fatta di aperti a chiusura compatta, che esiste perché la varietà è localmente compatta e a base numerabile: si pone $K_1=\overline P_1$ e, se $K_j$ è costruito, lo si copre con i primi $r$ elementi della base e si pone $K_{j+1}$ uguale all&rsquo;unione delle loro chiusure.</p>
@@ -454,7 +479,7 @@ CONTROLLO*/
   <ol>
    <li><b>Bump per un chiuso.</b> Dati un chiuso $A$ e un aperto $U\supseteq A$, esiste $\psi$ liscia con $0\le\psi\le1$, che vale <b>$1$ su $A$</b> e ha supporto dentro $U$ (Lee, Proposition 2.25). La dimostrazione è di due righe e mostra il metodo: si ricopre $M$ con i due aperti $U_0=U$ e $U_1=M\setminus A$, si prende una partizione subordinata $\{\psi_0,\psi_1\}$, e siccome $\psi_1$ si annulla su $A$ si ha $\psi_0=1$ lì. Il Corollario 2.7.3 di Abate è il caso $A=\{p\}$ girato al contrario: una $h$ liscia con $h(p)=0$ e $h=1$ fuori da un intorno di $p$, ed è lo strumento con cui si dimostra che le derivazioni sono operatori locali.</li>
    <li><b>Estensione da un chiuso.</b> Una funzione su un sottoinsieme $A$ si dice liscia se vicino a ogni punto di $A$ è la restrizione di una funzione liscia su un aperto (Abate, Definizione 2.7.4; Manetti, Definizione 1.1). Se $A$ è <b>chiuso</b>, una tale funzione si estende a una funzione liscia su tutta $M$ con supporto in un aperto prefissato (Lee, Lemma 2.26; Manetti, Corollario 1.1 su $\mathbb{R}^n$; Abate, Corollario 2.7.5 per i compatti). Si ricopre $M$ con gli aperti delle estensioni locali più il complementare di $A$, al quale si dà la funzione nulla, si prende una partizione subordinata, e si somma: in un punto di $A$ tutti gli addendi con peso non nullo valgono $f(p)$, tranne quello del complementare, che ha peso nullo su $A$, e la media pesata di numeri tutti uguali a $f(p)$ è $f(p)$.</li>
-   <li><b>Funzione di esaustione liscia e positiva.</b> Esiste $h:M\to\mathbb{R}$ liscia, positiva, con i sottolivelli $h^{-1}\big((-\infty,c]\big)$ compatti per ogni $c$ (Lee, Proposition 2.28; Abate, Proposizione 2.7.14). Su $\mathbb{R}^n$ basta $\|x\|^2$; sulla palla aperta unitaria Lee propone $\frac{1}{1-\|x\|^2}$, il cui sottolivello di quota $c\ge1$ è la palla chiusa $|x|^2\le1-\tfrac1c$, compatta, mentre la funzione esplode avvicinandosi al bordo. Su una varietà qualunque si prende un ricoprimento numerabile $\{V_j\}$ fatto di aperti a chiusura compatta, una partizione subordinata $\{\psi_j\}$, e si pone $h=\sum_j j\,\psi_j$. È positiva perché $h\ge\sum_j\psi_j=1$; e se $p$ sta fuori dalle chiusure di $V_1,\dots,V_N$ allora i primi $N$ pesi in $p$ sono nulli e $h(p)$ supera $N$, perché è una media dei soli indici maggiori di $N$. Quindi il sottolivello di quota $c<N$ è un chiuso contenuto nell&rsquo;unione delle prime $N$ chiusure, che è compatta.</li>
+   <li><b>Funzione di esaustione liscia e positiva.</b> Esiste $h:M\to\mathbb{R}$ liscia, positiva, con i sottolivelli $h^{-1}\big((-\infty,c]\big)$ compatti per ogni $c$ (Lee, Proposition 2.28; Abate, Proposizione 2.7.14). Su $\mathbb{R}^n$ basta $\|x\|^2$; sulla palla aperta unitaria Lee propone $\frac{1}{1-\|x\|^2}$, il cui sottolivello di quota $c\ge1$ è la palla chiusa $|x|^2\le1-\tfrac1c$, compatta, mentre la funzione esplode avvicinandosi al bordo. Su una varietà qualunque si prende un ricoprimento numerabile $\{V_j\}$ fatto di aperti a chiusura compatta, una partizione subordinata $\{\psi_j\}$, e si pone $h=\sum_j j\,\psi_j$. È positiva perché $h\ge\sum_j\psi_j=1$; e se $p$ sta fuori dalle chiusure di $V_1,\dots,V_N$ allora i primi $N$ pesi in $p$ sono nulli e $h(p)$ supera $N$, perché è una media dei soli indici maggiori di $N$. Quindi il sottolivello di quota $c\lt N$ è un chiuso contenuto nell&rsquo;unione delle prime $N$ chiusure, che è compatta.</li>
   </ol>
   <p><b>A che cosa serve l&rsquo;esaustione</b>: a trattare una varietà non compatta un pezzo alla volta, con pezzi compatti che crescono e la cui frontiera si controlla con un numero. È l&rsquo;ingrediente della dimostrazione di Whitney per le varietà non compatte: Abate (Teorema 2.8.13) parte dall&rsquo;applicazione $F_0=(f,0,\dots,0)$ con $f$ un&rsquo;esaustione, che è <b>propria</b> perché la controimmagine di un compatto sta in un sottolivello di $f$, e la approssima entro distanza $1$ con un&rsquo;immersione iniettiva; un&rsquo;applicazione che resta a distanza limitata da una <span class="str" data-str="applicazione-propria">propria</span> è ancora propria, e l&rsquo;embedding che ne esce ha immagine chiusa. <b>Non serve</b>, invece, a dimostrare che i campi vettoriali a supporto compatto sono completi: lì basta la compattezza del supporto, che dà da sola un tempo minimo di esistenza uguale per tutti i punti.</p>`},
   {t:'prosa', title:'I due controesempi che segnano i confini dell’estensione', tag:'controesempio', html:R`
@@ -517,7 +542,7 @@ CONTROLLO*/
   blocchi:[
   {t:'prosa', title:'La versione di Manetti: togliere un terzo alla volta', tag:'teorema', html:R`
   <p>Il Teorema 1.2 di Manetti, che lui chiama «Stone-Weierstrass, caso particolare», dice che <b>una funzione continua su un compatto $K\subseteq\mathbb{R}^n$ si approssima uniformemente quanto si vuole con funzioni lisce</b>, e la dimostrazione usa soltanto l&rsquo;Urysohn liscio. Sia $|f|\le M$ su $K$. Gli insiemi $A=\{f\ge M/3\}$ e $B=\{f\le-M/3\}$ sono chiusi disgiunti, e una funzione di Urysohn opportunamente riscalata dà una $g_1$ liscia con valori fra $-M/3$ e $M/3$, uguale a $M/3$ su $A$ e a $-M/3$ su $B$.</p>
-  <p>Si guarda l&rsquo;errore $f-g_1$ in tre zone. Su $A$ la funzione sta fra $M/3$ e $M$, le si toglie $M/3$, e il resto sta fra $0$ e $M-\tfrac{M}{3}=\tfrac{2}{3}M$. Su $B$ è lo stesso con i segni cambiati. Fuori da $A\cup B$ si ha $|f|<M/3$ e $|g_1|\le M/3$, quindi l&rsquo;errore è ancora sotto $\tfrac23M$. <b>Un passo riduce il massimo dell&rsquo;errore di un terzo</b>; applicato all&rsquo;errore stesso, il passo successivo lo riduce ancora, e dopo $n$ passi la funzione liscia $g_1+\dots+g_n$ dista da $f$ al più $(2/3)^nM$, che tende a zero. È lo stesso argomento con cui si dimostra il teorema di estensione di Tietze, e qui lavora con funzioni lisce perché l&rsquo;unico mattone che usa — l&rsquo;Urysohn — è liscio.</p>`},
+  <p>Si guarda l&rsquo;errore $f-g_1$ in tre zone. Su $A$ la funzione sta fra $M/3$ e $M$, le si toglie $M/3$, e il resto sta fra $0$ e $M-\tfrac{M}{3}=\tfrac{2}{3}M$. Su $B$ è lo stesso con i segni cambiati. Fuori da $A\cup B$ si ha $|f|\lt M/3$ e $|g_1|\le M/3$, quindi l&rsquo;errore è ancora sotto $\tfrac23M$. <b>Un passo riduce il massimo dell&rsquo;errore di un terzo</b>; applicato all&rsquo;errore stesso, il passo successivo lo riduce ancora, e dopo $n$ passi la funzione liscia $g_1+\dots+g_n$ dista da $f$ al più $(2/3)^nM$, che tende a zero. È lo stesso argomento con cui si dimostra il teorema di estensione di Tietze, e qui lavora con funzioni lisce perché l&rsquo;unico mattone che usa — l&rsquo;Urysohn — è liscio.</p>`},
   {t:'prosa', title:'La versione di Whitney: una media dentro una palla', tag:'teorema', html:R`
   <p>Lee (Theorem 6.21) dimostra un enunciato molto più forte, e la dimostrazione è più corta. Due funzioni $F,\tilde F:M\to\mathbb{R}^k$ si dicono <b>$\delta$-vicine</b>, con $\delta$ una funzione continua positiva, se $|F(y)-\tilde F(y)|<\delta(y)$ in ogni punto. <b>Teorema</b>: per ogni $F$ continua e ogni $\delta$ continua positiva esiste $\tilde F$ liscia $\delta$-vicina a $F$; e se $F$ è già liscia su un chiuso $A$, si può prendere $\tilde F=F$ su $A$.</p>
   <p><b>Dimostrazione</b>, nel caso senza $A$. Per ogni punto $x$ si sceglie un intorno $U_x$ così piccolo che vi valgano insieme $\delta(y)>\tfrac12\delta(x)$ e $|F(y)-F(x)|<\tfrac12\delta(x)$, il che si può fare per continuità; allora per $y\in U_x$ si ha $|F(y)-F(x)|<\delta(y)$. Si estrae un sottoricoprimento numerabile $\{U_{x_i}\}$ — la base numerabile, ancora — e si prende una partizione subordinata $\{\varphi_i\}$. Si pone
@@ -579,78 +604,8 @@ CONTROLLO*/
   <p>Vale anche l&rsquo;osservazione opposta, ed è quella che dà il senso del corso: <b>la flessibilità ha un prezzo</b>. Nel mondo liscio ci sono così tanti oggetti che spesso non c&rsquo;è niente di canonico — una varietà ammette infinite metriche, infinite connessioni, infinite funzioni. Nel mondo analitico ce ne sono pochissimi, e quei pochi sono rigidi e carichi di informazione. <b>Si sceglie il mondo in base a che cosa si vuole: costruire, oppure classificare.</b></p>`}
 ]},
 
-/* ---------------- 08 · ESERCIZI ---------------- */
-{ num:'08', title:'Esercizi — tocca a te', meta:'costruire un bump esplicito · estendere una funzione da un chiuso · e un caso in cui lo schema fallisce',
-  blocchi:[
-  {t:'esercizio', title:'1 · Il bump, costruito davvero',
-   src:'il conto che tutti citano e pochi svolgono',
-   testo:R`Partendo da $f(t)=e^{-1/t}$ per $t>0$ e $f(t)=0$ per $t\le0$, costruisci una funzione liscia $\beta:\mathbb{R}\to[0,1]$ che valga $1$ per $|x|\le1$ e $0$ per $|x|\ge2$. Verifica ogni passaggio.`,
-   steps:[
-    {label:'Il mattone, e perche e liscio', body:R`
-    <p>La funzione $f$ è ovviamente liscia per $t\ne0$. In $t=0$ tutte le derivate destre sono della forma $P(1/t)\,e^{-1/t}$ con $P$ polinomio, e</p>
-    $$\lim_{t\to0^{+}}P(1/t)\,e^{-1/t}=0,$$
-    <p>perché l'esponenziale batte ogni potenza. Le derivate sinistre sono tutte nulle. <b>Quindi $f$ è $C^{\infty}$ e tutte le sue derivate si annullano nell'origine</b>: la sua serie di Taylor in $0$ è identicamente nulla, e non rappresenta la funzione da nessuna parte a destra. <b>È il controesempio classico a «liscio implica analitico».</b></p>`},
-    {label:'Dal mattone al gradino, e dal gradino al bump', body:R`
-    <p>Si costruisce prima un <b>gradino liscio</b> che sale da $0$ a $1$:</p>
-    $$g(t)=\frac{f(t)}{f(t)+f(1-t)}.$$
-    <p>Il denominatore non si annulla mai: per $t\le0$ vale $f(1-t)>0$, per $t\ge1$ vale $f(t)>0$, e per $t$ nell'intervallo aperto sono positivi entrambi. Quindi $g$ è liscia come quoziente di lisce con denominatore non nullo; vale $0$ per $t\le0$, vale $1$ per $t\ge1$, e cresce in mezzo. Poi si compone per ottenere il bump:</p>
-    $$\beta(x)=g\!\left(2-|x|\right).$$
-    <p>Per $|x|\ge2$ l'argomento è $\le0$ e $\beta=0$; per $|x|\le1$ l'argomento è $\ge1$ e $\beta=1$. <b>Il valore assoluto sembra un problema</b> — non è liscio nell'origine — ma lì $\beta$ vale costantemente $1$ in tutto un intorno, quindi la non levigatezza di $|x|$ cade dove non ha effetto. <b>È un trucco che vale la pena conservare: comporre con una funzione non liscia è lecito se la composizione è costante dove quella si rompe.</b></p>`}
-   ]},
-  {t:'plot', title:'Il gradino liscio e il bump costruiti nell’esercizio',
-   intro:R`A sinistra il gradino $g(t)=\dfrac{f(t)}{f(t)+f(1-t)}$ con $f(t)=e^{-1/t}$; a destra il bump $\beta(x)=g(2-|x|)$, che vale $1$ su $[-1,1]$ e $0$ fuori da $[-2,2]$. È il ridisegno della Fig. 2.5 di Lee, la funzione di taglio.`,
-   plots:[
-    {kind:'func2d', xr:[-0.5,1.5], yr:[-0.1,1.15], height:310,
-     title:'il gradino: da 0 a 1 senza spigoli, e costante fuori da [0,1]',
-     xlabel:'t', ylabel:'g(t)',
-     curves:[{f:'t=x; t<=0 ? 0 : (t>=1 ? 1 : exp(-1/t)/(exp(-1/t)+exp(-1/(1-t))))', col:'#5eead4', width:2.8, label:'g(t)'}],
-     segs:[{x1:-0.5, y1:0, x2:1.5, y2:0, col:'#4d5a6b', width:1},
-           {x1:-0.5, y1:1, x2:1.5, y2:1, col:'#4d5a6b', dash:true, width:1}],
-     marks:[{x:0, y:0, label:'tutte le derivate nulle', col:'#ff6b6b', up:true},
-            {x:1, y:1, label:'idem qui', col:'#ff6b6b', left:true}]},
-    {kind:'func2d', xr:[-3,3], yr:[-0.1,1.15], height:310,
-     title:'il bump: identicamente 1 al centro, identicamente 0 fuori',
-     xlabel:'x', ylabel:'beta(x)',
-     curves:[{f:'t=2-abs(x); t<=0 ? 0 : (t>=1 ? 1 : exp(-1/t)/(exp(-1/t)+exp(-1/(1-t))))', col:'#d8a13a', width:2.8, label:'beta(x)'}],
-     segs:[{x1:-3, y1:0, x2:3, y2:0, col:'#4d5a6b', width:1},
-           {x1:-1, y1:0, x2:-1, y2:1.1, col:'#b98cff', dash:true, width:1.2},
-           {x1:1, y1:0, x2:1, y2:1.1, col:'#b98cff', dash:true, width:1.2},
-           {x1:-2, y1:0, x2:-2, y2:1.1, col:'#ff6b6b', dash:true, width:1.2},
-           {x1:2, y1:0, x2:2, y2:1.1, col:'#ff6b6b', dash:true, width:1.2}],
-     marks:[{x:0, y:1, label:'vale esattamente 1', col:'#d8a13a', up:true},
-            {x:2.5, y:0, label:'esattamente 0', col:'#ff6b6b', up:true}]}
-   ],
-   leggi:R`<p><b>La cosa da guardare è che le curve sono <i>esattamente</i> piatte agli estremi</b>, non solo quasi. In $t=0$ e $t=1$ il gradino ha tutte le derivate nulle, e si raccorda con le costanti $0$ e $1$ senza lasciare traccia: nessuna misura, per quanto precisa, potrebbe individuare il punto di attacco guardando la funzione e le sue derivate lì.</p>
-   <p>È questa piattezza infinita che rende possibile l'incollamento. Una funzione che raccordasse con derivata prima nulla ma seconda diversa da zero darebbe un oggetto $C^{1}$ e non $C^{\infty}$, e <b>tutte le costruzioni del corso perderebbero un grado di regolarità a ogni passo</b> — cosa che le renderebbe inutilizzabili nelle dimostrazioni, dove si deriva un numero imprecisato di volte.</p>
-   <p><b>E qui si vede anche perché nessuna funzione analitica può fare questo lavoro.</b> Il bump è identicamente nullo su un intervallo e non identicamente nullo: per il principio di identità, un'analitica con quella proprietà non esiste. <b>La curva disegnata è liscia e non è la somma della propria serie di Taylor</b> in nessun punto del bordo — ed è il motivo per cui in geometria complessa questo movimento non esiste.</p>`},
-  {t:'esercizio', title:'2 · Estendere una funzione da un chiuso, e perche serve',
-   src:'la seconda applicazione classica, con il controesempio che la rende non banale',
-   testo:R`Sia $A\subseteq M$ chiuso e $f:A\to\mathbb{R}$ liscia, nel senso che si estende localmente a funzioni lisce su aperti. Mostra che esiste $\tilde f$ liscia su tutta $M$ che coincide con $f$ su $A$. Perché il risultato sarebbe falso per funzioni solo continue su un chiuso qualunque di uno spazio qualunque?`,
-   steps:[
-    {label:'La costruzione', body:R`
-    <p>Per ipotesi ogni punto di $A$ ha un intorno $U_\alpha$ su cui esiste $f_\alpha$ liscia che coincide con $f$ su $A\cap U_\alpha$. Si aggiunge all'elenco l'aperto $U_0=M\setminus A$ con la funzione $f_0=0$: insieme, questi aperti ricoprono $M$.</p>
-    <p>Si prende una partizione dell'unità $\{\rho_\alpha\}$ subordinata e si pone $\tilde f=\sum_\alpha\rho_\alpha f_\alpha$. Su un punto $p\in A$ tutti gli addendi con $\rho_\alpha(p)\ne0$ hanno $f_\alpha(p)=f(p)$ — tranne $f_0$, il cui supporto non tocca $A$ — quindi</p>
-    $$\tilde f(p)=\sum_\alpha\rho_\alpha(p)\,f(p)=f(p).$$
-    <b>Funziona perché i valori sono numeri reali</b>, e l'insieme dei numeri reali è convesso: la media pesata di tanti valori uguali a $f(p)$ è $f(p)$.</p>`},
-    {label:'Dove si romperebbe', body:R`
-    <p>Se la funzione avesse valori in un insieme <b>non convesso</b> — per esempio in $S^{1}$ — la media pesata di più valori uguali resterebbe corretta sui punti di $A$, ma fuori potrebbe uscire dal bersaglio: la media di due punti della circonferenza non sta sulla circonferenza. <b>L'estensione di mappe a valori in una varietà è un problema molto più difficile</b>, con ostruzioni topologiche vere: l'identità di $S^1$ non si estende con continuità al disco.</p>
-    <p>E in uno spazio topologico qualunque l'enunciato continuo analogo — il teorema di Tietze — richiede ipotesi (normalità) che qui sono gratis perché le varietà sono metrizzabili. <b>Il punto dell'esercizio è che «estendere» è facile solo quando si può fare una media</b>, e che le partizioni dell'unità sono esattamente la macchina per fare medie su una varietà.</p>`}
-   ]},
-  {t:'collaudo', title:'Controlla di aver capito', html:R`
-  <ol>
-  <li>Perché la somma $\sum_\alpha\rho_\alpha$ è una somma finita in ogni punto, benché gli indici possano essere infiniti?</li>
-  <li>Dove esattamente entra l'ipotesi di base numerabile nella dimostrazione di esistenza?</li>
-  <li>Si può usare lo schema per dimostrare che ogni varietà ammette un campo di vettori mai nullo?</li>
-  </ol>`,
-   sol:R`<ol>
-   <li>Perché si richiede che la famiglia dei supporti sia <b>localmente finita</b>: ogni punto ha un intorno che incontra solo un numero finito di supporti. Non è la stessa cosa di «solo un numero finito di $\rho_\alpha$ è non nullo nel punto» — è più forte, e serve perché anche le <i>derivate</i> della somma siano calcolabili termine a termine in un intorno. <b>Senza locale finitezza la somma potrebbe essere definita e non liscia.</b></li>
-   <li>Entra nel garantire la <b>paracompattezza</b>: da ogni ricoprimento aperto si può estrarre un raffinamento localmente finito. La dimostrazione passa per l'esaustione in <span class="str" data-str="compattezza">compatti</span> $K_1\subset K_2\subset\cdots$, che richiede base numerabile e locale compattezza — entrambe conseguenze della definizione di varietà. <b>È il punto in cui le due ipotesi «tecniche» della definizione pagano il loro debito</b>, e la ragione per cui la retta lunga, che le viola, non ammette partizioni dell'unità.</li>
-   <li><b>No</b>, e il motivo è la convessità. La media pesata di vettori non nulli può essere nulla — due vettori opposti con pesi uguali danno zero — quindi l'insieme dei «vettori non nulli» non è convesso e lo schema non conclude. <b>E il risultato è genuinamente falso</b>: sulla sfera $S^{2}$ non esiste nessun campo di vettori tangenti mai nullo, che è il teorema della <span class="str" data-str="palla-pelosa">palla pelosa</span>. <b>Quando lo schema fallisce non è per debolezza della dimostrazione</b>: è perché c'è un'ostruzione vera, e riconoscere la differenza è metà del mestiere.</li>
-   </ol>`}
-]},
-
-/* ---------------- 09 · IL SENSO ---------------- */
-{ num:'09', title:'Il senso, e le rotte', meta:'cosa apre, e perche la liscezza e diversa dallanaliticita',
+/* ---------------- 08 · IL SENSO ---------------- */
+{ num:'08', title:'Il senso, e le rotte', meta:'cosa apre, e perche la liscezza e diversa dallanaliticita',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> La geometria differenziale è <b>flessibile</b>: si possono modificare oggetti su una regione senza toccarli altrove. Questa libertà non è gratuita — viene dall&rsquo;esistenza di funzioni lisce non analitiche — ed è ciò che distingue questo corso dalla geometria complessa e da quella algebrica, dove le funzioni sono rigide e i teoremi hanno un sapore opposto.</p>
@@ -684,7 +639,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -693,13 +648,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -709,7 +664,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -726,7 +681,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -745,7 +700,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -755,12 +710,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -771,8 +726,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -781,13 +736,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -798,7 +753,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -807,12 +762,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -853,7 +808,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

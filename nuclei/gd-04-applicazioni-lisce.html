@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -269,7 +298,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -339,8 +368,7 @@ MOVIMENTO*/
  {"tipo": "simbolico", "dove": "02", "appare": "V_1=\\{[x:y]:x\\neq0\\}", "perche": "definizione del dominio della carta"},
  {"tipo": "simbolico", "dove": "02", "appare": "q=\\pi\\circ\\iota:S^{1}\\to\\mathbb{RP}^{1}", "perche": "definizione della composizione"},
  {"tipo": "simbolico", "dove": "02", "appare": "\\theta_2[x:y]=x/y", "perche": "definizione della seconda carta affine"},
- {"tipo": "simbolico", "dove": "04", "appare": "F^{-1}\\circ F=\\mathrm{id}", "perche": "definizione di inversa: l ipotesi a cui si applica la regola della catena"},
- {"tipo": "simbolico", "dove": "08", "appare": "(G\\circ F)^{-1}=F^{-1}\\circ G^{-1}", "perche": "inversa di una composizione: identita di gruppo, non un conto"}
+ {"tipo": "simbolico", "dove": "04", "appare": "F^{-1}\\circ F=\\mathrm{id}", "perche": "definizione di inversa: l ipotesi a cui si applica la regola della catena"}
 ]
 CONTROLLO*/
 
@@ -539,35 +567,8 @@ CONTROLLO*/
   <p><b>E l&rsquo;avvertenza speculare</b>, che è il caso in cui il risultato non si applica: se $S$ è soltanto <i>immersa</i> e non incassata — come la retta densa sul toro — l&rsquo;enunciato <b>cade</b>. Lì esistono mappe lisce verso l&rsquo;ambiente, con immagine dentro $S$, che non sono lisce verso $S$ con la sua struttura. È una delle poche patologie del corso, e conoscerla serve soprattutto a sapere dove il ragionamento comodo è lecito.</p>`}
 ]},
 
-/* ---------------- 08 · ESERCIZI ---------------- */
-{ num:'08', title:'Esercizi — tocca a te', meta:'una biiezione liscia che non e un diffeomorfismo · e tre domande di controllo',
-  blocchi:[
-  {t:'esercizio', title:'2 · Una biiezione liscia che non e un diffeomorfismo, in dimensione due',
-   src:'per non fidarsi della biiettivita',
-   testo:R`Considera $F:\mathbb{R}^{2}\to\mathbb{R}^{2}$ data da $F(x,y)=(x,\,y^{3})$. È liscia? È biunivoca? È un diffeomorfismo? E che cosa dice il rango?`,
-   steps:[
-    {label:'I tre controlli', body:R`
-    <p><b>Liscia</b>: sì, le componenti sono polinomiali. <b>Biunivoca</b>: sì, perché $y\mapsto y^{3}$ lo è sui reali. <b>Diffeomorfismo</b>: no — l'inversa è $(u,v)\mapsto(u,v^{1/3})$, non derivabile dove $v=0$.</p>
-    <p>Il rango lo conferma senza guardare l'inversa: la jacobiana è $\begin{pmatrix}1&0\\0&3y^{2}\end{pmatrix}$, di determinante $3y^{2}$, che <b>si annulla su tutta la retta $y=0$</b>. Lì il rango scende a $1$, e la jacobiana non è invertibile.</p>`},
-    {label:'Cosa si impara', body:R`
-    <p><b>Il teorema della funzione inversa dà una condizione sufficiente e locale</b>: se la jacobiana è invertibile in $p$, allora $F$ è un diffeomorfismo <i>fra un intorno di $p$ e un intorno di $F(p)$</i>. Qui è invertibile per $y\ne0$, e infatti lì $F$ è un diffeomorfismo locale.</p>
-    <p>Ma essere diffeomorfismo locale ovunque e essere biunivoca <b>non implica</b> essere un diffeomorfismo globale, se la jacobiana degenera da qualche parte — e qui degenera proprio dove la biiettività non basta a salvare la situazione. <b>La condizione giusta è: biunivoca e jacobiana invertibile in ogni punto.</b> Entrambe, e nessuna delle due si deduce dall'altra: la mappa $t\mapsto e^{it}$ da $\mathbb{R}$ a $S^{1}$ ha derivata in carta mai nulla e non è iniettiva; questa è iniettiva e ha jacobiana che degenera.</p>`}
-   ]},
-  {t:'collaudo', title:'Controlla di aver capito', html:R`
-  <ol>
-   <li>Perché la composizione di due diffeomorfismi è un diffeomorfismo?</li>
-   <li>La mappa $q:S^{1}\to\mathbb{RP}^{1}$ che manda un punto nella retta che lo contiene è liscia e suriettiva. È un diffeomorfismo? E $S^{1}$ e $\mathbb{RP}^{1}$ sono diffeomorfi?</li>
-   <li>Perché $\mathbb{R}$ e l&rsquo;intervallo $(-1,1)$ sono diffeomorfi, mentre $\mathbb{R}$ e $[-1,1]$ non sono nemmeno omeomorfi?</li>
-  </ol>`,
-  sol:R`<ol>
-   <li>Se $F:M\to N$ e $G:N\to P$ sono diffeomorfismi, $G\circ F$ è liscia per la Proposizione 2.10(d) di Lee, è biiettiva, e la sua inversa è $(G\circ F)^{-1}=F^{-1}\circ G^{-1}$, composizione di due mappe lisce, quindi liscia. <b>Le varietà lisce con i diffeomorfismi si comportano come gli spazi vettoriali con gli isomorfismi</b>: «essere diffeomorfe» è una relazione di equivalenza.</li>
-   <li>No: $q$ manda due punti antipodali nella stessa retta, quindi non è iniettiva. Ma i due spazi sono diffeomorfi lo stesso, con un&rsquo;altra mappa: la retta che forma l&rsquo;angolo $t$ con l&rsquo;asse orizzontale si manda nel punto $(\cos2t,\ \sin2t)$. L&rsquo;angolo raddoppiato non distingue $t$ da $t+\pi$, quindi la mappa è ben definita sulle rette, e in carta è $t\mapsto2t$, liscia con inversa liscia. <b>Che una mappa data non sia un diffeomorfismo non dice niente sull&rsquo;esistenza di un altro</b>: è la distinzione dell&rsquo;inizio della tappa sui diffeomorfismi.</li>
-   <li>Il diffeomorfismo è $x\mapsto x/\sqrt{1-x^{2}}$, il caso $n=1$ dell&rsquo;Esempio 2.14 di Lee. Con $[-1,1]$ invece non c&rsquo;è niente da fare già in topologia: $[-1,1]$ è compatto e $\mathbb{R}$ no, e la compattezza passa alle immagini continue. <b>Gli estremi esclusi sono ciò che il diffeomorfismo spinge all&rsquo;infinito</b>; un estremo incluso non si può spingere da nessuna parte.</li>
-  </ol>`}
-]},
-
-/* ---------------- 09 · IL SENSO ---------------- */
-{ num:'09', title:'Il senso, e le rotte', meta:'cosa apre, e perche questo movimento e cosi corto',
+/* ---------------- 08 · IL SENSO ---------------- */
+{ num:'08', title:'Il senso, e le rotte', meta:'cosa apre, e perche questo movimento e cosi corto',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> Lo schema «definisci in carta, verifica l&rsquo;indipendenza dalla carta» è il motore di tutto il corso, e qui compare nella sua forma più semplice. Da qui in poi lo si userà per il differenziale, per i campi vettoriali, per le parentesi di Lie — <b>e ogni volta la verifica consisterà nel comporre con una transizione e usare la regola della catena</b>.</p>
@@ -601,7 +602,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -610,13 +611,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -626,7 +627,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -643,7 +644,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -662,7 +663,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -672,12 +673,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -688,8 +689,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -698,13 +699,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -715,7 +716,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -724,12 +725,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -770,7 +771,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

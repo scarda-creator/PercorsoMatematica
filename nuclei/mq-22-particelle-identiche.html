@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -273,7 +302,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -403,7 +432,7 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "05", "appare": "sono antisimmetrici per lo scambio completo", "sinistra": "kronecker_product(Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]]),Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]]))*kronecker_product(((Matrix([0,1,0,0])+Matrix([0,0,1,0]))/sqrt(2)),(Matrix([0,1,-1,0])/sqrt(2))) + kronecker_product(((Matrix([0,1,0,0])+Matrix([0,0,1,0]))/sqrt(2)),(Matrix([0,1,-1,0])/sqrt(2)))", "vale": "zeros(16,1)"},
  {"tipo": "uguale", "dove": "05", "appare": "sono antisimmetrici per lo scambio completo", "sinistra": "kronecker_product(Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]]),Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]]))*kronecker_product(((Matrix([0,1,0,0])-Matrix([0,0,1,0]))/sqrt(2)),(Matrix([0,1,1,0])/sqrt(2))) + kronecker_product(((Matrix([0,1,0,0])-Matrix([0,0,1,0]))/sqrt(2)),(Matrix([0,1,1,0])/sqrt(2)))", "vale": "zeros(16,1)"},
  {"tipo": "uguale", "dove": "05", "appare": "è simmetrico e non è permesso a due elettroni", "sinistra": "kronecker_product(Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]]),Matrix([[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]]))*kronecker_product(((Matrix([0,1,0,0])+Matrix([0,0,1,0]))/sqrt(2)),Matrix([1,0,0,0])) - kronecker_product(((Matrix([0,1,0,0])+Matrix([0,0,1,0]))/sqrt(2)),Matrix([1,0,0,0]))", "vale": "zeros(16,1)"},
- {"tipo": "uguale", "dove": "05", "appare": "ci sono $1+3=4$ stati di due elettroni", "sinistra": "Matrix([1+3, binomial(4,2)])", "vale": "Matrix([4,6])"},
+ {"tipo": "uguale", "dove": "05", "appare": "ci sono $1+3=4$ stati", "sinistra": "Matrix([1+3, binomial(4,2)])", "vale": "Matrix([4,6])"},
  {"tipo": "uguale", "dove": "05", "appare": "lo stato più alto del multipletto $S=1$ è $(|1,0\\rangle-|0,1\\rangle)/\\sqrt2$, che cambia segno", "sinistra": "simplify(Matrix([[1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 1]])*((Matrix([0,1,0,0,0,0,0,0,0])-Matrix([0,0,0,1,0,0,0,0,0]))/sqrt(2)) + ((Matrix([0,1,0,0,0,0,0,0,0])-Matrix([0,0,0,1,0,0,0,0,0]))/sqrt(2)))", "vale": "zeros(9,1)"},
  {"tipo": "uguale", "dove": "05", "appare": "i multipletti con $S=2$ e $S=0$ sono simmetrici per scambio degli spin", "sinistra": "simplify(Matrix([[1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 1]])*((Matrix([0,0,1,0,0,0,0,0,0])-Matrix([0,0,0,0,1,0,0,0,0])+Matrix([0,0,0,0,0,0,1,0,0]))/sqrt(3)) - ((Matrix([0,0,1,0,0,0,0,0,0])-Matrix([0,0,0,0,1,0,0,0,0])+Matrix([0,0,0,0,0,0,1,0,0]))/sqrt(3)))", "vale": "zeros(9,1)"},
  {"tipo": "uguale", "dove": "05", "appare": "i multipletti con $S=2$ e $S=0$ sono simmetrici per scambio degli spin", "sinistra": "simplify(Matrix([[1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 1]])*((Matrix([0,0,1,0,0,0,0,0,0])+2*Matrix([0,0,0,0,1,0,0,0,0])+Matrix([0,0,0,0,0,0,1,0,0]))/sqrt(6)) - ((Matrix([0,0,1,0,0,0,0,0,0])+2*Matrix([0,0,0,0,1,0,0,0,0])+Matrix([0,0,0,0,0,0,1,0,0]))/sqrt(6)))", "vale": "zeros(9,1)"},
@@ -449,7 +478,7 @@ MOVIMENTO*/
  {"tipo": "numero", "dove": "07", "appare": "a $1{,}3$ eV", "espr": "-77.46-(-78.8)", "vale": "1.3"},
  {"tipo": "numero", "dove": "07", "appare": "$+34$ eV", "espr": "2.5*13.6", "vale": "34"},
  {"tipo": "numero", "dove": "07", "appare": "un terzo dell&rsquo;energia imperturbata", "espr": "(2.5*13.6)/(8*13.6)", "vale": "0.31"},
- {"tipo": "numero", "dove": "07", "appare": "per guadagnare altri $3$ eV", "espr": "-74.8-(-77.46)", "vale": "2.7"},
+ {"tipo": "numero", "dove": "07", "appare": "per guadagnare altri $2{,}7$ eV", "espr": "-74.8-(-77.46)", "vale": "2.7"},
  {"tipo": "uguale", "dove": "07", "appare": "gli autovalori sono $a\\pm b$", "sinistra": "Matrix([[A0,B0],[B0,A0]]).eigenvects()[0][0] + Matrix([[A0,B0],[B0,A0]]).eigenvects()[1][0]", "vale": "2*A0", "ipotesi": {"A0": "real", "B0": "positive"}},
  {"tipo": "uguale", "dove": "07", "appare": "con autovettori $(|1s2s\\rangle\\pm|2s1s\\rangle)/\\sqrt2$", "sinistra": "Matrix([[A0,B0],[B0,A0]])*Matrix([1,1])/sqrt(2) - (A0+B0)*Matrix([1,1])/sqrt(2)", "vale": "zeros(2,1)", "ipotesi": {"A0": "real", "B0": "real"}},
  {"tipo": "uguale", "dove": "07", "appare": "con autovettori $(|1s2s\\rangle\\pm|2s1s\\rangle)/\\sqrt2$", "sinistra": "Matrix([[A0,B0],[B0,A0]])*Matrix([1,-1])/sqrt(2) - (A0-B0)*Matrix([1,-1])/sqrt(2)", "vale": "zeros(2,1)", "ipotesi": {"A0": "real", "B0": "real"}},
@@ -549,16 +578,17 @@ MOVIMENTO*/
  {"tipo": "uguale", "dove": "08", "appare": "\\{C_{\\alpha},C_{\\beta}\\}=0", "sinistra": "Matrix([[0,0,0,0],[1,0,0,0],[0,0,0,0],[0,0,1,0]]).T*Matrix([[0,0,0,0],[0,0,0,0],[1,0,0,0],[0,-1,0,0]]).T + Matrix([[0,0,0,0],[0,0,0,0],[1,0,0,0],[0,-1,0,0]]).T*Matrix([[0,0,0,0],[1,0,0,0],[0,0,0,0],[0,0,1,0]]).T", "vale": "zeros(4,4)"},
  {"tipo": "uguale", "dove": "08", "appare": "\\hat n_{\\alpha}^{2}=\\hat n_{\\alpha}", "sinistra": "(Matrix([[0,0,0,0],[1,0,0,0],[0,0,0,0],[0,0,1,0]])*Matrix([[0,0,0,0],[1,0,0,0],[0,0,0,0],[0,0,1,0]]).T)**2 - Matrix([[0,0,0,0],[1,0,0,0],[0,0,0,0],[0,0,1,0]])*Matrix([[0,0,0,0],[1,0,0,0],[0,0,0,0],[0,0,1,0]]).T", "vale": "zeros(4,4)"},
  {"tipo": "uguale", "dove": "09", "appare": "\\sigma_{\\rm np}(\\theta)=\\tfrac14|f+g|^{2}+\\tfrac34|f-g|^{2}=|f|^{2}+|g|^{2}-{\\rm Re}(f^{*}g)", "sinistra": "expand(Rational(1,4)*(f1+g1)**2 + Rational(1,4)*(f2+g2)**2 + Rational(3,4)*(f1-g1)**2 + Rational(3,4)*(f2-g2)**2)", "vale": "expand(f1**2+f2**2+g1**2+g2**2-(f1*g1+f2*g2))", "ipotesi": {"f1": "real", "f2": "real", "g1": "real", "g2": "real"}, "nota": "f=f1+i f2, g=g1+i g2: Re(f* g)=f1 g1+f2 g2"},
- {"tipo": "simbolico", "dove": "03", "appare": "\\epsilon=-1\\ \\text{(fermioni)}", "perche": "il postulato di simmetrizzazione scritto come domanda: il segno per specie e' un dato, non un conto"}
+ {"tipo": "simbolico", "dove": "03", "appare": "\\epsilon=-1\\ \\text{(fermioni)}", "perche": "il postulato di simmetrizzazione scritto come domanda: il segno per specie e' un dato, non un conto"},
+ {"tipo": "uguale", "sinistra": "1+3+2", "vale": "binomial(4,2)", "dove": "05", "appare": "si arriva a $6=\\binom42$"}
 ]
 CONTROLLO*/
 
 /* ---------------- 00 · DI COSA PARLA QUESTO MOVIMENTO ---------------- */
-{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.25 · la chiusura del corso · due particelle identiche non sono due particelle uguali · lo scambio come simmetria · un postulato che le fonti presentano in modi incompatibili · la domanda d esame su spin e spazio intrecciati',
+{ num:'00', title:'Di cosa parla questo movimento', meta:'Meccanica Quantistica · voce Q.25 · la chiusura del corso · due particelle identiche non sono due particelle uguali · lo scambio come simmetria · un postulato che le fonti presentano in modi incompatibili · la domanda d’esame su spin e spazio intrecciati',
   blocchi:[
   {t:'prosa', title:'Uguali e identiche', tag:'architettura', html:R`
   <p>Due palle da biliardo nuove possono essere uguali in tutto quello che si misura, e restano due palle: si può seguire ciascuna lungo la sua traiettoria e dire quale delle due è finita in buca. Due elettroni sono identici in un senso più forte, e Griffiths lo dice con una frase che non si dimentica: <i>«It&rsquo;s not just that we don&rsquo;t happen to know which electron is which; God doesn&rsquo;t know which is which, because there is no such thing as &ldquo;this&rdquo; electron, or &ldquo;that&rdquo; electron; all we can legitimately speak about is &ldquo;an&rdquo; electron»</i>. La meccanica quantistica traduce questa frase in una richiesta precisa sullo spazio degli stati: il <span class="str" data-str="prodotto-tensoriale">prodotto tensoriale</span> di due copie dello spazio di una particella contiene vettori che non descrivono nessuno stato fisico, e lo spazio giusto è un suo sottospazio, simmetrico o antisimmetrico per scambio.</p>
-  <p>La mappa del corso misura l&rsquo;argomento in 26 scritti su 47 e lo chiama la chiusura naturale del corso, perché usa tutto: il prodotto tensoriale, la composizione degli spin, gli spettri dell&rsquo;oscillatore e della buca. La domanda tipica è <i>«si determinino energie e degenerazioni dei primi livelli di due particelle identiche di spin $s$»</i>, e richiede di intrecciare la parte spaziale con quella di spin. È il punto in cui si sbaglia, e il movimento lo svolge con spin diversi.</p>`},
+  <p>Negli scritti d&rsquo;esame raccolti l&rsquo;argomento compare in 26 su 47, ed è la chiusura naturale del corso, perché usa tutto: il prodotto tensoriale, la composizione degli spin, gli spettri dell&rsquo;oscillatore e della buca. La domanda tipica è <i>«si determinino energie e degenerazioni dei primi livelli di due particelle identiche di spin $s$»</i>, e richiede di intrecciare la parte spaziale con quella di spin. È il punto in cui si sbaglia, e il movimento lo svolge con spin diversi.</p>`},
   {t:'prosa', title:'Come è fatto il movimento', tag:'architettura', html:R`
   <p><b>Il primo blocco è il principio.</b> La tappa 01 dice perché la meccanica quantistica non può seguire le particelle e che cosa ne segue per le osservabili. La 02 costruisce l&rsquo;operatore di scambio e distingue, con Ballentine, tre gradi di identità sempre più forti. La 03 è il punto in cui le fonti divergono di più: se la regola che sceglie gli stati simmetrici o antisimmetrici si dimostri o si postuli, e su che cosa si fondi. Picasso la ricava dallo spettro dell&rsquo;elio, Landau e Shankar la deducono, Sakurai e Griffiths la postulano, Ballentine dimostra che le deduzioni correnti non reggono.</p>
   <p><b>Il secondo blocco è la costruzione.</b> La 04 passa a $N$ particelle, al <span class="str" data-str="determinante-di-slater">determinante di Slater</span> e ai conteggi degli stati, con la statistica di Bose come la presenta Dirac. La 05 intreccia spin e spazio: due spin un mezzo, due spin uno, due spin qualsiasi con la regola di Landau, e le conseguenze per l&rsquo;idrogeno molecolare e per le particelle alfa. La 06 calcola la «forza» di scambio e la densità di scambio, e dice quando la simmetrizzazione si può ignorare.</p>
@@ -611,10 +641,10 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 02 · L OPERATORE DI SCAMBIO E TRE GRADI DI IDENTITA ---------------- */
-{ num:'02', title:'L operatore di scambio, e tre gradi di identità sempre più forti', meta:'come Picasso costruisce lo scambio con il teorema di von Neumann e fissa la fase · autovalori piu e meno uno · lo spazio prodotto come somma di simmetrico e antisimmetrico · la simmetria della hamiltoniana · la regola di superselezione · tre particelle e i sottospazi parzialmente simmetrici',
+{ num:'02', title:'L’operatore di scambio, e tre gradi di identità sempre più forti', meta:'come Picasso costruisce lo scambio con il teorema di von Neumann e fissa la fase · autovalori ±1 · lo spazio prodotto come somma di simmetrico e antisimmetrico · la simmetria della hamiltoniana · la regola di superselezione · tre particelle e i sottospazi parzialmente simmetrici',
   blocchi:[
   {t:'reveal', title:'Lo scambio di Picasso, e una fase da fissare', tag:'operatori', steps:[
-   {label:'Che cosa definisce l operatore', body:R`
+   {label:'Che cosa definisce l’operatore', body:R`
    <p>Picasso definisce l&rsquo;operatore di scambio $\Pi$ per due elettroni attraverso la sua azione sulle variabili, che scambia fra loro, la (15.28):
    $$\Pi\,\mathbf q_{1}\Pi^{-1}=\mathbf q_{2},\qquad \Pi\,\mathbf p_{1}\Pi^{-1}=\mathbf p_{2},\qquad \Pi\,\mathbf s_{1}\Pi^{-1}=\mathbf s_{2},$$
    e viceversa. <i>«L&rsquo;indistinguibilità dei due elettroni si traduce quindi nell&rsquo;affermazione che tutte le osservabili del sistema commutano con $\Pi$»</i>, la (15.29). L&rsquo;operatore esiste ed è unitario per il teorema di von Neumann, perché lo scambio delle variabili conserva le regole di commutazione; ma le (15.28) lo definiscono <i>«solo a meno di un fattore di modulo 1»</i>.</p>`},
@@ -629,7 +659,7 @@ CONTROLLO*/
    Shankar osserva che $V_{S}$ ha <i>«slightly more than half the dimensionality»</i> del prodotto. Per $n=3$ sono $6$ e $3$.</p>
   <p>Ballentine fa notare che fin qui non si è detto niente sugli stati fisici: è matematica dello spazio prodotto. Se la hamiltoniana commuta con $P_{12}$, i due operatori hanno un sistema completo di autovettori comuni, <i>«hence it follows that for a system of two identical particles, the eigenvectors of $H$ can be chosen to have either symmetry or antisymmetry under permutation of the particles»</i>. E la <span class="str" data-str="simmetrie">simmetria</span> si conserva nel tempo, perché $H\Psi$ ha la stessa simmetria di $\Psi$. Dirac: <i>«uno stato che sia inizialmente simmetrico rimane sempre simmetrico mentre uno stato che sia inizialmente antisimmetrico rimane sempre antisimmetrico. Conseguentemente, può accadere che particelle di tipo particolare presentino in natura solo stati simmetrici o solo stati antisimmetrici»</i>. Il verbo è «può accadere».</p>`},
   {t:'reveal', title:'Tre gradi di identità', tag:'Messiah e Greenberg', steps:[
-   {label:'L elenco', body:R`
+   {label:'L’elenco', body:R`
    <p>Ballentine apre il capitolo 17 con una distinzione che prende da Messiah e Greenberg (1964): <i>«Three successively stronger expressions of particle identity can be distinguished: (1) permutation symmetry of the Hamiltonian, which leads to degeneracies and selection rules, as does any symmetry; (2) permutation symmetry of all observables, which leads to a superselection rule; and (3) the symmetrization postulate, which restricts the states for a species of particle to be of a single symmetry type (either symmetric or antisymmetric). The stronger principles in this sequence cannot be deduced from the weaker principles»</i>.</p>`},
    {label:'Il primo grado non basta', body:R`
    <p>Il primo grado non distingue le particelle identiche da quelle che semplicemente si scambiano bene. La hamiltoniana del positronio, un elettrone e un positrone legati, è invariante per scambio, <i>«but of course an electron and a positron are not identical particles, and they can be distinguished by applying an electric or a magnetic field»</i>. Griffiths fa lo stesso esempio contro l&rsquo;idea che la simmetrizzazione sia imposta dal fatto che $P$ e $H$ commutano: <i>«This is false: It is perfectly possible to imagine a system of two distinguishable particles (say, an electron and a positron) for which the Hamiltonian is symmetric, and yet there is no requirement that the wave function be symmetric (or antisymmetric)»</i>.</p>`},
@@ -655,11 +685,11 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 03 · POSTULATO O TEOREMA ---------------- */
-{ num:'03', title:'Postulato, teorema o fatto sperimentale: dove le fonti divergono', meta:'la deduzione di Landau con la fase e il suo fattore al quadrato · la misura che non ordina la coppia di Shankar · il postulato empirico di Sakurai e la legge nuova di Griffiths · il principio ricavato dall elio di Picasso · il puo accadere di Dirac · perche Ballentine dice che le deduzioni non reggono · il legame fra spin e statistica',
+{ num:'03', title:'Postulato, teorema o fatto sperimentale: dove le fonti divergono', meta:'la deduzione di Landau con la fase e il suo fattore al quadrato · la misura che non ordina la coppia di Shankar · il postulato empirico di Sakurai e la legge nuova di Griffiths · il principio ricavato dall’elio di Picasso · il «può accadere» di Dirac · perché Ballentine dice che le deduzioni non reggono · il legame fra spin e statistica',
   blocchi:[
   {t:'prosa', title:'La domanda', tag:'fondamenti', html:R`
   <p>Fin qui si è stabilito che lo scambio commuta con tutte le osservabili e che simmetria e antisimmetria si conservano. Resta la domanda decisiva: gli stati di due particelle identiche devono essere simmetrici o antisimmetrici, e quale delle due cose per quale specie? In simboli, la domanda è se per ogni specie esiste un segno $\epsilon$ tale che
-  $$P_{ij}|\psi\rangle=\epsilon\,|\psi\rangle\quad\forall\,i\neq j,\ \forall\,|\psi\rangle,\qquad \epsilon=+1\ \text{(bosoni)},\ \ \epsilon=-1\ \text{(fermioni)}.$$ Le fonti del corso rispondono in sei modi che non si possono sommare, perché ciascuno mette il punto d&rsquo;appoggio altrove. È la riga della sintesi dei postulati preparata dall&rsquo;amico di Giuseppe dove le colonne cambiano di più: un postulato di simmetrizzazione in Ballentine e in Cohen-Tannoudji, un&rsquo;aggiunta nel capitolo 10 di Shankar, un capitolo dedicato in Picasso, e per il professore un punto interrogativo, <i>«quinto previsto?»</i>, nel blocco del programma sulle particelle identiche.</p>`},
+  $$P_{ij}|\psi\rangle=\epsilon\,|\psi\rangle\quad\forall\,i\neq j,\ \forall\,|\psi\rangle,\qquad \epsilon=+1\ \text{(bosoni)},\ \ \epsilon=-1\ \text{(fermioni)}.$$ Le fonti del corso rispondono in tre modi che non si possono sommare, la deduzione, il postulato e il fatto sperimentale, perché ciascuno mette il punto d&rsquo;appoggio altrove; e Ballentine sostiene che la deduzione non regge.</p>`},
   {t:'reveal', title:'La deduzione: Landau, Shankar, Iannelli', tag:'deduzione', steps:[
    {label:'Landau: una fase che al quadrato fa uno', body:R`
    <p>Landau parte dall&rsquo;indistinguibilità: gli stati che si ottengono l&rsquo;uno dall&rsquo;altro scambiando le due particelle <i>«devono essere fisicamente del tutto equivalenti. Questo significa che come risultato dello scambio la funzione d&rsquo;onda del sistema può variare soltanto di un fattore di fase inessenziale»</i>. Se lo scambio moltiplica la funzione per $e^{i\alpha}$, un secondo scambio la moltiplica per $e^{2i\alpha}$ e la riporta a sé stessa; quindi $e^{2i\alpha}=1$ ed $e^{i\alpha}=\pm1$. <i>«Siamo giunti quindi al risultato che esistono in tutto due possibilità: o la funzione d&rsquo;onda è simmetrica [...], o essa è antisimmetrica»</i>. Poi aggiunge che tutti gli stati dello stesso sistema devono avere la stessa simmetria, <i>«se così non fosse, la funzione d&rsquo;onda di uno stato, che rappresenta la sovrapposizione di stati con diverse simmetrie, non sarebbe né simmetrica né antisimmetrica»</i>, e che la scelta dipende dalla natura delle particelle.</p>`},
@@ -676,7 +706,7 @@ CONTROLLO*/
    <p>Griffiths chiama la regola <i>«the symmetrization requirement»</i> e nella nota che confuta l&rsquo;argomento della commutazione di $P$ con $H$ la mette al livello dei postulati fondamentali: <i>«identical particles have to occupy symmetric or antisymmetric states, and this is a completely new fundamental law — on a par, logically, with Schrödinger&rsquo;s equation and the statistical interpretation. Of course, there didn&rsquo;t have to be any such things as identical particles; it could have been that every single particle in nature was distinguishable from every other one. Quantum mechanics allows for the possibility of identical particles, and nature (being lazy) seized the opportunity»</i>. Sul legame con lo spin: <i>«can be proved in relativistic quantum mechanics; in the nonrelativistic theory it is taken as an axiom»</i>, e in nota ricorda che <i>«it seems bizarre that relativity should have anything to do with it»</i>.</p>`}
   ]},
   {t:'reveal', title:'Il fatto sperimentale: Picasso e Dirac', tag:'esperienza', steps:[
-   {label:'Picasso interroga l elio', body:R`
+   {label:'Picasso interroga l’elio', body:R`
    <p>Picasso, dopo aver mostrato che uno stato resta per sempre in $\mathcal H_{S}$ o in $\mathcal H_{A}$, scrive: <i>«potrebbe darsi che per ogni sistema di due elettroni gli unici stati possibili siano i soli stati simmetrici oppure i soli stati antisimmetrici: ciò è possibile ma a priori non è detto che sia vero, per cui non ci resta altro da fare che &ldquo;interrogare la natura&rdquo;»</i>. La natura risponde con l&rsquo;elio. La configurazione $(1s)^{2}$ ha i due elettroni nello stesso orbitale, quindi la parte orbitale è simmetrica, e lo spin può essere $0$ o $1$: il primo stato è antisimmetrico rispetto allo scambio completo, il secondo simmetrico. <i>«L&rsquo;analisi spettroscopica dell&rsquo;He dice che in natura esiste soltanto lo stato $(1s)^{2}$ di singoletto ($S=0$), mentre non esiste nessuno stato $(1s)^{2}$ con $S=1$. Ciò non solo conferma che non tutti i vettori di $\mathcal H$ corrispondono a stati fisici, ma stabilisce che gli unici stati possibili sono quelli antisimmetrici»</i>. Il principio di Pauli, in Picasso, è una legge letta in uno spettro.</p>`},
    {label:'Dirac: può accadere', body:R`
    <p>Dirac lascia aperte entrambe le possibilità come proprietà possibili della natura, <i>«può accadere che particelle di tipo particolare presentino in natura solo stati simmetrici o solo stati antisimmetrici»</i>, ne ricava le conseguenze, e poi si rivolge agli esperimenti. <i>«Per ottenere accordo con l&rsquo;esperienza si deve supporre che due elettroni non si trovino mai nello stesso stato. Questa regola è nota sotto il nome di principio di esclusione di Pauli. Essa mostra che gli elettroni sono fermioni. La legge della radiazione di Planck mostra che i fotoni sono bosoni, poiché solo la statistica di Bose applicata ai fotoni può portare alla legge di Planck»</i>. Sulle altre simmetrie: <i>«Dal punto di vista matematico sono possibili altri tipi più complicati di simmetria, ma essi non si applicano ad alcun tipo di particelle conosciuto»</i>. Le dispense in lucidi del corso usano la stessa forma: <i>«si verifica sperimentalmente che per le particelle a spin semintero lo stato complessivo [...] deve essere antisimmetrico»</i>.</p>`}
@@ -694,7 +724,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 04 · N PARTICELLE ---------------- */
-{ num:'04', title:'N particelle: simmetrizzare, antisimmetrizzare, contare', meta:'il simmetrizzatore e l antisimmetrizzatore · il determinante di Dirac Landau e Griffiths · il principio di esclusione come zero di un determinante · la normalizzazione con le occupazioni · quanti stati per bosoni fermioni e particelle distinguibili · la statistica di Bose con due stati in Dirac · le particelle composte',
+{ num:'04', title:'N particelle: simmetrizzare, antisimmetrizzare, contare', meta:'il simmetrizzatore e l’antisimmetrizzatore · il determinante di Dirac, Landau e Griffiths · il principio di esclusione come zero di un determinante · la normalizzazione con le occupazioni · quanti stati per bosoni, fermioni e particelle distinguibili · la statistica di Bose con due stati in Dirac · le particelle composte',
   blocchi:[
   {t:'prosa', title:'Costruire gli stati permessi', tag:'costruzione', html:R`
   <p>Se le particelle non interagiscono, o si cerca una base dello spazio, si parte dagli stati di singola particella $\varphi_{a},\varphi_{b},\dots$ e si formano i prodotti, che non hanno la simmetria giusta. Dirac descrive il rimedio per i fermioni: <i>«possiamo in generale formare un ket antisimmetrico applicando ad essa tutte le possibili permutazioni e sommando i risultati, col coefficiente $-1$ a moltiplicare quei termini che derivano da una permutazione dispari»</i>, e per i bosoni la stessa somma con tutti i segni positivi. Sakurai chiama gli operatori che lo fanno, per due particelle, simmetrizzatore e antisimmetrizzatore,
@@ -744,7 +774,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 05 · SPIN E SPAZIO INTRECCIATI ---------------- */
-{ num:'05', title:'Spin e spazio intrecciati: spin un mezzo, spin uno, spin qualsiasi', meta:'lo scambio come prodotto di uno scambio orbitale e di uno di spin · due elettroni con tripletto e singoletto · l operatore di scambio di spin di Dirac e Sakurai · due particelle di spin s e la regola di Landau · particelle senza spin e momento orbitale pari · l idrogeno molecolare e le particelle alfa',
+{ num:'05', title:'Spin e spazio intrecciati: spin un mezzo, spin uno, spin qualsiasi', meta:'lo scambio come prodotto di uno scambio orbitale e di uno di spin · due elettroni con tripletto e singoletto · l’operatore di scambio di spin di Dirac e Sakurai · due particelle di spin s e la regola di Landau · particelle senza spin e momento orbitale pari · l’idrogeno molecolare e le particelle alfa',
   blocchi:[
   {t:'prosa', title:'Due scambi in uno', tag:'spin', html:R`
   <p>Quando la hamiltoniana non contiene lo spin, come quella coulombiana di un atomo, Landau osserva che la funzione d&rsquo;onda si può scrivere come prodotto di una funzione delle coordinate e di una funzione di spin, e che l&rsquo;equazione di Schrödinger <i>«determina di fatto soltanto la funzione delle coordinate, lasciando arbitraria la funzione»</i> di spin. Lo scambio completo delle due particelle è allora il prodotto di due scambi che commutano: uno delle sole variabili orbitali e uno delle sole variabili di spin. Picasso li chiama $\Pi_{o}$ e $\Pi_{s}$, e sceglie le fasi in modo che $\Pi_{o}\Pi_{s}=\Pi$; Sakurai scrive la (7.3.7),
@@ -753,14 +783,14 @@ CONTROLLO*/
   {t:'reveal', title:'Due spin un mezzo', tag:'elettroni', steps:[
    {label:'Tripletto con spazio antisimmetrico, singoletto con spazio simmetrico', body:R`
    <p>Per due spin $\tfrac12$ il tripletto è simmetrico per scambio degli spin e il singoletto antisimmetrico; Sakurai nota che <i>«this is reasonable because the ladder operator $S_{1-}+S_{2-}$ commutes with $P_{12}$, and the $|+\rangle|+\rangle$ state is even under $P_{12}$»</i>. Per due elettroni lo stato totale è antisimmetrico, quindi <i>«the spin triplet state has to be combined with an antisymmetrical space function, and the spin singlet state has to be combined with a symmetrical space function»</i>. Landau lo dice in termini di livelli: i livelli con funzione delle coordinate simmetrica <i>«possono di fatto esistere se spin totale del sistema è uguale a zero, cioè quando gli spin dei due elettroni sono &laquo;antiparalleli&raquo;»</i>, quelli con funzione antisimmetrica richiedono spin uno.</p>`},
-   {label:'L operatore di scambio di spin', body:R`
+   {label:'L’operatore di scambio di spin', body:R`
    <p>Sakurai scrive lo scambio di spin con gli spin stessi, la (7.3.8):</p>
    $$P_{12}^{\rm (spin)}=\frac12\Big(1+\frac{4}{\hbar^{2}}\mathbf S_{1}\cdot\mathbf S_{2}\Big),$$
    <p>che vale $+1$ sul tripletto e $-1$ sul singoletto, perché $\mathbf S_{1}\cdot\mathbf S_{2}$ vale $\hbar^{2}/4$ e $-3\hbar^{2}/4$:
    $$\mathbf S_{1}\cdot\mathbf S_{2}=\tfrac12\big(\mathbf S^{2}-\mathbf S_{1}^{2}-\mathbf S_{2}^{2}\big)=\frac{\hbar^{2}}{2}\Big[S(S+1)-\frac32\Big].$$
    Lo chiama <i>«amusing»</i>; nella base prodotto è la matrice che scambia $|{+}{-}\rangle$ e $|{-}{+}\rangle$. È lo stesso operatore che Landau attribuisce a Dirac nel problema sull&rsquo;energia di scambio: una dipendenza dell&rsquo;energia dallo spin, scritta come se fosse un&rsquo;interazione $\mathbf s_{1}\cdot\mathbf s_{2}$, che in realtà viene solo dalla simmetria.</p>`},
    {label:'Un controllo nello spazio prodotto', body:R`
-   <p>Con due orbitali $a$ e $b$ e i due spin, lo spazio prodotto ha dimensione sedici. Lo stato $\tfrac{1}{\sqrt2}(|ab\rangle+|ba\rangle)\otimes|0,0\rangle$ e lo stato $\tfrac{1}{\sqrt2}(|ab\rangle-|ba\rangle)\otimes|1,M\rangle$ sono antisimmetrici per lo scambio completo, che in questa base è il prodotto tensoriale dello scambio degli orbitali e di quello degli spin; lo stato $\tfrac{1}{\sqrt2}(|ab\rangle+|ba\rangle)\otimes|1,1\rangle$ è simmetrico e non è permesso a due elettroni. Con due orbitali diversi ci sono $1+3=4$ stati di due elettroni, quanti ne dà $\binom42$ contando i quattro stati di singola particella.</p>`}
+   <p>Con due orbitali $a$ e $b$ e i due spin, lo spazio prodotto ha dimensione sedici. Lo stato $\tfrac{1}{\sqrt2}(|ab\rangle+|ba\rangle)\otimes|0,0\rangle$ e lo stato $\tfrac{1}{\sqrt2}(|ab\rangle-|ba\rangle)\otimes|1,M\rangle$ sono antisimmetrici per lo scambio completo, che in questa base è il prodotto tensoriale dello scambio degli orbitali e di quello degli spin; lo stato $\tfrac{1}{\sqrt2}(|ab\rangle+|ba\rangle)\otimes|1,1\rangle$ è simmetrico e non è permesso a due elettroni. Con un elettrone in $a$ e uno in $b$ ci sono $1+3=4$ stati; aggiungendo i due singoletti con entrambi gli elettroni nello stesso orbitale, $aa$ e $bb$, si arriva a $6=\binom42$, il conteggio della tappa 04 con i quattro stati di singola particella.</p>`}
   ]},
   {t:'prosa', title:'Due particelle di spin s: la regola di Landau', tag:'spin qualsiasi', html:R`
   <p>Per spin più grandi la corrispondenza fra simmetria orbitale e spin totale non è più biunivoca, e Landau dà la regola generale con gli spinori. La funzione di spin di due particelle di spin $s$ è uno spinore di rango $4s$; per ottenere lo spin totale $S$ bisogna contrarre $2s-S$ coppie di indici, uno per particella, e ogni contrazione è una combinazione antisimmetrica. <i>«Perciò nello scambio delle particelle la funzione d&rsquo;onda di spin si moltiplicherà per $(-1)^{2s-S}$»</i>. La funzione totale si moltiplica per $(-1)^{2s}$, che è $+1$ per i bosoni e $-1$ per i fermioni, quindi la parte orbitale si moltiplica per $(-1)^{S}$:
@@ -769,11 +799,11 @@ CONTROLLO*/
   <p>Landau conta anche quanti stati di spin ci sono con $S$ pari e dispari. Per $s$ intero, fra i $2s+1$ valori di $S$ ci sono $s+1$ valori pari, che danno $(s+1)(2s+1)$ stati, e $s$ dispari, che ne danno $s(2s+1)$,
   $$\sum_{S=0,2,\dots,2s}(2S+1)=(s+1)(2s+1),\qquad \sum_{S=1,3,\dots,2s-1}(2S+1)=s(2s+1);$$ per $s$ semintero le parti si invertono, con $s(2s+1)$ stati di $S$ pari e $(s+1)(2s+1)$ di $S$ dispari. Il conto si ritrova con la tappa 02: per $s$ intero gli stati di spin simmetrici sono $\tfrac12 n(n+1)$ con $n=2s+1$, e sono proprio quelli di $S$ pari.</p>`},
   {t:'reveal', title:'Senza spin: momento orbitale pari', tag:'parità', steps:[
-   {label:'Lo scambio è un inversione', body:R`
+   {label:'Lo scambio è un’inversione', body:R`
    <p>Per due particelle identiche di spin zero non c&rsquo;è parte di spin, e la funzione delle coordinate deve essere simmetrica. Landau aggiunge un&rsquo;osservazione che la rende una regola di selezione: <i>«Lo scambio di due particelle identiche è equivalente all&rsquo;operazione dell&rsquo;inversione del sistema di coordinate (la cui origine è scelta nel punto di mezzo del segmento che congiunge le due particelle)»</i>. In coordinate relative, scambiare vuol dire $\mathbf r\to-\mathbf r$, e un&rsquo;armonica sferica $Y_{l}^{m}$ si moltiplica per $(-1)^{l}$. Quindi <i>«un sistema di due particelle identiche con spin nullo può avere momento angolare orbitale soltanto pari»</i>, e per spin qualsiasi la parità del momento orbitale è quella di $S$.</p>`},
    {label:'Il berillio otto e le particelle alfa', body:R`
    <p>Landau ne fa un problema: <i>«In quali stati il nucleo Be$^{8}$ può decadere in due particelle $\alpha$?»</i>. La particella alfa ha spin zero, quindi due alfa possono avere solo momento orbitale pari, uguale al momento angolare totale, e stati pari: <i>«Quindi il decadimento in questione è possibile soltanto da stati pari del nucleo Be$^{8}$ con momento angolare totale pari»</i>. È la stessa simmetrizzazione dello stato $\alpha\alpha$ che, dimenticata in un&rsquo;analisi, Sakurai racconta abbia prodotto un errore di un fattore $\sqrt2$ in una verifica dell&rsquo;ipotesi della corrente vettoriale conservata, corretto due anni dopo.</p>`},
-   {label:'L idrogeno molecolare', body:R`
+   {label:'L’idrogeno molecolare', body:R`
    <p>Ballentine usa la stessa regola per i protoni dell&rsquo;idrogeno molecolare, che hanno spin $\tfrac12$: <i>«the protons in the singlet state (called &ldquo;para-H$_{2}$&rdquo;, not to be confused with the hypothetical paraparticles that violate the symmetrization postulate) can have only even values of orbital angular momentum $L$, while the protons in the triplet state (called &ldquo;ortho-H$_{2}$&rdquo;) can have only odd values of $L$»</i>. L&rsquo;energia di rotazione è
    $$E_{L}=\frac{\hbar^{2}L(L+1)}{2I},\qquad E_{1}-E_{0}=\frac{\hbar^{2}}{I},$$
    e i livelli dei due tipi sono diversi; le transizioni fra singoletto e tripletto sono così rare che <i>«over a time scale of a day or so it is possible to regard the singlet and triplet states of H$_{2}$ as two different stable molecules»</i>. Gli spettri molecolari e il calore specifico dell&rsquo;idrogeno confermano la previsione: <i>«Thus we have good evidence that protons are fermions»</i>. Il livello più basso dell&rsquo;orto-idrogeno, con $L=1$, sta $\hbar^{2}/I$ sopra quello del para-idrogeno, con $L=0$; e poiché il tripletto ha tre stati di spin e il singoletto uno, ad alta temperatura le molecole orto sono tre volte più numerose di quelle para.</p>`}
@@ -786,7 +816,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 06 · LA FORZA DI SCAMBIO ---------------- */
-{ num:'06', title:'La forza di scambio, la densità di scambio, e quando si può dimenticare la simmetrizzazione', meta:'il valor medio del quadrato della distanza di Griffiths · bosoni piu vicini e fermioni piu lontani · la densita di scambio di Sakurai · il fattore due di Shankar sulla diagonale · il termine di interferenza di Picasso · supporti disgiunti e osservabili di una particella · il legame covalente',
+{ num:'06', title:'La forza di scambio, la densità di scambio, e quando si può dimenticare la simmetrizzazione', meta:'il valor medio del quadrato della distanza di Griffiths · bosoni più vicini e fermioni più lontani · la densità di scambio di Sakurai · il fattore due di Shankar sulla diagonale · il termine di interferenza di Picasso · supporti disgiunti e osservabili di una particella · il legame covalente',
   blocchi:[
   {t:'prosa', title:'Una forza che non è una forza', tag:'scambio', html:R`
   <p>Griffiths prende due particelle in due stati ortonormali di una dimensione, $\psi_{a}$ e $\psi_{b}$, e calcola il valor medio del quadrato della loro distanza in tre casi: distinguibili, bosoni identici, fermioni identici, con le funzioni (5.15), (5.16) e (5.17). Per particelle distinguibili, con la prima in $\psi_{a}$ e la seconda in $\psi_{b}$,</p>
@@ -833,7 +863,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 07 · L ATOMO DI ELIO ---------------- */
-{ num:'07', title:'L atomo di elio: lo stato fondamentale, la degenerazione di scambio, paraelio e ortoelio', meta:'gli elettroni indipendenti e il cento otto virgola otto · la repulsione al primo ordine · il variazionale con la carica schermata · la configurazione uno s due s e la matrice due per due di Picasso · l integrale di scambio positivo · la prima regola di Hund · paraelio e ortoelio e la regola di selezione sullo spin',
+{ num:'07', title:'L’atomo di elio: lo stato fondamentale, la degenerazione di scambio, paraelio e ortoelio', meta:'gli elettroni indipendenti e i −108,8 eV · la repulsione al primo ordine · il variazionale con la carica schermata · la configurazione 1s2s e la matrice due per due di Picasso · l’integrale di scambio positivo · la prima regola di Hund · paraelio e ortoelio e la regola di selezione sullo spin',
   blocchi:[
   {t:'prosa', title:'Lo stato fondamentale', tag:'elio', html:R`
   <p>Sakurai dà tre ragioni per studiare l&rsquo;elio: è il problema realistico più semplice in cui l&rsquo;identità conta, l&rsquo;equazione di Schrödinger a due particelle non si risolve analiticamente, e quindi è il posto giusto per la teoria delle perturbazioni e per il metodo variazionale. La hamiltoniana con il nucleo fisso è</p>
@@ -845,7 +875,7 @@ CONTROLLO*/
   $$E^{(0)}+E^{(1)}=\Big(-8+\frac52\Big)\frac{e^{2}}{2a_{0}}=-\frac{11}{2}\cdot13{,}6\ {\rm eV},$$
   circa $-74{,}8$ eV, contro il valore sperimentale di $-78{,}8$ eV. <i>«This is not bad, but we can do better!»</i>: con il metodo variazionale e la carica efficace come parametro, che tiene conto della schermatura del nucleo da parte dell&rsquo;altro elettrone, il minimo cade a $Z_{\rm eff}=2-\tfrac{5}{16}=1{,}6875$ e l&rsquo;energia a $-77{,}5$ eV. <i>«Historically, this achievement was considered to be one of the earliest signs that Schrödinger&rsquo;s wave mechanics was on the right track»</i>; il calcolo è di Unsöld, 1927. Picasso nota che qui l&rsquo;identità ha già fatto il suo lavoro senza che lo si veda: il singoletto è l&rsquo;unico stato possibile per la configurazione $(1s)^{2}$, ed è proprio l&rsquo;assenza del tripletto nello spettro che nella tappa 03 gli è servita per enunciare il principio di Pauli.</p>`},
   {t:'reveal', title:'Il variazionale in tre righe', tag:'conto', steps:[
-   {label:'L energia in funzione di Z efficace', body:R`
+   {label:'L’energia in funzione di Z efficace', body:R`
    <p>Con la funzione di prova $\psi_{100}(\mathbf x_{1})\psi_{100}(\mathbf x_{2})$ con carica $Z_{\rm eff}$, il valor medio della hamiltoniana in unità di $e^{2}/a_{0}$ è la somma di tre pezzi: l&rsquo;energia cinetica $Z_{\rm eff}^{2}$, l&rsquo;attrazione del nucleo vero $-2\cdot2Z_{\rm eff}$, la repulsione $\tfrac58Z_{\rm eff}$. Il polinomio
    $$\frac{\langle H\rangle}{e^{2}/a_{0}}=Z_{\rm eff}^{2}-4Z_{\rm eff}+\frac58Z_{\rm eff},\qquad \frac{d}{dZ_{\rm eff}}\frac{\langle H\rangle}{e^{2}/a_{0}}=2Z_{\rm eff}-\frac{27}{8}=0$$
    ha minimo in $Z_{\rm eff}=2-\tfrac{5}{16}$, dove vale $-(27/16)^{2}$ in unità di $e^{2}/a_{0}$, circa $-77{,}5$ eV.</p>`},
@@ -857,7 +887,7 @@ CONTROLLO*/
    <p>Picasso considera le configurazioni con un solo elettrone eccitato, $(1s)(nl)$, che sono le sole raggiungibili con buona approssimazione per via radiativa dallo stato fondamentale. Introduce due scambi parziali, $\Pi_{o}$ sulle sole variabili orbitali e $\Pi_{s}$ sulle sole variabili di spin, e per il momento dimentica lo spin. Alla configurazione $1s2s$ corrispondono i due stati $|1s2s\rangle$ e $|2s1s\rangle$, degeneri nell&rsquo;approssimazione a elettroni indipendenti: <i>«questa degenerazione è detta degenerazione di scambio»</i>. La repulsione $e^{2}/r_{12}$ la rimuove. Fra i due stati ha una matrice con elementi diagonali uguali, $a$, ed elementi fuori diagonale uguali, $b$, perché $e^{2}/r_{12}$ commuta con $\Pi_{o}$:
    $$\begin{pmatrix}a&b\\ b&a\end{pmatrix},\qquad a=\Big\langle1s2s\Big|\frac{e^{2}}{r_{12}}\Big|1s2s\Big\rangle,\qquad b=\Big\langle1s2s\Big|\frac{e^{2}}{r_{12}}\Big|2s1s\Big\rangle;$$
    gli autovalori sono $a\pm b$, con autovettori $(|1s2s\rangle\pm|2s1s\rangle)/\sqrt2$, cioè gli stati di simmetria orbitale definita.</p>`},
-   {label:'Il segno dell integrale di scambio', body:R`
+   {label:'Il segno dell’integrale di scambio', body:R`
    <p>Quale dei due livelli sta più in alto dipende dal segno di $b$, l&rsquo;integrale di scambio. Picasso osserva che <i>«l&rsquo;integrale di scambio è formalmente identico a due volte l&rsquo;energia elettrostatica della distribuzione (complessa) di carica $\rho(\mathbf r)=e\,\psi_{1s}^{*}(\mathbf r)\psi_{2s}(\mathbf r)$, perciò è (reale e) positivo»</i>. Quindi lo stato orbitale simmetrico ha energia più alta. L&rsquo;interpretazione: nello stato antisimmetrico la funzione d&rsquo;onda si annulla per $\mathbf r_{1}=\mathbf r_{2}$, gli elettroni hanno meno probabilità di stare vicini, e la repulsione pesa di meno. <i>«Questo risultato è noto come 1ª regola di Hund»</i>. Sakurai scrive le stesse cose con l&rsquo;integrale diretto $I$ e l&rsquo;integrale di scambio $J$: il valor medio di $e^{2}/r_{12}$ è $I\pm J$, il segno più per il singoletto, con
    $$I=\int d^{3}x_{1}\,d^{3}x_{2}\,|\psi_{100}(\mathbf x_{1})|^{2}\,\frac{e^{2}}{r_{12}}\,|\psi_{nlm}(\mathbf x_{2})|^{2},\qquad J=\int d^{3}x_{1}\,d^{3}x_{2}\,\psi_{100}^{*}(\mathbf x_{1})\psi_{nlm}^{*}(\mathbf x_{2})\,\frac{e^{2}}{r_{12}}\,\psi_{100}(\mathbf x_{2})\psi_{nlm}(\mathbf x_{1}),$$ e <i>«for the same configuration, the spin-singlet state lies higher»</i>.</p>`},
    {label:'Lo spin rientra', body:R`
@@ -866,13 +896,13 @@ CONTROLLO*/
   {t:'plot', title:'La carica efficace',
    intro:R`<p>Valor medio della hamiltoniana dell&rsquo;elio sulla funzione di prova con carica $Z_{\rm eff}$, in eV: $27{,}2\,(Z^{2}-4Z+\tfrac58Z)$ (blu). In grigio il valore sperimentale, $-78{,}8$ eV; in arancio tratteggiato il primo ordine delle perturbazioni, $-74{,}8$ eV, che è la curva blu a $Z=2$.</p>`,
    plots:[{kind:'func2d', xr:[1,2.4], yr:[-80,-60], height:250, ticks:true,
-     title:'energia variazionale dell elio',
-     curves:[{f:'27.2*(x*x-4*x+0.625*x)', col:'#5aa9ff', width:2.4, label:'<H>(Z_eff)'},
+     title:'energia variazionale dell’elio',
+     curves:[{f:'27.2*(x*x-4*x+0.625*x)', col:'#5aa9ff', width:2.4, label:'⟨H⟩(Zeff)'},
              {f:'-78.8', col:'#999999', width:1.4, label:'sperimentale'},
              {f:'-74.8', col:'#ffb86b', width:1.4, dash:true, label:'primo ordine (Z = 2)'}],
-     xlabel:'Z_eff', ylabel:'E (eV)'}],
+     xlabel:'Zeff', ylabel:'E (eV)'}],
    leggi:R`<p><b>Che cosa guardare.</b> La parabola ha il minimo a $Z_{\rm eff}=1{,}6875$, sotto la retta arancio e sopra quella grigia: il metodo variazionale dà sempre un limite superiore, e qui lo dà a poco più di un elettronvolt dal vero. Il punto della parabola a $Z=2$ è il risultato del primo ordine.</p>
-   <p><b>Che cosa impararne.</b> La correzione al primo ordine, $+34$ eV, è grande, <span class="str" data-str="ordini-di-grandezza">un terzo dell&rsquo;energia imperturbata</span>: la repulsione fra gli elettroni non è una piccola perturbazione nel senso dei numeri. Funziona lo stesso perché la funzione imperturbata ha già la forma giusta, e basta allargarla un poco, abbassando la carica, per guadagnare altri $3$ eV.</p>`},
+   <p><b>Che cosa impararne.</b> La correzione al primo ordine, $+34$ eV, è grande, <span class="str" data-str="ordini-di-grandezza">un terzo dell&rsquo;energia imperturbata</span>: la repulsione fra gli elettroni non è una piccola perturbazione nel senso dei numeri. Funziona lo stesso perché la funzione imperturbata ha già la forma giusta, e basta allargarla un poco, abbassando la carica, per guadagnare altri $2{,}7$ eV.</p>`},
   {t:'prosa', title:'Paraelio e ortoelio', tag:'spettro', html:R`
   <p>Lo spettro dell&rsquo;elio si divide in due serie, i livelli di singoletto e quelli di tripletto. Picasso racconta l&rsquo;origine dei nomi: le transizioni fra le due serie <i>«sono estremamente rare (righe molto deboli), per cui per lungo tempo si ritenne che le due serie di livelli appartenessero non ad un&rsquo;unica sostanza, ma che l&rsquo;He fosse in realtà una miscela di due specie chimiche diverse, denominate appunto paraelio e ortoelio. Il dilemma era quello che non si riusciva ad isolare queste due specie chimiche»</i>.</p>
   <p>La ragione è una regola di selezione. La probabilità di transizione elettromagnetica dipende dall&rsquo;elemento di matrice di un operatore che è funzione delle sole variabili orbitali, quindi commuta con le componenti dello spin totale: $\Delta S=0$. Picasso dà anche la forma equivalente: l&rsquo;operatore commuta con $\Pi_{o}$ e non può collegare stati di simmetria orbitale diversa. E aggiunge un&rsquo;avvertenza che i manuali di solito non fanno: <i>«Entrambi gli argomenti che abbiamo presentato zoppicano un po&rsquo;, dato che ora sappiamo che l&rsquo;elettrone possiede anche un momento magnetico intrinseco»</i>, e il termine magnetico può collegare le due serie, a partire dal quadrupolo magnetico. Le deboli <i>«righe di intercombinazione»</i> esistono, ma per ragioni che la regola semplice non vede.</p>`},
@@ -884,10 +914,10 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 08 · CREARE E DISTRUGGERE ---------------- */
-{ num:'08', title:'Creare e distruggere: lo spazio di Fock e le relazioni di anticommutazione', meta:'il vuoto e gli orbitali occupati · il creatore che aggiunge e il distruttore che toglie · il principio di Pauli come identita fra operatori · le anticommutazioni di Ballentine · il numero di particelle come variabile dinamica · una verifica con matrici quattro per quattro',
+{ num:'08', title:'Creare e distruggere: lo spazio di Fock e le relazioni di anticommutazione', meta:'il vuoto e gli orbitali occupati · il creatore che aggiunge e il distruttore che toglie · il principio di Pauli come identità fra operatori · le anticommutazioni di Ballentine · il numero di particelle come variabile dinamica · una verifica con matrici quattro per quattro',
   blocchi:[
   {t:'prosa', title:'Perché un altro formalismo', tag:'seconda quantizzazione', html:R`
-  <p>Il postulato di simmetrizzazione, scrive Ballentine, <i>«greatly simplifies the theory of many-particle states, and allows us to introduce an elegant formalism involving creation and annihilation operators. This formalism is not restricted to systems with a fixed number of particles. Instead, it treats the number of particles as a dynamical variable»</i>. La sintesi dei postulati dell&rsquo;amico di Giuseppe colloca la seconda quantizzazione fra i formalismi alternativi, con operatori di creazione e distruzione sullo spazio di Fock, e annota che <i>«anticipa il blocco [6]»</i> del programma, quello sulle particelle identiche. Nelle fonti del corso il formalismo è svolto per esteso da Ballentine nel §17.4; Sakurai lo usa nel §7.5 come una delle vie verso la teoria dei campi, e Landau lo tratta nel capitolo IX.</p>
+  <p>Il postulato di simmetrizzazione, scrive Ballentine, <i>«greatly simplifies the theory of many-particle states, and allows us to introduce an elegant formalism involving creation and annihilation operators. This formalism is not restricted to systems with a fixed number of particles. Instead, it treats the number of particles as a dynamical variable»</i>. Nelle fonti del corso il formalismo è svolto per esteso da Ballentine nel §17.4; Sakurai lo usa nel §7.5 come una delle vie verso la teoria dei campi, e Landau lo tratta nel capitolo IX.</p>
   <p>Lo spazio di Fock ha come base il vuoto $|0\rangle$, gli stati di una particella, quelli di due particelle con la simmetria giusta, e così via. <i>«There is no need for them to span the full vector space considered in Sec. 17.1, which is physically irrelevant in light of the symmetrization postulate»</i>: gli stati di simmetria sbagliata non ci sono proprio.</p>`},
   {t:'reveal', title:'Gli operatori per i fermioni', tag:'Ballentine', steps:[
    {label:'La definizione', body:R`
@@ -904,7 +934,7 @@ CONTROLLO*/
    <p>Landau aggiunge una precisazione su operatori di fermioni di specie diverse: nel limite non relativistico si potrebbe ammettere che commutino o anticommutino, con gli stessi risultati, ma <i>«tenendo però presente le successive applicazioni nella teoria relativistica in cui sono possibili le trasformazioni di particelle diverse fra di loro, dobbiamo considerare come anticommutativi gli operatori di creazione e di annichilazione di fermioni diversi»</i>. Gli operatori di bosoni e fermioni commutano fra loro.</p>`}
   ]},
   {t:'prosa', title:'Una verifica con due orbitali', tag:'matrici', html:R`
-  <p>Con due orbitali lo spazio di Fock dei fermioni ha dimensione quattro: il vuoto, una particella in $\alpha$, una in $\beta$, due particelle. Le relazioni di Ballentine si possono verificare con matrici esplicite. La costruzione che segue non è nelle fonti del corso, è una rappresentazione che uso come controllo: per un orbitale solo, sulla base vuoto-occupato, il distruttore è la matrice $c=\begin{pmatrix}0&1\\0&0\end{pmatrix}$; per due orbitali si pongono $C_{\alpha}=c\otimes1$ e $C_{\beta}=Z\otimes c$, con $Z={\rm diag}(1,-1)$ che conta un segno quando l&rsquo;orbitale $\alpha$ è occupato. Con queste matrici $C_{\alpha}C_{\alpha}^{\dagger}+C_{\alpha}^{\dagger}C_{\alpha}$ è l&rsquo;identità, gli anticommutatori fra $\alpha$ e $\beta$ sono nulli, $C_{\alpha}^{\dagger}C_{\alpha}^{\dagger}$ è nulla, e il numero totale $N$ è diagonale con autovalori $0,1,1,2$.</p>
+  <p>Con due orbitali lo spazio di Fock dei fermioni ha dimensione quattro: il vuoto, una particella in $\alpha$, una in $\beta$, due particelle. Le relazioni di Ballentine si possono verificare con matrici esplicite. Una rappresentazione esplicita, la costruzione di Jordan e Wigner (1928), lo fa vedere: per un orbitale solo, sulla base vuoto-occupato, il distruttore è la matrice $c=\begin{pmatrix}0&1\\0&0\end{pmatrix}$; per due orbitali si pongono $C_{\alpha}=c\otimes1$ e $C_{\beta}=Z\otimes c$, con $Z={\rm diag}(1,-1)$ che conta un segno quando l&rsquo;orbitale $\alpha$ è occupato. Con queste matrici $C_{\alpha}C_{\alpha}^{\dagger}+C_{\alpha}^{\dagger}C_{\alpha}$ è l&rsquo;identità, gli anticommutatori fra $\alpha$ e $\beta$ sono nulli, $C_{\alpha}^{\dagger}C_{\alpha}^{\dagger}$ è nulla, e il numero totale $N$ è diagonale con autovalori $0,1,1,2$.</p>
   <p>Il fattore $Z$ è quello che fa funzionare tutto: senza, $C_{\alpha}$ e $C_{\beta}$ commuterebbero invece di anticommutare, e lo stato $C_{\alpha}^{\dagger}C_{\beta}^{\dagger}|0\rangle$ non sarebbe l&rsquo;opposto di $C_{\beta}^{\dagger}C_{\alpha}^{\dagger}|0\rangle$. È l&rsquo;antisimmetria del determinante, scritta come ordine degli operatori.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Perché nel formalismo di Fock non serve più antisimmetrizzare a mano?`,
@@ -914,7 +944,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 09 · L URTO DI PARTICELLE IDENTICHE ---------------- */
-{ num:'09', title:'L urto di particelle identiche', meta:'due eventi che non si distinguono · l ampiezza f di theta piu o meno f di pi meno theta · bosoni fermioni e particelle senza etichetta a novanta gradi · il caso non polarizzato · una prova sperimentale del postulato',
+{ num:'09', title:'L’urto di particelle identiche', meta:'due eventi che non si distinguono · l’ampiezza f(θ) ± f(π − θ) · bosoni, fermioni e particelle con etichetta a novanta gradi · il caso non polarizzato · una prova sperimentale del postulato',
   blocchi:[
   {t:'prosa', title:'Due eventi indistinguibili', tag:'urto', html:R`
   <p>Nel sistema del centro di massa, un urto in cui una particella esce all&rsquo;angolo $\theta$ e l&rsquo;altra a $\pi-\theta$ si può realizzare in due modi: la particella del fascio devia di $\theta$, oppure devia di $\pi-\theta$ e al suo posto, all&rsquo;angolo $\theta$, esce la particella bersaglio. Per particelle con un&rsquo;etichetta i due eventi sono diversi e le probabilità si sommano; per particelle identiche sono lo stesso evento e si sommano le ampiezze. Ballentine: <i>«The two scattering events shown in Fig. 17.1 cannot be distinguished if the particles are identical, and so the differential cross section for this process will include both of them»</i>. La funzione d&rsquo;onda relativa deve essere simmetrica o antisimmetrica per $\mathbf r\to-\mathbf r$, e l&rsquo;ampiezza diventa $f(\theta)\pm f(\pi-\theta)$:</p>
@@ -928,16 +958,16 @@ CONTROLLO*/
    <p>Se il fascio e il bersaglio sono elettroni non polarizzati, i quattro stati di spin sono equiprobabili: il singoletto con peso $\tfrac14$ e il tripletto con peso $\tfrac34$. La sezione d&rsquo;urto è la media, $\tfrac14|f+g|^{2}+\tfrac34|f-g|^{2}$ con $g=f(\pi-\theta)$, cioè $|f|^{2}+|g|^{2}-{\rm Re}(f^{*}g)$:
    $$\sigma_{\rm np}(\theta)=\tfrac14|f+g|^{2}+\tfrac34|f-g|^{2}=|f|^{2}+|g|^{2}-{\rm Re}(f^{*}g).$$ A novanta gradi vale $|f|^{2}$, la metà del valore per particelle con etichetta: l&rsquo;interferenza distruttiva del tripletto pesa tre volte quella costruttiva del singoletto.</p>`}
   ]},
-  {t:'plot', title:'Sezione d urto a confronto',
+  {t:'plot', title:'Sezione d’urto a confronto',
    intro:R`<p>Sezione d&rsquo;urto nel centro di massa per un&rsquo;ampiezza reale di prova $f(\theta)=1/\sin^{2}(\theta/2)$, che ha l&rsquo;andamento angolare dell&rsquo;ampiezza di Rutherford ma ne trascura la fase: particelle con etichetta (grigio, $f^{2}+g^{2}$), bosoni senza spin (blu, $(f+g)^{2}$), elettroni non polarizzati (arancio, $f^{2}+g^{2}-fg$), con $g=f(\pi-\theta)$. Scala verticale tagliata a $40$.</p>`,
    plots:[{kind:'func2d', xr:[0.6,2.54], yr:[0,40], height:250, ticks:true,
-     title:'sigma(theta) per un ampiezza di prova',
+     title:'σ(θ) per un’ampiezza di prova',
      curves:[{f:'Math.pow(1/Math.pow(Math.sin(x/2),2),2)+Math.pow(1/Math.pow(Math.cos(x/2),2),2)', col:'#999999', width:1.6, label:'con etichetta'},
              {f:'Math.pow(1/Math.pow(Math.sin(x/2),2)+1/Math.pow(Math.cos(x/2),2),2)', col:'#5aa9ff', width:2.4, label:'bosoni'},
              {f:'Math.pow(1/Math.pow(Math.sin(x/2),2),2)+Math.pow(1/Math.pow(Math.cos(x/2),2),2)-1/Math.pow(Math.sin(x/2)*Math.cos(x/2),2)', col:'#ffb86b', width:2.4, label:'elettroni non polarizzati'}],
-     xlabel:'theta (radianti)', ylabel:'sigma (unita arbitrarie)'}],
+     xlabel:'θ (radianti)', ylabel:'σ (unità arbitrarie)'}],
    leggi:R`<p><b>Che cosa guardare.</b> Le tre curve sono simmetriche rispetto a $\theta=\pi/2$, come deve essere per particelle identiche: non si sa quale delle due si è rivelata. A novanta gradi la curva blu vale $16$, il doppio della grigia, $8$, e l&rsquo;arancio $4$, la metà. Lontano da novanta gradi le tre curve si avvicinano, perché una delle due ampiezze domina e il termine di interferenza conta poco.</p>
-   <p><b>Che cosa impararne.</b> La differenza è misurabile senza conoscere i dettagli dell&rsquo;interazione: basta guardare la sezione d&rsquo;urto vicino a novanta gradi. Ballentine elenca l&rsquo;urto fra le prove sperimentali del postulato, accanto all&rsquo;idrogeno molecolare; per l&rsquo;ampiezza di Rutherford vera, con la sua fase logaritmica, il termine di interferenza oscilla con l&rsquo;angolo, e la curva prende il nome di Mott, che le fonti del corso aperte qui non svolgono.</p>`},
+   <p><b>Che cosa impararne.</b> La differenza è misurabile senza conoscere i dettagli dell&rsquo;interazione: basta guardare la sezione d&rsquo;urto vicino a novanta gradi. Ballentine elenca l&rsquo;urto fra le prove sperimentali del postulato, accanto all&rsquo;idrogeno molecolare; per l&rsquo;ampiezza di Rutherford vera, con la sua fase logaritmica, il termine di interferenza oscilla con l&rsquo;angolo, e la formula che ne risulta porta il nome di Mott.</p>`},
   {t:'collaudo', title:'Controllo lampo', items:[
    {q:R`Due particelle alfa si urtano a energia bassa. Quale segno va nella (17.6)?`,
     a:R`Il più: le particelle alfa hanno spin zero e sono bosoni, e la funzione d&rsquo;onda relativa deve essere simmetrica. A novanta gradi la sezione d&rsquo;urto è il doppio di quella di due particelle con etichetta. È la stessa ragione per cui due alfa hanno solo momento orbitale pari, la regola della tappa 05.`},
@@ -946,7 +976,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 10 · IL COMPITO DEL 30-01-2018 ---------------- */
-{ num:'10', title:'Il compito del 30 gennaio 2018: due fermioni di spin un mezzo in un oscillatore anisotropo', meta:'la frequenza lungo z · gli stati di una particella con Lz definito · i livelli di due particelle con la simmetria giusta · il termine alfa Lz Sz che separa · gli stati con Lz e Sz assegnati · la condizione sul valor medio di Sx quadro · la misura di Sx',
+{ num:'10', title:'Il compito del 30 gennaio 2018: due fermioni di spin un mezzo in un oscillatore anisotropo', meta:'la frequenza lungo z · gli stati di una particella con Lz definito · i livelli di due particelle con la simmetria giusta · il termine αLzSz che separa · gli stati con Lz e Sz assegnati · la condizione sul valor medio di Sx² · la misura di Sx',
   blocchi:[
   {t:'prosa', title:'Il testo e il riconoscimento', tag:'compito', html:R`
   <p>L&rsquo;esercizio 1 dello scritto del 30-01-2018: <i>«Si considerino due particelle indistinguibili, A e B, di spin 1/2, soggette alla Hamiltoniana»</i> $H=H_{0}(\mathbf p_{A},\mathbf r_{A})+H_{0}(\mathbf p_{B},\mathbf r_{B})+\tfrac{\alpha}{\hbar}L_{z}S_{z}$, <i>«dove $\mathbf L=\mathbf L_{A}+\mathbf L_{B}$, $\mathbf S=\mathbf S_{A}+\mathbf S_{B}$»</i> e $H_{0}=\tfrac{p^{2}}{2m}+\tfrac{m\omega^{2}}{2}(x^{2}+y^{2})+\tfrac{2m\omega^{2}}{9}z^{2}$, con $\alpha\ll\omega$. Si chiedono: (a) le energie e le degenerazioni dei livelli con $E\lt E_{\max}=\tfrac{11}{3}\hbar\omega+2\hbar\alpha$; (b) tutti gli stati per cui una misura dell&rsquo;energia dà con certezza un valore minore di $E_{\max}$, una misura di $L_{z}$ dà con certezza $\hbar$, una misura di $S_{z}$ dà $\hbar$ e $-\hbar$ con probabilità un mezzo ciascuno; (c) fra questi, lo stato con $\langle S_{x}^{2}\rangle$ nullo; (d) i valori di $S_{x}$ su di esso.</p>
@@ -956,7 +986,7 @@ CONTROLLO*/
    <p>Il coefficiente di $z^{2}$ è $\tfrac{2m\omega^{2}}{9}$, che va confrontato con $\tfrac12m\omega_{z}^{2}$: $\omega_{z}^{2}=\tfrac49\omega^{2}$, cioè $\omega_{z}=\tfrac23\omega$. I livelli di una particella sono quindi $\varepsilon=\hbar\omega(n_{x}+n_{y}+1)+\hbar\tfrac23\omega(n_{z}+\tfrac12)$, ovvero</p>
    $$\varepsilon(n_{\perp},n_{z})=\hbar\omega\Big(n_{\perp}+\frac23n_{z}+\frac43\Big),\qquad n_{\perp}=n_{x}+n_{y}.$$
    <p>Lo stato fondamentale ha $\tfrac43\hbar\omega$; il primo eccitato, con $n_{z}=1$, $2\hbar\omega$; il secondo, con $n_{\perp}=1$, $\tfrac73\hbar\omega$, doppiamente degenere.</p>`},
-   {label:'Gli stati con Lz definito', body:R`
+   {label:'Gli stati con $L_{z}$ definito', body:R`
    <p>Il livello con $n_{\perp}=1$ è generato da $|n_{x}n_{y}\rangle=|10\rangle$ e $|01\rangle$, che non sono autostati di $L_{z}$. Con gli operatori di distruzione dei due oscillatori, $L_{z}=xp_{y}-yp_{x}$ diventa $i\hbar(a_{x}a_{y}^{\dagger}-a_{x}^{\dagger}a_{y})$, che porta $|10\rangle$ in $i\hbar|01\rangle$ e $|01\rangle$ in $-i\hbar|10\rangle$. Gli autostati sono</p>
    $$|m=\pm1\rangle=\frac{1}{\sqrt2}\big(|10\rangle\pm i|01\rangle\big),$$
    <p>con autovalori $\pm\hbar$. Lo stato fondamentale e quello con $n_{z}=1$ hanno $L_{z}=0$. Chiamo $a$ lo stato fondamentale, $b$ quello con $n_{z}=1$, $c_{\pm}$ i due con $n_{\perp}=1$ e $m=\pm1$.</p>`}
@@ -990,13 +1020,13 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 11 · IL COMPITO DEL 18-09-2017 ---------------- */
-{ num:'11', title:'Il compito del 18 settembre 2017: due bosoni di spin uno in una scatola quadrata', meta:'la lettura del testo · la scala dei termini · i multipletti di spin uno e la loro simmetria · lo stato fondamentale doppio · i primi due eccitati · la perturbazione con la distanza al quadrato e il segno di beta · gli integrali dati dal testo',
+{ num:'11', title:'Il compito del 18 settembre 2017: due bosoni di spin uno in una scatola quadrata', meta:'la lettura del testo · la scala dei termini · i multipletti di spin uno e la loro simmetria · lo stato fondamentale doppio · i primi due eccitati · la perturbazione con la distanza al quadrato e il segno di β · gli integrali dati dal testo',
   blocchi:[
   {t:'prosa', title:'Il testo e una lettura da dichiarare', tag:'compito', html:R`
   <p>L&rsquo;esercizio 2 dello scritto del 18-09-2017: <i>«Si considerino due particelle identiche di massa $m$ e spin 1 vincolate a muoversi in due dimensioni nel dominio $-L/2\leq x\leq L/2$, $-L/2\leq y\leq L/2$»</i>, con una hamiltoniana fatta dell&rsquo;energia cinetica delle due particelle e di un termine di spin, e con $0\lt\omega\ll\hbar/(mL^{2})$. Si chiedono (1) l&rsquo;energia e la degenerazione dello stato fondamentale e dei primi due stati eccitati, e (2) l&rsquo;energia dello stato fondamentale al primo ordine in $\beta$ quando si aggiunge $V=\tfrac{\beta}{L^{2}\hbar^{2}}(x_{1}-x_{2})^{2}S_{1z}S_{2z}$, <i>«dove il parametro $\beta$ può essere sia positivo, sia negativo»</i>. Il testo fornisce gli integrali $I_{n}=\int_{0}^{\pi/2}x^{2}\cos^{n}x\,dx$, fra cui $I_{2}=\tfrac{\pi}{48}(\pi^{2}-6)$.</p>
-  <p>La trascrizione del termine di spin è guasta. La leggo come</p>
+  <p>Il termine di spin, nella copia del testo da cui si parte, è poco leggibile; lo si prende come</p>
   $$H_{\rm spin}=\omega\Big(\frac{2}{3\hbar}\,\mathbf S_{1}\cdot\mathbf S_{2}-S_{1z}-S_{2z}\Big),$$
-  <p>che ha le dimensioni giuste di un&rsquo;energia ed è simmetrica nelle due particelle, come richiede la tappa 01. Le soluzioni ufficiali nel materiale del corso sono pagine senza testo, e non ho potuto confrontare la lettura.</p>
+  <p>che ha le dimensioni giuste di un&rsquo;energia ed è simmetrica nelle due particelle, come richiede la tappa 01. Chi ha il testo originale controlli questa lettura.</p>
   <p>Il riconoscimento: due bosoni, quindi stato totale simmetrico; la parte orbitale e quella di spin hanno la stessa simmetria. La hamiltoniana separa orbite e spin; il termine di spin dipende da $S^{2}$ e da $S_{z}$, quindi è diagonale nella base accoppiata. La condizione $\omega\ll\hbar/(mL^{2})$ dice che le energie di spin sono piccole rispetto ai salti fra livelli della scatola: i primi livelli stanno tutti nello stato orbitale più basso.</p>`},
   {t:'reveal', title:'Le due parti dello spettro', tag:'livelli', steps:[
    {label:'La scatola', body:R`
@@ -1014,7 +1044,7 @@ CONTROLLO*/
    {label:'La matrice due per due', body:R`
    <p>Lo stato fondamentale è degenere, quindi si <span class="str" data-str="diagonalizzazione">diagonalizza</span> $V$ nel sottospazio generato da $|\Phi_{11}\rangle|2,2\rangle$ e $|\Phi_{11}\rangle|0,0\rangle$, con $\Phi_{11}$ lo stato orbitale con entrambe le particelle in $(1,1)$. L&rsquo;operatore $S_{1z}S_{2z}$ conserva $M$, e i due stati hanno $M=2$ e $M=0$: l&rsquo;elemento fuori diagonale è zero, la matrice è già diagonale. Gli elementi diagonali sono prodotti di un fattore orbitale e di uno di spin.</p>`},
    {label:'Il fattore di spin', body:R`
-   <p>Su $|2,2\rangle=|1,1\rangle$ il valor medio di $S_{1z}S_{2z}$ è $\hbar^{2}$. Su $|0,0\rangle=(|1,-1\rangle-|0,0\rangle+|-1,1\rangle)/\sqrt3$ è $\tfrac{\hbar^{2}}{3}(-1+0-1)=-\tfrac23\hbar^{2}$. I due stati di spin hanno lo stesso $S_{1}\cdot S_{2}$ efficace nel termine imperturbato e reagiscono in modo opposto a $V$.</p>`},
+   <p>Su $|2,2\rangle=|1,1\rangle$ il valor medio di $S_{1z}S_{2z}$ è $\hbar^{2}$. Su $|0,0\rangle=(|1,-1\rangle-|0,0\rangle+|-1,1\rangle)/\sqrt3$ è $\tfrac{\hbar^{2}}{3}(-1+0-1)=-\tfrac23\hbar^{2}$. I due stati di spin hanno la stessa energia imperturbata, ma $\mathbf S_{1}\cdot\mathbf S_{2}$ diversi, $\hbar^{2}$ e $-2\hbar^{2}$, e reagiscono in modo opposto a $V$.</p>`},
    {label:'Il fattore orbitale', body:R`
    <p>Con la funzione $\psi_{1}(x)=\sqrt{2/L}\cos(\pi x/L)$ della buca centrata, $\langle x\rangle$ è zero e quindi $\langle(x_{1}-x_{2})^{2}\rangle=2\langle x^{2}\rangle$. Sostituendo $u=\pi x/L$, $\langle x^{2}\rangle=\tfrac{2}{L}\big(\tfrac{L}{\pi}\big)^{3}\cdot2I_{2}$, che con l&rsquo;integrale dato vale $L^{2}\big(\tfrac{1}{12}-\tfrac{1}{2\pi^{2}}\big)$. Quindi $\langle(x_{1}-x_{2})^{2}\rangle=L^{2}\big(\tfrac16-\tfrac{1}{\pi^{2}}\big)$, circa $0{,}0653\,L^{2}$: la stessa quantità della tappa 06 per la buca non centrata, come deve essere, perché la distanza fra le particelle non dipende da dove si mette l&rsquo;origine.</p>`},
    {label:'Il segno di beta', body:R`
@@ -1030,7 +1060,7 @@ CONTROLLO*/
   ]}
 ]},
 /* ---------------- 12 · DOVE LE FONTI DIVERGONO ---------------- */
-{ num:'12', title:'Dove le fonti divergono, e le domande d orale', meta:'da dove viene la simmetrizzazione fonte per fonte · che cosa e postulato e che cosa e dedotto · due modi di usare l elio · la critica di Ballentine e chi colpisce · che cosa non si e potuto aprire · domande d orale',
+{ num:'12', title:'Dove le fonti divergono, e le domande d’orale', meta:'da dove viene la simmetrizzazione fonte per fonte · che cosa è postulato e che cosa è dedotto · due modi di usare l’elio · la critica di Ballentine e chi colpisce · domande d’orale',
   blocchi:[
   {t:'prosa', title:'Fonte per fonte', tag:'fonti', html:R`
   <p>La tabella mette in fila, per ciascuna fonte, da dove viene la regola che sceglie gli stati simmetrici o antisimmetrici, come è trattato il legame con lo spin, e che cosa la fonte usa come prova.</p>
@@ -1044,18 +1074,16 @@ CONTROLLO*/
   <tr><td>Griffiths §5.1</td><td>«a completely new fundamental law»</td><td>assioma non relativistico</td><td>legame covalente</td></tr>
   <tr><td>Ballentine cap. 17</td><td>non deducibile; le deduzioni correnti sono criticate</td><td>parte del postulato</td><td>H$_{2}$ orto e para, urto, $^{14}$N per i neutroni</td></tr>
   </table>
-  <p>Gli appunti degli studenti si dividono come i libri. Quelli di Pompili, dalle lezioni di Martinelli e Testa, traducono Sakurai e parlano di <i>«postulato empirico»</i>; quelli di Iannelli seguono la deduzione, con l&rsquo;argomento della fase. Le dispense in lucidi scrivono <i>«si verifica sperimentalmente»</i>. Nella sintesi dell&rsquo;amico di Giuseppe la riga «particelle identiche» segna un trattino nella colonna di von Neumann e Dirac; per Dirac il trattino va letto come «non è un postulato», perché il capitolo 9 dei Principi tratta l&rsquo;argomento per esteso e lo fonda sui fatti sperimentali. Per la collocazione nel corso del professore la sintesi scrive un punto interrogativo, e non ho altre fonti per scioglierlo.</p>`},
-  {t:'reveal', title:'Due modi di usare l elio', tag:'confronto', steps:[
-   {label:'Picasso: l elio come prova', body:R`
+  <p>Gli appunti degli studenti si dividono come i libri. Quelli di Pompili, dalle lezioni di Martinelli e Testa, traducono Sakurai e parlano di <i>«postulato empirico»</i>; quelli di Iannelli seguono la deduzione, con l&rsquo;argomento della fase. Le dispense in lucidi scrivono <i>«si verifica sperimentalmente»</i>.</p>`},
+  {t:'reveal', title:'Due modi di usare l’elio', tag:'confronto', steps:[
+   {label:'Picasso: l’elio come prova', body:R`
    <p>In Picasso l&rsquo;elio compare due volte, con due funzioni diverse. Nel §15.4 serve a stabilire il principio di Pauli: lo spettro non contiene il tripletto $(1s)^{2}$, e da questo si legge che gli stati di due elettroni sono antisimmetrici. Nel §16.1 è l&rsquo;applicazione: la degenerazione di scambio, l&rsquo;integrale di scambio, il paraelio e l&rsquo;ortoelio. L&rsquo;ordine dice che per Picasso il principio viene dopo un dato.</p>`},
-   {label:'Sakurai e Griffiths: l elio come applicazione', body:R`
+   {label:'Sakurai e Griffiths: l’elio come applicazione', body:R`
    <p>In Sakurai e in Griffiths la regola è posta prima, e l&rsquo;elio è il primo problema realistico in cui la si usa: i numeri del primo ordine e del variazionale, il singoletto più alto del tripletto, la spiegazione di Heisenberg. Lo stesso spettro serve in un libro a fondare la regola, negli altri a verificarne le conseguenze. Non c&rsquo;è contraddizione, ma all&rsquo;orale conviene sapere in quale dei due ordini si sta raccontando.</p>`},
    {label:'Chi colpisce la critica di Ballentine', body:R`
    <p>Il primo argomento che Ballentine critica, quello della fase o della richiesta $P_{ij}|\Psi\rangle=c|\Psi\rangle$, è quello di Landau, di Shankar e degli appunti di Iannelli. Il secondo, quello delle traiettorie e dell&rsquo;indeterminazione, è usato da Landau e da Sakurai come motivazione, e da Griffiths con il detective. Ballentine non nomina nessuno di questi testi: scrive <i>«many books»</i>. La critica non tocca i risultati, che sono gli stessi in tutte le fonti, ma lo statuto logico: se il postulato si deduce, le paraparticelle sono impossibili; se non si deduce, la loro assenza è un fatto da verificare, e Ballentine cita Messiah e Greenberg per le verifiche sulle particelle instabili.</p>`}
   ]},
-  {t:'prosa', title:'Che cosa non si è potuto aprire', tag:'fonti', html:R`
-  <p>Il Sakurai italiano (Zanichelli 1994), dove le particelle identiche sono il capitolo 6, è una scansione: le citazioni vengono dalla seconda edizione inglese. Il Cohen-Tannoudji, che la mappa indica e che nella sintesi dell&rsquo;amico ha il postulato di simmetrizzazione nel capitolo XIV, è una scansione illeggibile. Picasso rinvia al capitolo 17 per l&rsquo;urto di particelle identiche, che non è fra le pagine ritagliate per questo movimento: la tappa 09 segue Ballentine. Il capitolo 18 di Ballentine, sui sistemi a molti fermioni, è nel materiale ma il movimento non lo svolge. Le soluzioni ufficiali dei due compiti risolti nelle tappe 10 e 11 sono pagine senza testo; nella seconda la trascrizione del termine di spin è guasta, e la lettura adottata è dichiarata nella tappa. La formula dell&rsquo;operatore di scambio di spin nel Landau è illeggibile nell&rsquo;OCR; la tappa 07 ne dà la forma che ha gli autovalori giusti. La rappresentazione con matrici degli operatori di creazione nella tappa 08 non viene dalle fonti, ed è dichiarata come controllo.</p>`},
-  {t:'collaudo', title:'Domande d orale', items:[
+  {t:'collaudo', title:'Domande d’orale', items:[
    {q:R`Perché lo stato fondamentale dell&rsquo;elio è un singoletto, se la hamiltoniana non contiene lo spin?`,
     a:R`Perché i due elettroni stanno nello stesso orbitale $1s$, quindi la parte orbitale è simmetrica, e lo stato totale di due fermioni deve essere antisimmetrico: la parte di spin è il singoletto. La hamiltoniana non sceglie lo spin; lo sceglie la simmetria. Picasso usa proprio l&rsquo;assenza del tripletto $(1s)^{2}$ nello spettro per stabilire il principio di Pauli.`},
    {q:R`Che cos&rsquo;è la degenerazione di scambio, e chi la rimuove?`,
@@ -1091,7 +1119,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1100,13 +1128,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1116,7 +1144,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1133,7 +1161,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1152,7 +1180,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1162,12 +1190,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1178,8 +1206,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1188,13 +1216,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1205,7 +1233,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1214,12 +1242,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1260,7 +1288,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

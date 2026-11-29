@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -267,7 +296,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -313,9 +342,6 @@ MOVIMENTO*/
  {"tipo": "simbolico", "dove": "01", "appare": "[X,Y]=XY-YX", "perche": "e' la definizione della parentesi come commutatore di derivazioni: una definizione"},
  {"tipo": "integrale", "espr": "t", "var": "s", "da": "0", "a": "t", "vale": "t**2", "ipotesi": {"t": "positive", "s": "positive"}, "dove": "04", "appare": "t^{2}$ in verticale"},
  {"tipo": "simbolico", "dove": "05", "appare": "[X,[Y,Z]]+[Y,[Z,X]]+[Z,[X,Y]]=0", "perche": "e' l'identita' di Jacobi enunciata per campi generici: un teorema, verificabile ma non un valore"},
- {"tipo": "uguale", "sinistra": "x*diff(y*diff(f(x,y),y),x)-y*diff(x*diff(f(x,y),x),y)", "vale": "0", "ipotesi": {"x": "real", "y": "real", "f": "funzione"}, "dove": "08", "appare": "si annulla identicamente"},
- {"tipo": "uguale", "sinistra": "diff(x**2*diff(f(x,y),y),x)-x**2*diff(diff(f(x,y),x),y)", "vale": "2*x*diff(f(x,y),y)", "ipotesi": {"x": "real", "y": "real", "f": "funzione"}, "dove": "08", "appare": "2x\\frac{\\partial}{\\partial y}"},
- {"tipo": "uguale", "sinistra": "(y*diff(z*diff(f(x,y,z),x)-x*diff(f(x,y,z),z),z)-z*diff(z*diff(f(x,y,z),x)-x*diff(f(x,y,z),z),y))-(z*diff(y*diff(f(x,y,z),z)-z*diff(f(x,y,z),y),x)-x*diff(y*diff(f(x,y,z),z)-z*diff(f(x,y,z),y),z))", "vale": "y*diff(f(x,y,z),x)-x*diff(f(x,y,z),y)", "ipotesi": {"x": "real", "y": "real", "z": "real", "f": "funzione"}, "dove": "08", "appare": "y\\frac{\\partial}{\\partial x}-x\\frac{\\partial}{\\partial y}"},
  {"tipo": "uguale", "dove": "06", "appare": "dF_{\\pm a}(\\partial_t)=\\pm2a\\,\\partial_s,", "sinistra": "Matrix([diff(t**2,t).subs(t,a), diff(t**2,t).subs(t,-a)])", "vale": "Matrix([2*a, -2*a])"},
  {"tipo": "uguale", "dove": "06", "appare": "dF_t(\\partial_t)=(-\\sin t,\\ \\cos t)=Y_{F(t)}.", "sinistra": "Matrix([diff(cos(t),t), diff(sin(t),t)]) - Matrix([-sin(t), cos(t)])", "vale": "zeros(2,1)"},
  {"tipo": "uguale", "dove": "06", "appare": "F^{-1}(u,v)=(u-u/v,\\ u/v)", "sinistra": "simplify(Matrix([(u-u/v)+(u/v), (u-u/v)/(u/v)+1]))", "vale": "Matrix([u, v])", "ipotesi": {"u": "positive", "v": "positive"}},
@@ -503,46 +529,8 @@ CONTROLLO*/
   ]}
 ]},
 
-/* ---------------- 08 · ESERCIZI ---------------- */
-{ num:'08', title:'Esercizi — tocca a te', meta:'campi che commutano · un coefficiente non lineare · e l’algebra delle rotazioni',
-  blocchi:[
-  {t:'esercizio', title:'1 · Due campi che commutano, e perche',
-   src:'il caso in cui la parentesi e nulla per una ragione, non per caso',
-   testo:R`Calcola $[X,Y]$ per $X=x\,\partial_x$ e $Y=y\,\partial_y$ su $\mathbb{R}^{2}$. Poi spiega geometricamente il risultato usando i flussi.`,
-   steps:[
-    {label:'Il conto', body:R`
-    <p>Applicando la procedura: la prima componente del risultato è $X$ applicato al coefficiente di $\partial_x$ in $Y$ — che è zero — meno $Y$ applicato al coefficiente $x$, cioè $y\,\partial_y(x)$, di nuovo zero. La seconda componente è simmetrica e dà lo stesso. <b>La parentesi si annulla identicamente</b>.</p>
-    <p>Rifacendolo con il commutatore su una funzione, per esercizio: $XY(f)$ è $x\,\partial_x(y\,\partial_y f)$, cioè $xy\,\partial_x\partial_y f$, perché $y$ non dipende da $x$ e passa fuori dalla derivata. Simmetricamente $YX(f)$ è $yx\,\partial_y\partial_x f$, e i due coincidono per Schwarz. <b>Qui la cancellazione è totale: non resta nemmeno il termine del primo ordine</b>, perché nessuno dei due campi ha coefficienti che dipendono dalla variabile dell&rsquo;altro.</p>`},
-    {label:'La ragione geometrica', body:R`
-    <p>Il flusso di $X$ è la dilatazione orizzontale — l&rsquo;ascissa viene moltiplicata per un fattore che cresce esponenzialmente col tempo — e quello di $Y$ è la dilatazione verticale, che agisce solo sull&rsquo;ordinata. <b>Le due trasformazioni toccano coordinate diverse e non si disturbano</b>: dilatare prima in orizzontale e poi in verticale dà lo stesso punto dell&rsquo;ordine opposto.</p>
-    <p><b>Il criterio generale che si legge in questo esempio</b>: due campi commutano quando i loro flussi si possono eseguire in qualunque ordine, e questo succede tipicamente quando agiscono su «direzioni indipendenti» in un senso che si può rendere preciso. Per il teorema citato nel controllo lampo, ciò equivale a dire che esiste una carta in cui i due campi sono i campi coordinati: qui la carta c&rsquo;è ed è logaritmica, $u=\log x$ e $v=\log y$, dove i due campi diventano $\partial_u$ e $\partial_v$. <b>Trovare esplicitamente quella carta è il modo più convincente di verificare il risultato.</b></p>`}
-   ]},
-  {t:'esercizio', title:'2 · Un coefficiente non lineare',
-   src:'il conto che mostra che la parentesi deriva i coefficienti',
-   testo:R`Calcola $[X,Y]$ per $X=\partial_x$ e $Y=x^{2}\,\partial_y$, e confronta con il caso $Y=x\,\partial_y$ della tappa 03. Che cosa cambia nel difetto di chiusura del quadratino?`,
-   steps:[
-    {label:'Il conto e il confronto', body:R`
-    <p>Il termine che sopravvive è la derivata del coefficiente di $Y$ lungo $X$, cioè la derivata di $x^{2}$ rispetto a $x$. Quindi la parentesi vale $2x\frac{\partial}{\partial y}$.</p>
-    <p><b>La differenza col caso lineare è che ora la parentesi dipende dal punto</b>: nell&rsquo;origine è nulla, e cresce allontanandosi. Nel caso $Y=x\,\partial_y$ la parentesi era il campo costante $\partial_y$, uguale ovunque. <b>Si è passati da una non commutatività uniforme a una che varia</b>, ed è la situazione generica: la parentesi è un campo, e come ogni campo ha il diritto di cambiare da punto a punto.</p>`},
-    {label:'Il quadratino, rifatto', body:R`
-    <p>Ripetendo il percorso della tappa 04 a partire dall&rsquo;origine: si va in $(t,0)$, poi si sale con velocità pari a $x^{2}$, che lungo quel tratto vale $t^{2}$, per un tempo $t$, arrivando a quota $t^{3}$; si torna indietro in orizzontale e il quarto tratto è di nuovo nullo. <b>Lo scarto è $t^{3}$, non $t^{2}$</b>.</p>
-    <p>Non è una contraddizione con la formula generale: quella dice che lo scarto è $t^{2}[X,Y](p)$, e <b>nell&rsquo;origine $[X,Y]$ vale zero</b>, quindi il termine principale svanisce e resta il successivo. <b>Partendo da un punto con $x\ne0$ lo scarto torna a essere quadratico</b>, con coefficiente $2x$. È un buon esercizio di controllo: la formula non è sbagliata, è che si è scelto il punto in cui il coefficiente si annulla, ed è lo stesso fenomeno per cui un massimo si riconosce dalla derivata seconda solo dove la prima è nulla.</p>`}
-   ]},
-  {t:'esercizio', title:'3 · L’algebra delle rotazioni, che e il momento angolare',
-   src:'il conto che collega questo movimento alla meccanica quantistica',
-   testo:R`Su $\mathbb{R}^{3}$ si considerino i generatori delle rotazioni attorno ai tre assi: $L_1=y\,\partial_z-z\,\partial_y$, $L_2=z\,\partial_x-x\,\partial_z$, $L_3=x\,\partial_y-y\,\partial_x$. Calcola $[L_1,L_2]$ e confronta il risultato con le regole di commutazione del momento angolare.`,
-   steps:[
-    {label:'Il conto', body:R`
-    <p>Applicando la procedura componente per componente, o svolgendo il commutatore su una funzione, tutti i termini secondi si elidono e restano soltanto quelli in cui $L_1$ deriva i coefficienti di $L_2$ e viceversa. Il risultato è $y\frac{\partial}{\partial x}-x\frac{\partial}{\partial y}$.</p>
-    <p><b>Cioè $-L_3$</b>, e il segno non è un errore di conto: va guardato, perché è il punto interessante dell&rsquo;esercizio. I tre campi si chiudono fra loro — la parentesi di due di essi è (a meno di segno) il terzo — e <b>formano quindi un&rsquo;algebra di Lie tridimensionale dentro lo spazio infinito-dimensionale di tutti i campi su $\mathbb{R}^{3}$</b>. È l&rsquo;algebra $\mathfrak{so}(3)$, e nei gruppi di Lie la si ritroverà come spazio tangente al gruppo delle rotazioni.</p>`},
-    {label:'Il segno, e perche torna con la meccanica quantistica', body:R`
-    <p>In meccanica quantistica si scrive $[\hat L_x,\hat L_y]=i\hbar\hat L_z$, con il segno positivo, e sembra in contrasto con quanto appena calcolato. <b>Non lo è, ed è un buon esercizio di coerenza fra le due lingue.</b> Gli operatori quantistici sono $\hat L_k=-i\hbar L_k$, cioè i campi moltiplicati per $-i\hbar$. Calcolando il commutatore degli operatori si raccoglie un fattore $(-i\hbar)^{2}$, cioè $-\hbar^{2}$, che moltiplica il risultato geometrico $-L_3$ e dà $\hbar^{2}L_3$; d&rsquo;altra parte $i\hbar\hat L_z$ vale $i\hbar\cdot(-i\hbar L_3)$, di nuovo $\hbar^{2}L_3$. <b>Le due scritture coincidono, e la differenza di segno apparente è tutta nel fattore immaginario della convenzione fisica.</b></p>
-    <p><b>Che cosa si è guadagnato a fare il conto in geometria.</b> Le regole di commutazione del momento angolare, che in un corso di MQ arrivano come postulato o come conto con gli operatori, qui sono un fatto sui campi vettoriali: <b>sono il difetto di chiusura del quadratino fatto con due rotazioni</b>. Ruotare di poco attorno a $x$, poi attorno a $y$, poi indietro attorno a $x$ e indietro attorno a $y$ non riporta l&rsquo;oggetto nella posizione iniziale, e ciò che resta è una piccola rotazione attorno a $z$. <b>È il quadratino di tappa 04</b>, applicato a due rotazioni invece che a due dilatazioni — lo si tiene in mano come un libro vero, si fanno le quattro mezze mosse nell&rsquo;ordine detto, e si vede a occhio la rotazione residua attorno al terzo asse — e l&rsquo;algebra degli operatori formalizza il conto senza renderlo più vero.</p>`}
-   ]}
-]},
-
-/* ---------------- 09 · IL SENSO ---------------- */
-{ num:'09', title:'Il senso, e le rotte', meta:'cosa apre, e perche i commutatori sono ovunque in fisica',
+/* ---------------- 08 · IL SENSO ---------------- */
+{ num:'08', title:'Il senso, e le rotte', meta:'cosa apre, e perche i commutatori sono ovunque in fisica',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> La non commutatività è misurabile, e la misura è ancora un oggetto dello stesso tipo. <b>Questa chiusura</b> — il commutatore di due campi è un campo — è ciò che rende possibile una teoria algebrica delle simmetrie infinitesime, e da lì arriva metà della fisica teorica.</p>
@@ -577,7 +565,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -586,13 +574,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -602,7 +590,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -619,7 +607,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -638,7 +626,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -648,12 +636,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -664,8 +652,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -674,13 +662,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -691,7 +679,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -700,12 +688,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -746,7 +734,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

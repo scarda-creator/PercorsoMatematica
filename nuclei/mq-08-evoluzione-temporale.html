@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -279,7 +308,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -511,7 +540,7 @@ MOVIMENTO*/
  {"tipo": "numero", "espr": "1.0546e-34/(9.109e-31*1.0e-10)/1e6", "vale": "1.16", "dove": "06", "appare": "\\frac{\\hbar}{m\\,\\Delta q}\\simeq1{,}16\\times10^{6}\\ \\mathrm{m\\,s^{-1}}"},
  {"tipo": "simbolico", "dove": "07", "appare": "U^{\\dagger}(t)\\,\\hat\\xi\\,U(t)=\\hat\\xi", "perche": "e' la condizione che Picasso impone perche' il valor medio di xi sia indipendente dal tempo SU OGNI STATO: si ottiene togliendo il ket arbitrario da ambo i membri di un'uguaglianza fra valori medi, ed e' un'identita' fra operatori"},
  {"tipo": "simbolico", "dove": "07", "appare": "\\big[H,\\hat\\xi\\big]=0", "perche": "e' il risultato logico della tappa — la definizione di costante del moto — ottenuto derivando l'identita' operatoriale precedente rispetto a t e ponendo t=0. Il commutatore di due operatori astratti non e' valutabile da sympy in questo formato"},
- {"tipo": "simbolico", "dove": "07", "appare": "\\langle\\theta(x-K)\\rangle=\\mathrm{Prob}(K<x\\,|\\,\\rho)", "perche": "e' l'identificazione di Ballentine fra il valor medio della funzione a gradino di un'osservabile e la sua funzione di ripartizione: theta e' la funzione di Heaviside applicata a un OPERATORE, definita dal calcolo funzionale sullo spettro, e l'uguaglianza e' una lettura probabilistica, non un conto"},
+ {"tipo": "simbolico", "dove": "07", "appare": "\\langle\\theta(x-K)\\rangle=\\mathrm{Prob}(K\\lt x\\,|\\,\\rho)", "perche": "e' l'identificazione di Ballentine fra il valor medio della funzione a gradino di un'osservabile e la sua funzione di ripartizione: theta e' la funzione di Heaviside applicata a un OPERATORE, definita dal calcolo funzionale sullo spettro, e l'uguaglianza e' una lettura probabilistica, non un conto"},
  {"tipo": "uguale", "sinistra": "-hb**2/(2*m)*(diff(f(x),x,2)*x-diff(x*f(x),x,2))", "vale": "hb**2/m*diff(f(x),x)", "ipotesi": {"f": "funzione", "x": "real", "hb": "positive", "m": "positive"}, "dove": "08", "appare": "\\big[\\hat H,\\hat x\\big]\\psi=-\\frac{\\hbar^{2}}{2m}\\Big(x\\,\\psi''-(x\\psi)''\\Big)=\\frac{\\hbar^{2}}{m}\\psi'"},
  {"tipo": "uguale", "sinistra": "-I*hb*(V(x)*diff(f(x),x)-diff(V(x)*f(x),x))", "vale": "I*hb*diff(V(x),x)*f(x)", "ipotesi": {"f": "funzione", "V": "funzione", "x": "real", "hb": "positive"}, "dove": "08", "appare": "\\big[\\hat H,\\hat p\\big]\\psi=-i\\hbar\\Big(V\\psi'-(V\\psi)'\\Big)=i\\hbar\\,V'\\psi"},
  {"tipo": "integrale", "espr": "x**3*exp(-(x-q0)**2/(2*s**2))/(s*sqrt(2*pi))", "var": "x", "da": "-oo", "a": "oo", "vale": "q0**3+3*q0*s**2", "ipotesi": {"x": "real", "q0": "real", "s": "positive"}, "dove": "08", "appare": "\\langle x^{3}\\rangle=q_0^{3}+3q_0\\sigma^{2}"},
@@ -652,7 +681,7 @@ CONTROLLO*/
    $$\frac{d}{dt}e^{-iE_nt/\hbar}=-\frac{iE_n}{\hbar}e^{-iE_nt/\hbar}.$$
    <p>Si tenga presente l&rsquo;ordine logico: questa verifica usa che lo spettro di $H$ sia noto, mentre il teorema di Stone non lo usa. <i>Il teorema vale anche per un&rsquo;hamiltoniana di cui non si sa risolvere il problema agli autovalori</i>, ed è per questo che si può costruire la dinamica prima di saper risolvere un solo sistema concreto.</p>`}
   ]},
-  {t:'reveal', title:'Postulare l equazione di Schrödinger o derivarla', tag:'formalismi', steps:[
+  {t:'reveal', title:'Postulare l’equazione di Schrödinger o derivarla', tag:'formalismi', steps:[
    {label:'Le scelte dei testi', body:R`
    <p>Le tre ipotesi di questa tappa non sono il punto di partenza di tutti i testi. Shankar postula direttamente l&rsquo;equazione, nel suo quarto postulato: <i>«The state vector $|\psi(t)\rangle$ obeys the Schrödinger equation»</i>, con la hamiltoniana quantistica ottenuta da quella classica sostituendo $x$ e $p$ con $X$ e $P$. Ballentine la deriva dal gruppo di Galilei, trattando il tempo come una simmetria fra le altre. Secondo la sintesi dei postulati preparata dall&rsquo;amico di Giuseppe, il Cohen-Tannoudji la postula in un sesto postulato separato, e von Neumann la chiama «processo 2», unitario, distinto dal «processo 1» della misura.</p>`},
    {label:'Le note del professore, secondo la sintesi', body:R`
@@ -1067,9 +1096,9 @@ CONTROLLO*/
    <p>Aggiunge poi il teorema che rende utile la nozione: <i>se $\hat\xi$ è una costante del moto e $|A,0\rangle$ è un suo autovettore con autovalore $\xi'$, lo è anche $|A,t\rangle$.</i> Cioè il vettore di stato resta per sempre nel sottospazio etichettato da quell&rsquo;autovalore. <b>È questo che permette di spezzare un problema in settori</b>: se la parità si conserva, uno stato pari resta pari per sempre, e l&rsquo;equazione si risolve dentro quel sottospazio invece che in tutto lo spazio di Hilbert.</p>`},
    {label:'La forma forte: non la media, la distribuzione intera', body:R`
    <p>Ballentine va più in là, e il passo in più costa una riga ma cambia l&rsquo;enunciato. Se $[H,K]=0$ allora $H$ commuta anche con <i>ogni funzione</i> $f(K)$, perché una funzione di un operatore si costruisce dal suo calcolo funzionale sullo spettro. Quindi è costante non solo $\langle K\rangle$ ma $\langle f(K)\rangle$ per ogni $f$.</p>
-   <p>La scelta giusta di $f$ chiude la questione: si prenda la funzione a gradino $\theta(x-K)$, che vale uno quando $K<x$ e zero altrimenti. Il suo valor medio è, per costruzione,</p>
-   $$\langle\theta(x-K)\rangle=\mathrm{Prob}(K<x\,|\,\rho),$$
-   <p>cioè la funzione di ripartizione di $K$. Ballentine conclude: «<i>Therefore the probability distribution $\mathrm{Prob}(K<x|\rho)$ is independent of time, regardless of the initial state. Such a quantity $K$ is called a constant of motion.</i>»</p>
+   <p>La scelta giusta di $f$ chiude la questione: si prenda la funzione a gradino $\theta(x-K)$, che vale uno quando $K\lt x$ e zero altrimenti. Il suo valor medio è, per costruzione,</p>
+   $$\langle\theta(x-K)\rangle=\mathrm{Prob}(K\lt x\,|\,\rho),$$
+   <p>cioè la funzione di ripartizione di $K$. Ballentine conclude: «<i>Therefore the probability distribution $\mathrm{Prob}(K\lt x|\rho)$ is independent of time, regardless of the initial state. Such a quantity $K$ is called a constant of motion.</i>»</p>
    <p><b>La differenza fra le due versioni è sostanziale.</b> «Il valor medio non cambia» è compatibile con una distribuzione che si allarga da una parte e si restringe dall&rsquo;altra tenendo fermo il baricentro; «la distribuzione non cambia» esclude anche quello. <i>Una costante del moto quantistica è congelata in ogni suo momento, non solo nel primo</i>, e questa è la versione che serve per dire che una misura di $K$ dà lo stesso istogramma a qualunque istante la si faccia.</p>`}
   ]},
   {t:'reveal', title:'La distinzione che si sbaglia: costante del moto non è stato stazionario', tag:'costruzione', steps:[
@@ -1210,7 +1239,7 @@ CONTROLLO*/
    <p>Si indichi con $u(t)$ l&rsquo;evento «il sistema non è ancora decaduto all&rsquo;istante $t$», e con $P(t_2,t_1)$ la probabilità che sia ancora integro a $t_2$ sapendo che lo era a $t_1$. Due assunzioni, e Ballentine le enuncia una per una.</p>
    <p><b>Prima</b>: la probabilità dipende solo dall&rsquo;informazione a $t_1$, e «<i>the history earlier than $t_1$ is irrelevant</i>». È l&rsquo;assenza di memoria.</p>
    <p><b>Seconda</b>: «<i>since the laws of nature do not depend on the particular epoch</i>», la probabilità dipende solo dalla differenza, $P(t_2,t_1)=P(t_2-t_1)$. È l&rsquo;omogeneità del tempo — la stessa che nella tappa 01 ha permesso di scrivere $U(t)$ invece di $U(t,t_0)$.</p>
-   <p>Per tre istanti $t_1<t_2<t_3$, essere integro a $t_3$ implica esserlo stato a $t_2$, e applicando la regola del prodotto delle probabilità condizionate si ottiene l&rsquo;equazione funzionale</p>
+   <p>Per tre istanti $t_1\lt t_2\lt t_3$, essere integro a $t_3$ implica esserlo stato a $t_2$, e applicando la regola del prodotto delle probabilità condizionate si ottiene l&rsquo;equazione funzionale</p>
    $$P(t_3-t_1)=P(t_3-t_2)\,P(t_2-t_1).$$
    <p>La sua unica soluzione continua è l&rsquo;esponenziale, $P(t)=e^{-\lambda t}$ con $\lambda>0$ perché $P$ non può superare uno. Da lì si ricava la probabilità di decadere in un intervallo, $1-e^{-\lambda(t_2-t_1)}$, e la probabilità di decadimento per unità di tempo a intervalli brevi:</p>
    $$\lim_{\delta t\to0}\frac{1-e^{-\lambda\,\delta t}}{\delta t}=\lambda.$$
@@ -1251,7 +1280,7 @@ CONTROLLO*/
    <p>cioè $P(t)=e^{-\lambda t}$ esattamente. Ballentine: «<i>only a state with a Lorentzian spectral function can have an exactly exponential decay law</i>», e l&rsquo;«only» è garantito dall&rsquo;unicità della trasformata.</p>
    <p>Ma allora dov&rsquo;è finita la parabola a tempi brevi? <b>L&rsquo;argomento non si applica</b>, e il motivo è bellissimo: la lorentziana «<i>has no finite moments</i>». Gli integrali $\langle H^{n}\rangle=\int E^{n}\eta(E)\,dE$ divergono perché le code vanno come $E^{-2}$, quindi lo sviluppo di Taylor usato sopra non esiste. <i>La varianza dell&rsquo;energia di uno stato con spettro lorentziano è infinita</i>, e la parabola aveva come coefficiente proprio quella varianza.</p>`},
    {label:'Il teorema di Khalfin: il limite inferiore dello spettro', body:R`
-   <p>Resta un ultimo colpo, e viene da un fatto fisico elementare. <b>Ogni sistema fisico reale ha un&rsquo;energia minima</b>: esiste $E_{\min}$ tale che $\eta(E)=0$ per $E<E_{\min}$. Una lorentziana invece ha code su tutta la retta reale, inclusi i valori arbitrariamente negativi — quindi <i>nessuno stato fisico ha esattamente una funzione spettrale lorentziana</i>.</p>
+   <p>Resta un ultimo colpo, e viene da un fatto fisico elementare. <b>Ogni sistema fisico reale ha un&rsquo;energia minima</b>: esiste $E_{\min}$ tale che $\eta(E)=0$ per $E\lt E_{\min}$. Una lorentziana invece ha code su tutta la retta reale, inclusi i valori arbitrariamente negativi — quindi <i>nessuno stato fisico ha esattamente una funzione spettrale lorentziana</i>.</p>
    <p>Il troncamento delle code ha una conseguenza che Ballentine attribuisce a Khalfin (1958): «<i>the existence of a lower bound to the spectrum implies that at sufficiently long times the decay must be slower than any exponential</i>».</p>
    <p>Si legga la portata dell&rsquo;enunciato: non «un po&rsquo; diverso», ma <b>più lento di <i>ogni</i> esponenziale</b> — tipicamente una legge di potenza. Quindi la curva di sopravvivenza reale ha tre regimi: una parabola a tempi brevissimi, un esponenziale in mezzo (dove si misura, e dove la lorentziana è un&rsquo;ottima approssimazione), e una coda a potenza a tempi lunghissimi. <i>Nessuno dei due estremi è stato mai osservato in modo pulito</i>, perché il regime esponenziale copre decine di vite medie, ma entrambi sono conseguenze inevitabili della struttura.</p>
    <p>Ballentine chiude segnalando dove la lorentziana nasce in modo naturale — «<i>the virtual bound state of resonant scattering</i>» — e citando il modello esattamente risolubile di Winter (1961), in cui uno stato instabile decade per effetto tunnel attraverso una barriera. <b>Il legame fra riga lorentziana e decadimento esponenziale è lo stesso fatto letto in due domini di Fourier</b>: la larghezza $\Gamma=\lambda\hbar$ di una riga spettrale e la vita media $\tau=1/\lambda$ soddisfano $\Gamma\tau=\hbar$, che è la relazione di indeterminazione tempo-energia nella sua unica forma in cui è un teorema e non un&rsquo;analogia.</p>`}
@@ -1456,7 +1485,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -1465,13 +1494,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -1481,7 +1510,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -1498,7 +1527,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -1517,7 +1546,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -1527,12 +1556,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -1543,8 +1572,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -1553,13 +1582,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -1570,7 +1599,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -1579,12 +1608,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -1625,7 +1654,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);

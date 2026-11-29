@@ -216,7 +216,36 @@ function typeset(el){
     ],throwOnError:false}); }catch(e){}
   }
 }
-function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=html; return d; }
+/* IL `<` DENTRO LE FORMULE, trovato da Chirone il 2026-11-26 spiegando mq-03.
+   La formula «-infty < q < +infty», scritta col minore nudo, passava da innerHTML e
+   il parser HTML leggeva `<q` come l'apertura di un tag: tutto il paragrafo da li'
+   in poi spariva, in silenzio, in 320 formule di 67 movimenti. La regola del
+   template («nelle formule \lt, mai < nudo») c'era, ma una regola di scrittura
+   violata 320 volte non protegge niente: il guasto si chiude qui, dove il contenuto
+   entra nel DOM, e non a mano sui file. Dentro i delimitatori matematici (dollaro,
+   doppio dollaro, e le coppie backslash-tonda e backslash-quadra) ogni `<` diventa
+   `&lt;`; il parser lo restituisce come `<` nel nodo di testo, e KaTeX lo legge da
+   li' — la formula resta identica. Fuori dalle formule l'HTML non si tocca.
+   Un segmento che contiene `</` non e' una formula (in LaTeX non esiste): e' un
+   dollaro spaiato che ha agganciato quello di un altro campo attraverso i tag, e si
+   lascia stare invece di sfigurare l'HTML vero.
+   La regex si COSTRUISCE con \x24 (dollaro), \x5c (backslash), \x28/\x29, \x5b/\x5d:
+   verifica-katex-file.js legge tutto il file come testo, e dei delimitatori letterali
+   qui sarebbero per lui formule rotte — sei falsi rossi su ogni pagina, misurati. */
+var MATH_RE = (function(){
+  var D='\\x24', B='\\x5c';
+  return new RegExp(D+D+'[^]+?'+D+D +
+    '|'+B+'\\x28[^]+?'+B+'\\x29' +
+    '|'+B+'\\x5b[^]+?'+B+'\\x5d' +
+    '|(?<!'+B+')'+D+'(?:'+B+'[^]|[^'+D+B+'])+?'+D, 'g');
+})();
+function mathSafe(html){
+  if(typeof html!=='string' || html.indexOf('<')<0) return html;
+  return html.replace(MATH_RE, function(m){
+    return (m.indexOf('<')<0 || m.indexOf('</')>=0) ? m : m.replace(/</g,'&lt;');
+  });
+}
+function elFromHTML(html){ var d=document.createElement('div'); d.innerHTML=mathSafe(html); return d; }
 
 /* ===================================================================
    >>> IL REPERTORIO DEGLI STRUMENTI <<<
@@ -239,8 +268,6 @@ STRUM["esaustione-per-compatti"] = {"nome":"Esaustione per compatti","riga":"Un'
 STRUM["funzione-bump"] = {"nome":"Funzione a bernoccolo","riga":"La funzione a bernoccolo $\\lambda(t)$, nulla per $t\\le0$ ed uguale a $e^{-1/t^2}$ per $t\\gt0$, è liscia su tutto $\\mathbb{R}$ con tutte le derivate nulle in $0$ ma non identicamente nulla a destra, dunque $C^\\infty$ e non analitica.","serve":"a fabbricare funzioni lisce a supporto compatto, cioè identicamente nulle fuori da una regione limitata e non nulle dentro — un oggetto che nessuna funzione analitica non banale può essere, per il principio di identità (una serie di potenze nulla su un aperto è nulla ovunque). È questa la ragione tecnica per cui $C^\\infty$ è una categoria strettamente più grande dell'analitico, e la conseguenza operativa è tutto ciò che ne segue: incollando due bernoccoli si ottiene un gradino liscio che passa da $0$ a $1$ in un intervallo prescritto, da cui si costruisce una funzione che vale $1$ su un compatto e $0$ fuori da un suo intorno, da cui le partizioni dell'unità. Senza una funzione liscia che si annulla su un aperto senza annullarsi ovunque, nessuno di questi incollamenti preserverebbe la regolarità.","esempio":"Si valuti $\\lambda$ in due punti. Per $t=-1\\le0$ si ha $\\lambda(-1)=0$ per definizione; per $t=1\\gt0$ si ha $\\lambda(1)=e^{-1/1^2}=e^{-1}=1/e\\approx0{,}3679$, dunque la funzione è genuinamente non nulla a destra. Eppure in $0$ è liscia con tutte le derivate nulle: per $t\\gt0$ la derivata è $\\lambda'(t)=\\tfrac{2}{t^3}e^{-1/t^2}$, e il limite $\\lim_{t\\to0^+}e^{-1/t^2}=0$ perché l'esponenziale batte ogni potenza di $1/t$. Se $\\lambda$ fosse analitica in $0$, avendo serie di Taylor identicamente nulla sarebbe nulla in tutto un intorno — ma $\\lambda(1)=1/e\\neq0$: è $C^\\infty$ e non analitica, ed è esattamente questo scarto a renderla utile.","pieno":{"file":"gd-05-partizioni-unita.html","tappa":"01","come":"la costruzione di e^{-1/t}, perche' tutte le sue derivate si annullano in 0, il gradino e il bump su R^n"},"controllo":[{"tipo":"uguale","sinistra":"exp(-1/1**2)","vale":"exp(-1)","dove":"esempio","appare":"\\lambda(1)=e^{-1/1^2}=e^{-1}=1/e"},{"tipo":"numero","espr":"exp(-1)","vale":"0.3679","dove":"esempio","appare":"1/e\\approx0{,}3679"},{"tipo":"derivata","espr":"exp(-1/t**2)","rispetto":["t"],"vale":"2/t**3*exp(-1/t**2)","dove":"esempio","appare":"\\lambda'(t)=\\tfrac{2}{t^3}e^{-1/t^2}"},{"tipo":"limite","espr":"exp(-1/t**2)","var":"t","a":"0","verso":"+","vale":"0","dove":"esempio","appare":"\\lim_{t\\to0^+}e^{-1/t^2}=0"}]};
 STRUM["orientabilita"] = {"nome":"Orientabilità","riga":"Una varietà è orientabile se ammette un atlante in cui tutte le funzioni di transizione hanno jacobiano a determinante positivo; scegliere un tale atlante è orientarla.","serve":"Dice se ha senso, su tutta la varietà, distinguere un verso di rotazione o un lato. Per una superficie in $\\mathbb{R}^3$ equivale a scegliere con continuità un versore normale, che è la nozione di Analisi Vettoriale dietro i flussi e il teorema di Stokes. Le superfici compatte senza bordo dentro $\\mathbb{R}^3$ sono sempre orientabili, ed è per questo che il piano proiettivo, che non lo è, in $\\mathbb{R}^3$ non entra senza intersecarsi.","esempio":"Il nastro di Möbius non è orientabile: percorrendo l&rsquo;anima centrale il versore normale torna al punto di partenza rovesciato, e nessuna scelta continua lo evita. In termini di carte, ogni atlante ha almeno una transizione con jacobiano negativo, come la riflessione $(x,y)\\mapsto(x,-y)$, il cui jacobiano ha determinante $-1$: è il «rovesciamento» del normale scritto in coordinate. La sfera e il toro sono orientabili; il piano proiettivo $\\mathbb{RP}^2$ no, perché contiene un nastro di Möbius.","debito":"nel corso di Geometria Differenziale l&rsquo;orientazione è citata e usata, non costruita: le forme di volume e il teorema di Stokes su varietà, dove servirebbe davvero, stanno oltre il programma. Il caso concreto delle superfici in $\\mathbb{R}^3$ è in Analisi Vettoriale, al flusso.","controllo":[{"tipo":"uguale","sinistra":"Matrix([[1,0],[0,-1]]).det()","vale":"-1","dove":"esempio","appare":"determinante $-1$","nota":"jacobiano della riflessione (x,y) -> (x,-y)"}]};
 STRUM["compattezza"] = {"nome":"Compattezza","riga":"Ogni ricoprimento aperto ammette un sottoricoprimento finito: è la proprietà che permette di passare da «vale vicino a ogni punto» a «vale su tutto», con un numero finito di passi.","serve":"È l'ipotesi che rende globali le conclusioni locali, ed è per questo che ricorre in ogni dimostrazione di geometria differenziale. In $\\mathbb{R}^n$ equivale a chiuso e limitato (Heine-Borel), ma su una varietà quell'equivalenza non si può usare come definizione, perché «limitato» richiede una distanza e una varietà non ne ha una privilegiata. La conseguenza che si usa più spesso è negativa: gli unici sottoinsiemi di $\\mathbb{R}^n$ che sono **insieme** aperti e compatti sono $\\emptyset$ e nient'altro — ed è l'argomento per cui una varietà compatta non può essere coperta da una sola carta.","esempio":"L'intervallo $(0,1)$ non è compatto, e si vede esibendo un ricoprimento senza sottoricoprimento finito: gli aperti $A_n=\\left(\\tfrac1n,1\\right)$ per $n\\ge2$ ricoprono $(0,1)$, perché ogni $x\\gt0$ sta in $A_n$ appena $\\tfrac1n\\lt x$, cioè appena $n\\gt1/x$. Ma una sottofamiglia finita $A_{n_1},\\dots,A_{n_k}$ ha un indice massimo $N$, quindi la sua unione è $\\left(\\tfrac1N,1\\right)$, e il punto $x=\\tfrac1{2N}$ resta fuori: è positivo, dunque sta in $(0,1)$, ed è minore di $\\tfrac1N$. Il conto che regge l'argomento è $\\lim_{n\\to\\infty}\\tfrac1n=0$: gli $A_n$ si avvicinano a coprire tutto, ma nessuno di essi contiene un intorno di $0$, e servirebbero tutti. Chiudendo l'intervallo, $[0,1]$ diventa compatto e quel ricoprimento smette di essere un ricoprimento — $0$ non sta in nessun $A_n$.","debito":"la dimostrazione del teorema di Heine-Borel e la teoria generale degli spazi compatti stanno fuori dal percorso: qui c'è l'uso che se ne fa. Nel corso di Diverio la compattezza entra come ipotesi (sfera, gruppi di Lie compatti) e come conclusione della locale compattezza delle varietà.","controllo":[{"tipo":"limite","espr":"1/n","var":"n","a":"oo","vale":"0","ipotesi":{"n":"positive"},"dove":"esempio","appare":"\\lim_{n\\to\\infty}\\tfrac1n=0"},{"tipo":"disuguaglianza","sinistra":"1/(2*N)","destra":"1/N","relazione":"<","ipotesi":{"N":"positive"},"dove":"esempio","appare":"minore di $\\tfrac1N$"}]};
-STRUM["omeomorfismo"] = {"nome":"Omeomorfismo","riga":"Una biiezione continua con inversa continua: due spazi omeomorfi sono lo stesso spazio scritto in due modi, per tutto ciò che la topologia sa vedere.","serve":"È la nozione di «uguale» che si usa quando si dice che una varietà è localmente come $\\mathbb{R}^n$. La richiesta che anche l'inversa sia continua non è pignoleria: senza di essa una biiezione continua può incollare cose lontane — l'applicazione $t\\mapsto(\\cos 2\\pi t,\\sin 2\\pi t)$ da $[0,1)$ alla circonferenza è continua e biunivoca, ma la sua inversa spezza la circonferenza in un punto, e infatti $[0,1)$ e $S^1$ non sono lo stesso spazio (uno è compatto, l'altro no). Le proprietà che si conservano per omeomorfismo — compattezza, connessione, dimensione, gruppo fondamentale — sono esattamente quelle di cui si può parlare su una varietà senza aver scelto una carta.","esempio":"L'intervallo aperto $(0,1)$ e la semiretta $(0,+\\infty)$ sono omeomorfi tramite $f(x)=\\dfrac{x}{1-x}$: è continua su $(0,1)$, manda $0^+$ in $0^+$ e $1^-$ in $+\\infty$, e la sua inversa è $g(y)=\\dfrac{y}{1+y}$, anch'essa continua. Che siano davvero una l'inversa dell'altra si verifica componendo: $g(f(x))=\\dfrac{x/(1-x)}{1+x/(1-x)}=x$. Ne segue che $(0,1)$ è omeomorfo anche a tutto $\\mathbb{R}$ (componendo con $y\\mapsto\\ln y$), il che dice una cosa che all'inizio sorprende: **la lunghezza non è una proprietà topologica**. Non lo è nemmeno l'essere limitato; lo è invece la compattezza, ed è per questo che $[0,1]$ non è omeomorfo a nessuno dei due.","debito":"nessun movimento del percorso tratta la topologia generale come argomento a sé: qui c'è ciò che serve per leggere la definizione di varietà. La classificazione di quali spazi sono omeomorfi a quali è il mestiere della topologia algebrica, e nel corso di Diverio entra solo per la numerabilità del gruppo fondamentale.","controllo":[{"tipo":"uguale","sinistra":"(x/(1-x))/(1+x/(1-x))","vale":"x","ipotesi":{"x":"positive"},"dove":"esempio","appare":"=x"}]};
-STRUM["omotopia"] = {"nome":"Omotopia","riga":"Due applicazioni continue $F,G:X\\to Y$ sono omotope se esiste $H:X\\times[0,1]\\to Y$ continua con $H(\\cdot,0)=F$ e $H(\\cdot,1)=G$: una deformazione continua dell'una nell'altra.","serve":"E' la nozione che rende precisa l'idea di deformare con continuita' senza strappare, ed e' la relazione di equivalenza su cui si costruisce la topologia algebrica: il gruppo fondamentale e' fatto di cammini chiusi presi a meno di omotopia, e senza quel quoziente non ci sarebbe nessun gruppo ma solo un insieme enorme di cammini. Nel percorso serve per leggere due cose: gli enunciati che citano $\\pi_1$, e la nozione di spazio semplicemente connesso, che e' connesso per archi e con ogni cammino chiuso omotopo a una costante.","esempio":"Nel piano bucato $\\mathbb{R}^2\\setminus\\{0\\}$ si considerino il cammino che gira una volta attorno all'origine, $\\gamma(t)=(\\cos 2\\pi t,\\ \\sin 2\\pi t)$, e il cammino costante nel punto $(1,0)$. Non sono omotopi, e la ragione e' che la deformazione dovrebbe far passare la curva per l'origine, che e' stata tolta. Nel piano intero invece lo sono, con $H(t,s)=\\big((1-s)\\cos 2\\pi t+s,\\ (1-s)\\sin 2\\pi t\\big)$: per $s=0$ si ottiene $(\\cos 2\\pi t,\\ \\sin 2\\pi t)$, cioe' il cerchio, e per $s=1$ si ottiene $(1,\\ 0)$, cioe' il punto. Il buco e' tutta la differenza, ed e' per questo che l'omotopia vede i buchi mentre la continuita' da sola no.","controllo":[{"tipo":"uguale","sinistra":"Matrix([[(1-0)*cos(2*pi*t)+0], [(1-0)*sin(2*pi*t)]])","vale":"Matrix([[cos(2*pi*t)], [sin(2*pi*t)]])","ipotesi":{"t":"real"},"dove":"esempio","appare":"per $s=0$ si ottiene $(\\cos 2\\pi t,\\ \\sin 2\\pi t)$"},{"tipo":"uguale","sinistra":"Matrix([[(1-1)*cos(2*pi*t)+1], [(1-1)*sin(2*pi*t)]])","vale":"Matrix([[1], [0]])","ipotesi":{"t":"real"},"dove":"esempio","appare":"per $s=1$ si ottiene $(1,\\ 0)$"},{"tipo":"simbolico","dove":"riga","appare":"H(\\cdot,0)=F","perche":"definizione o notazione introdotta, non un conto"},{"tipo":"simbolico","dove":"riga","appare":"H(\\cdot,1)=G","perche":"definizione o notazione introdotta, non un conto"}],"pieno":{"file":"tp-14-gruppo-fondamentale.html","tappa":"01","come":"le definizioni di Lee per mappe e per cammini a estremi fissi, la relazione di equivalenza dimostrata, l'omotopia lineare nei convessi e negli stellati"}};
 
 function schedaHTML(s){
   var q = (s.qui && s.qui[CORSO]) || s;
@@ -269,7 +296,7 @@ function cablaStrumenti(root){
     function apri(){
       if(card){ card.parentNode.removeChild(card); card=null; el.classList.remove('aperto'); return; }
       card=document.createElement('span'); card.className='strcard';
-      card.innerHTML=schedaHTML(s);
+      card.innerHTML=mathSafe(schedaHTML(s));
       el.parentNode.insertBefore(card, el.nextSibling);
       typeset(card); el.classList.add('aperto');
     }
@@ -313,7 +340,6 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "2*n-(2*n-1)", "vale": "1", "dove": "07", "appare": "2n-(2n-1)=1"},
  {"tipo": "uguale", "sinistra": "2*2-1", "vale": "3", "dove": "07", "appare": "\\mathbb{R}^{3}=2\\cdot2-1"},
  {"tipo": "uguale", "sinistra": "2*2", "vale": "4", "dove": "07", "appare": "\\mathbb{R}^{4}=2\\cdot2"},
- {"tipo": "uguale", "sinistra": "2*2+1", "vale": "5", "dove": "09", "appare": "N=2n+1=5"},
  {"tipo": "uguale", "sinistra": "2*1+1", "vale": "3", "dove": "06", "appare": "2n+1"},
  {"tipo": "uguale", "sinistra": "2*2", "vale": "4", "dove": "06", "appare": "2n"},
  {"tipo": "uguale", "sinistra": "diff(sin(2*t),t)**2+diff(sin(t),t)**2", "vale": "4*cos(2*t)**2+cos(t)**2", "ipotesi": {"t": "real"}, "dove": "01", "appare": "(2\\cos 2t,\\ \\cos t)"},
@@ -527,8 +553,8 @@ CONTROLLO*/
    {label:'Mossa 3: contare le direzioni cattive', body:R`
    <p>Le direzioni che rovinano l&rsquo;<b>iniettività</b> sono le immagini della mappa</p>
    $$\sigma:\left(M\times M\setminus\Delta\right)\to S^{N-1},\qquad \sigma(p,q)=\frac{F(p)-F(q)}{|F(p)-F(q)|},$$
-   <p>definita fuori dalla diagonale. Il suo dominio ha dimensione $2n$; se $2n<N-1$, cioè $N>2n+1$, l&rsquo;immagine ha <b>misura nulla</b> in $S^{N-1}$ per il teorema di Sard — più precisamente per il suo corollario che una mappa liscia da una varietà di dimensione minore ha immagine di misura nulla.</p>
-   <p>Le direzioni che rovinano l&rsquo;<b>immersività</b> sono le immagini di una mappa analoga definita sul fibrato dei vettori tangenti unitari, di dimensione $2n-1$: anche quelle hanno misura nulla se $2n-1<N-1$, cioè $N>2n$.</p>`},
+   <p>definita fuori dalla diagonale. Il suo dominio ha dimensione $2n$; se $2n\lt N-1$, cioè $N>2n+1$, l&rsquo;immagine ha <b>misura nulla</b> in $S^{N-1}$ per il teorema di Sard — più precisamente per il suo corollario che una mappa liscia da una varietà di dimensione minore ha immagine di misura nulla.</p>
+   <p>Le direzioni che rovinano l&rsquo;<b>immersività</b> sono le immagini di una mappa analoga definita sul fibrato dei vettori tangenti unitari, di dimensione $2n-1$: anche quelle hanno misura nulla se $2n-1\lt N-1$, cioè $N>2n$.</p>`},
    {label:'Mossa 4: concludere', body:R`
    <p>L&rsquo;unione di due insiemi di misura nulla ha misura nulla, quindi <b>esiste</b> — anzi, quasi ogni — direzione $v$ che evita entrambi i guai. Proiettando lungo quella, si ottiene un incassamento in $\mathbb{R}^{N-1}$.</p>
    <p><b>Un punto tecnico che vale la pena notare</b>: a ogni passo la nuova mappa è ancora un incassamento, quindi l&rsquo;argomento si può applicare di nuovo senza rifare la costruzione iniziale. La proiezione conserva la compattezza del dominio, quindi la properness resta automatica, e l&rsquo;unica cosa da riverificare a ogni giro sono iniettività e immersività — che è esattamente ciò che la scelta di $v$ garantisce.</p>
@@ -573,64 +599,8 @@ CONTROLLO*/
    leggi:R`<p>Le due rette verdi delimitano il tubo attorno all'asse in cui Lee tiene la varietà; le due arancioni il tubo attorno alla direzione di proiezione $v$, che contiene la controimmagine di un compatto. La regione comune è il parallelogramma con i vertici viola, largo $2\sqrt3$: limitato, quindi la parte di varietà che vi cade è chiusa e limitata, cioè compatta. Ruotando la retta arancione verso l'orizzontale il parallelogramma si allunga come $1/\sin\theta$, e diventa una striscia infinita quando gli assi coincidono. Generale: due tubi con assi non paralleli si intersecano in un limitato, in ogni dimensione. Accidentale: l'angolo di sessanta gradi.</p>`}
 ]},
 
-/* ---------------- 09 · ESERCIZI ---------------- */
-{ num:'09', title:'Esercizi — tocca a te', meta:'proprio o no · la bottiglia di Klein e le autointersezioni · e l’intorno tubolare del nastro',
-  blocchi:[
-  {t:'esercizio', title:'1 · Tre mappe, e solo una e un incassamento',
-   src:'il modo piu rapido per fissare la differenza fra le tre nozioni',
-   testo:R`Per ciascuna di queste mappe da $\mathbb{R}$ (o da un intervallo) a $\mathbb{R}^{2}$, stabilisci se è un'immersione, se è iniettiva, se è propria, e se l'immagine è una sottovarietà: (a) $t\mapsto(t,t^{2})$; (b) $t\mapsto(t^{2}-1,t^{3}-t)$; (c) $t\mapsto\left(\frac{t}{1+t^{2}},\frac{t^{2}}{1+t^{2}}\right)$ su tutto $\mathbb{R}$.`,
-   steps:[
-    {label:'Le prime due', body:R`
-    <p>Conviene procedere sempre nello stesso ordine — immersione, iniettività, properness — perché le tre condizioni si controllano con tecniche diverse: la prima derivando, la seconda risolvendo un'equazione, la terza guardando cosa succede all'infinito.</p>
-    <p><b>(a) La parabola.</b> Derivata $(1,2t)$, mai nulla: immersione. Iniettiva perché lo è già la prima componente. Propria perché la controimmagine di un compatto è chiusa e limitata (la prima componente esplode all'infinito). <b>Quindi è un incassamento</b>, e l'immagine è una sottovarietà — come dev'essere, essendo un grafico.</p>
-    <p><b>(b) Il nodo.</b> Derivata $(2t,3t^{2}-1)$: le due componenti non si annullano insieme, perché $t=0$ annulla la prima e non la seconda. Quindi è un'immersione. <b>Non iniettiva</b>: $t=\pm1$ danno entrambi l'origine. L'immagine ha un punto doppio e <b>non è una sottovarietà</b> — nell'origine un intorno tolto il punto ha quattro componenti connesse invece di due.</p>`},
-    {label:'La terza, che e il caso interessante', body:R`
-    <p><b>(c)</b> Si verifica che l'immagine sta sulla circonferenza di centro $(0,\tfrac12)$ e raggio $\tfrac12$, meno il punto $(0,1)$. La mappa è iniettiva ed è un'immersione; ma <b>non è propria</b>: per $t\to+\infty$ e per $t\to-\infty$ l'immagine tende allo stesso punto $(0,1)$, quindi la controimmagine di un compatto che contiene quel punto è tutta una coda illimitata di $\mathbb{R}$.</p>
-    <p><b>L'immagine non è una sottovarietà</b>: è una circonferenza bucata, che come insieme è una varietà, ma la struttura indotta dalla mappa non coincide con quella indotta dall'ambiente vicino al punto mancante — e infatti la mappa non è un omeomorfismo sull'immagine con la topologia indotta. <b>È il controesempio che mostra perché la properness serve</b>: le altre due condizioni erano entrambe soddisfatte.</p>`}
-   ]},
-  {t:'plot', title:'Le tre mappe dell’esercizio, disegnate',
-   intro:R`A sinistra la parabola (incassamento) e il nodo (immersione non iniettiva); a destra la curva (c), che è iniettiva ma non propria — i due rami si avvicinano indefinitamente al punto in alto senza raggiungerlo.`,
-   plots:[
-    {kind:'curve', x:'t', y:'t*t', tr:[-1.6,1.6], height:310,
-     xr:[-2.2,2.2], yr:[-0.6,2.8],
-     title:'(a) parabola e (b) nodo: la prima e un incassamento, il secondo no',
-     segs:[{x1:-2.2, y1:0, x2:2.2, y2:0, col:'#4d5a6b', width:1}],
-     marks:[{x:0, y:0, label:'nessun problema', col:'#5eead4', up:true}]},
-    {kind:'curve', x:'t/(1+t*t)', y:'t*t/(1+t*t)', tr:[-30,30], height:310, equal:true,
-     xr:[-0.75,0.75], yr:[-0.15,1.25],
-     title:'(c) iniettiva, immersione, NON propria: il punto in alto manca',
-     marks:[{x:0, y:1, label:'punto mai raggiunto', col:'#ff6b6b', up:true, hollow:true},
-            {x:0, y:0, label:'t=0', col:'#5eead4', up:true}]}
-   ],
-   leggi:R`<p><b>Nel pannello di destra la curva sembra chiusa e non lo è.</b> Percorrendola da $t=-\infty$ a $t=+\infty$ si parte arbitrariamente vicino al punto in alto, si scende, si fa il giro e si risale verso lo stesso punto senza mai toccarlo. L'immagine è una circonferenza privata di un punto, e come <i>insieme</i> è una varietà perfettamente liscia.</p>
-   <p><b>Il guasto non è nell'immagine ma nella mappa</b>: la topologia che $\mathbb{R}$ induce sull'immagine attraverso la mappa non coincide con quella indotta dall'ambiente. Due punti vicinissimi sulla circonferenza — uno con $t$ molto grande, l'altro con $t$ molto negativo — corrispondono a parametri lontanissimi. <b>La mappa è una biiezione continua ma non un <span class="str" data-str="omeomorfismo">omeomorfismo</span> sull'immagine</b>, ed è precisamente ciò che la properness serve a escludere.</p>
-   <p>Nel pannello di sinistra la parabola non ha nessuno di questi problemi, e il nodo — che qui non è disegnato ma si è calcolato nell'esercizio — fallisce per una ragione completamente diversa, l'iniettività. <b>Tre condizioni indipendenti, e ne basta una che manchi</b>: è il motivo per cui la definizione di sottovarietà le richiede tutte e tre invece di accontentarsi della più intuitiva.</p>`},
-  {t:'esercizio', title:'2 · La bottiglia di Klein, e perche si disegna sempre sbagliata',
-   src:'lesempio che rende concreto il teorema di Whitney',
-   testo:R`La bottiglia di Klein $K$ è una superficie compatta ($n=2$). In quale $\mathbb{R}^{N}$ garantisce Whitney che si immerga? E perché tutti i disegni che se ne vedono hanno un'autointersezione?`,
-   steps:[
-    {label:'Il conto', body:R`
-    <p>La versione debole dimostrata sopra dà $N=2n+1=5$; quella forte migliora a $N=2n=4$: <b>la bottiglia di Klein si incassa in $\mathbb{R}^{4}$</b>, senza autointersezioni. In $\mathbb{R}^{3}$ invece non si incassa — lo dimostriamo nel passo seguente, con un argomento di orientabilità.</p>`},
-    {label:'Perche i disegni si autointersecano', body:R`
-    <p>Perché in $\mathbb{R}^{3}$ non c'è modo di farne a meno. Quello che si disegna è un'<b>immersione</b> di $K$ in $\mathbb{R}^{3}$ — differenziale iniettivo ovunque — che però non è iniettiva: il collo attraversa la parete. <b>L'autointersezione è un difetto della rappresentazione, non dell'oggetto</b>, ed è esattamente il contenuto della distinzione immersione/incassamento.</p>
-    <p>La verifica che $K$ non si incassa in $\mathbb{R}^{3}$ è un argomento di orientabilità, e vale la pena tenerlo: una superficie chiusa incassata in $\mathbb{R}^{3}$ separa lo spazio in un dentro e un fuori, e scegliendo in ogni punto la normale che punta verso l'esterno si ottiene un campo normale continuo — cioè un'orientazione. <b>Una superficie non orientabile non può quindi stare in $\mathbb{R}^{3}$ senza intersecarsi</b>, e la bottiglia di Klein non è orientabile.</p>
-    <p><b>L'analogia che aiuta</b>: un nodo in $\mathbb{R}^{3}$ disegnato su un foglio ha incroci, ma il nodo vero non si autointerseca — gli incroci sono un artefatto della proiezione da tre a due dimensioni. La bottiglia disegnata in $\mathbb{R}^{3}$ è la proiezione di un oggetto che vive in $\mathbb{R}^{4}$, e l'autointersezione è l'ombra di quella proiezione. <b>Una dimensione in più è esattamente ciò che serve per districare</b>, ed è lo stesso motivo per cui in $\mathbb{R}^{4}$ non esistono nodi annodati di curve.</p>`}
-   ]},
-  {t:'collaudo', title:'Controlla di aver capito', html:R`
-  <ol>
-  <li>Perché su una varietà compatta ogni mappa continua è propria?</li>
-  <li>Che cosa afferma esattamente l'esistenza di un intorno tubolare, e a che cosa serve?</li>
-  <li>Se $M$ si immerge in $\mathbb{R}^{N}$, si immerge anche in $\mathbb{R}^{N+1}$. E il viceversa?</li>
-  </ol>`,
-   sol:R`<ol>
-   <li>Perché la controimmagine di un <span class="str" data-str="compattezza">compatto</span> è un <b>chiuso dentro un compatto</b>, quindi compatta. <b>La compattezza del dominio rende automatica la condizione</b>, ed è il motivo per cui tutti gli enunciati si semplificano nel caso compatto: immersione più iniettività bastano. Le patologie — la retta densa sul toro, la circonferenza bucata dell'esercizio — richiedono tutte un dominio non compatto.</li>
-   <li>Che ogni sottovarietà $S\subseteq M$ ha un intorno aperto diffeomorfo al <b>fibrato normale</b> di $S$, con $S$ che corrisponde alla sezione nulla. In parole: un intorno di $S$ somiglia a $S$ «ingrassata» in modo uniforme, e ogni punto vicino ha una proiezione ben definita su $S$. <b>Serve per trasportare problemi da $M$ a $S$</b> e viceversa: estendere campi, costruire <span class="str" data-str="omotopia">omotopie</span>, definire il grado. È lo strumento tecnico che rende utilizzabili le sottovarietà.</li>
-   <li>Il primo verso è ovvio: si compone con l'inclusione $\mathbb{R}^{N}\subset\mathbb{R}^{N+1}$. <b>Il viceversa è falso</b>, e $\mathbb{RP}^{2}$ lo dimostra: si immerge in $\mathbb{R}^{4}$ e non in $\mathbb{R}^{3}$. <b>Esiste quindi una dimensione minima di immersione per ogni varietà</b>, che è un invariante non banale e che Whitney limita superiormente con $2n$ — senza dire quale sia nei casi concreti. Per le sfere è $n+1$, per gli spazi proiettivi dipende da $n$ in modo aritmeticamente complicato.</li>
-   </ol>`}
-]},
-
-/* ---------------- 10 · IL SENSO ---------------- */
-{ num:'10', title:'Il senso, e le rotte', meta:'cosa chiude il primo blocco del corso, e cosa apre',
+/* ---------------- 09 · IL SENSO ---------------- */
+{ num:'09', title:'Il senso, e le rotte', meta:'cosa chiude il primo blocco del corso, e cosa apre',
   blocchi:[
   {t:'prosa', title:'Cosa lascia in mano', tag:'sintesi', html:R`
   <p><b>Il punto.</b> La <b>propriezza</b> è la condizione che manca ogni volta che si vuole dedurre qualcosa sull&rsquo;<i>immagine</i> di una mappa da ipotesi sul <i>differenziale</i>. Le condizioni sul differenziale sono locali nel dominio; l&rsquo;immagine è un fatto globale, e serve un&rsquo;ipotesi globale.</p>
@@ -664,7 +634,7 @@ function renderNav(active){
   TAPPE.forEach(function(s){
     var b=document.createElement('button');
     b.className='navitem'+(active===s.num?' active':'')+(SEEN.has(s.num)?' seen':'');
-    b.innerHTML='<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>';
+    b.innerHTML=mathSafe('<span class="dot"></span><span class="nx">'+s.num+'</span><span>'+s.title+'</span>');
     b.onclick=function(){ showTappa(s.num); };
     nav.appendChild(b);
   });
@@ -673,13 +643,13 @@ function renderNav(active){
 /* ---- renderer dei blocchi ---- */
 function sectionProsa(title, tag, html){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var body=elFromHTML('<div class="open-body">'+html+'</div>');
   typeset(body); wrap.appendChild(body); return wrap;
 }
 function sectionGram(title, rows){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag gramtag">grammatica</span></h3>');
   var inner='<table class="gramtab">';
   rows.forEach(function(r){ inner+='<tr><td class="gs">'+r[0]+'</td><td>'+r[1]+'</td></tr>'; });
   inner+='</table>';
@@ -689,7 +659,7 @@ function sectionGram(title, rows){
 /* --- blocco PLOT: la figura non decora, si legge. Ogni plot porta una chiave di lettura. --- */
 function sectionPlot(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag plottag">figura</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag plottag">figura</span></h3>');
   if(b.intro){ var i=elFromHTML('<div class="plot-intro">'+b.intro+'</div>'); typeset(i); wrap.appendChild(i); }
   var specs = b.plots || [b];
   var row=document.createElement('div'); row.className='plot-row'+(specs.length>1?' due':'');
@@ -706,7 +676,7 @@ function sectionPlot(b){
 }
 function sectionProlessi(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag protag">prolessi</span></h3>');
   var inner='<div class="prohead">&#9671; dove riappare, e con che nome</div>';
   inner+='<div class="pro-oggetto"><b>L&rsquo;oggetto:</b> '+b.oggetto+'</div>';
   inner+='<table class="protab">';
@@ -725,7 +695,7 @@ function revealBlock(steps){
     if(idx>=steps.length) return;
     var s=steps[idx];
     var d=document.createElement('div'); d.className='rstep';
-    d.innerHTML='<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body;
+    d.innerHTML=mathSafe('<div class="rlabel">Passo '+(idx+1)+' · '+s.label+'</div>'+s.body);
     box.appendChild(d); typeset(d); idx++;
     if(idx>=steps.length){ btn.textContent='Tutti i passi rivelati'; btn.disabled=true; btn.classList.add('done'); }
     else { btn.textContent='Rivela il prossimo passo  ('+idx+'/'+steps.length+')'; }
@@ -735,12 +705,12 @@ function revealBlock(steps){
 }
 function sectionReveal(title, tag, steps){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   wrap.appendChild(revealBlock(steps)); return wrap;
 }
 function sectionEsercizio(b){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+b.title+'<span class="tag">reveal progressivo</span></h3>');
   var testo=elFromHTML('<div class="testo"><span class="src">'+b.src+'</span>'+b.testo+'</div>');
   typeset(testo); wrap.appendChild(testo);
   wrap.appendChild(revealBlock(b.steps));
@@ -751,8 +721,8 @@ function collaudoBlock(items){
   var wrap=document.createElement('div');
   items.forEach(function(it,i){
     var c=document.createElement('div'); c.className='collaudo-item';
-    var q=document.createElement('div'); q.className='cq'; q.innerHTML='<b>'+(i+1)+'.</b> '+it.q;
-    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML='<b>Risposta.</b> '+it.a;
+    var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe('<b>'+(i+1)+'.</b> '+it.q);
+    var a=document.createElement('div'); a.className='ca'; a.style.display='none'; a.innerHTML=mathSafe('<b>Risposta.</b> '+it.a);
     var btn=document.createElement('button'); btn.className='reveal-btn small'; btn.textContent='Rivela risposta';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a); btn.disabled=true; btn.classList.add('done'); btn.textContent='Risposta rivelata'; };
     c.appendChild(q); typeset(q); c.appendChild(btn); c.appendChild(a); wrap.appendChild(c);
@@ -761,13 +731,13 @@ function collaudoBlock(items){
 }
 function sectionSvelabile(title, tag, html, sol){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+(tag?'<span class="tag">'+tag+'</span>':'')+'</h3>');
   var c=document.createElement('div'); c.className='collaudo-item';
-  var q=document.createElement('div'); q.className='cq'; q.innerHTML=html||'';
+  var q=document.createElement('div'); q.className='cq'; q.innerHTML=mathSafe(html||'');
   c.appendChild(q); typeset(q);
   if(sol){
     var a=document.createElement('div'); a.className='ca'; a.style.display='none';
-    a.innerHTML='<b>Soluzione.</b> '+sol;
+    a.innerHTML=mathSafe('<b>Soluzione.</b> '+sol);
     var btn=document.createElement('button'); btn.className='reveal-btn small';
     btn.textContent='Rivela la soluzione';
     btn.onclick=function(){ a.style.display='block'; typeset(a); cablaStrumenti(a);
@@ -778,7 +748,7 @@ function sectionSvelabile(title, tag, html, sol){
 }
 function sectionCollaudo(title, items){
   var wrap=document.createElement('section'); wrap.className='section';
-  wrap.innerHTML='<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>';
+  wrap.innerHTML=mathSafe('<h3>'+title+'<span class="tag">provi, poi riveli</span></h3>');
   wrap.appendChild(collaudoBlock(items)); return wrap;
 }
 
@@ -787,12 +757,12 @@ function prevNext(num){
   var wrap=document.createElement('div'); wrap.className='prevnext';
   var prev=document.createElement('button'); prev.className='pnbtn';
   if(idx>0){ var p=TAPPE[idx-1];
-    prev.innerHTML='<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>';
+    prev.innerHTML=mathSafe('<span class="k">← Tappa '+p.num+'</span><span class="t">'+p.title+'</span>');
     prev.onclick=function(){ showTappa(p.num); };
   } else { prev.disabled=true; prev.innerHTML='<span class="k">inizio</span><span class="t">&nbsp;</span>'; }
   var next=document.createElement('button'); next.className='pnbtn next';
   if(idx<TAPPE.length-1){ var n=TAPPE[idx+1];
-    next.innerHTML='<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>';
+    next.innerHTML=mathSafe('<span class="k">Tappa '+n.num+' →</span><span class="t">'+n.title+'</span>');
     next.onclick=function(){ showTappa(n.num); };
   } else { next.disabled=true; next.innerHTML='<span class="k">fine del nucleo</span><span class="t">&nbsp;</span>'; }
   wrap.appendChild(prev); wrap.appendChild(next); return wrap;
@@ -833,7 +803,7 @@ function showTappa(num){
                                       b.html||''));
     }catch(err){
       var avv=document.createElement('section'); avv.className='section';
-      avv.innerHTML='<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>'
+      avv.innerHTML=mathSafe('<h3>'+(b.title||'(blocco)')+'<span class="tag">non reso</span></h3>')
         +'<p style="color:#ff6b6b">Questo blocco non si &egrave; potuto rendere ('
         +b.t+': '+err.message+'). Il resto della tappa continua sotto.</p>';
       m.appendChild(avv);
