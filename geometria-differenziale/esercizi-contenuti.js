@@ -71,25 +71,25 @@
  {"tipo": "simbolico", "dove": "gd-04-c", "appare": "(G\\circ F)^{-1}=F^{-1}\\circ G^{-1}", "perche": "inversa di una composizione: identita di gruppo, non un conto"},
  {"tipo": "limite", "espr": "(1/t)**3*exp(-1/t)", "var": "t", "a": "0", "vale": "0", "ipotesi": {"t": "positive"}, "nota": "con P(s)=s^3: l'esponenziale batte il polinomio", "dove": "gd-05-1", "appare": "\\lim_{t\\to0^{+}}P(1/t)\\,e^{-1/t}=0,"},
  {"tipo": "simbolico", "dove": "gd-05-2", "appare": "\\tilde f(p)=\\sum_\\alpha\\rho_\\alpha(p)\\,f(p)=f(p).", "perche": "passaggio di una dimostrazione svolta in prosa nel testo, non un valore numerico"},
- {"tipo": "simbolico", "dove": "gd-06-1", "appare": "S^{2}=F^{-1}(1)", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "simbolico", "dove": "gd-06-1", "appare": "|\\gamma(t)|^{2}=1", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "uguale", "sinistra": "expand(Matrix([[1+t*a,t*b],[t*c,1+t*d]]).det()-1-t*(a+d))", "vale": "t**2*(a*d-b*c)", "nota": "il resto e' O(t^2): caso 2x2", "dove": "gd-06-2", "appare": "\\det(I+tH)=1+t\\,\\mathrm{tr}(H)+O(t^{2}),"},
- {"tipo": "simbolico", "dove": "gd-06-2", "appare": "\\dot\\gamma^{T}\\gamma+\\gamma^{T}\\dot\\gamma=0", "perche": "passaggio di una dimostrazione svolta in prosa nel testo, non un valore numerico"},
- {"tipo": "uguale", "sinistra": "Rational(2,3)**2+Rational(1,3)**2+Rational(2,3)**2", "vale": "1", "dove": "gd-06-1", "appare": "\\tfrac49+\\tfrac19+\\tfrac49=1"},
- {"tipo": "uguale", "sinistra": "Matrix([Rational(2,3),Rational(1,3),Rational(2,3)]).dot(Matrix([1,0,-1]))", "vale": "0", "dove": "gd-06-1", "appare": "\\langle p,v\\rangle=\\tfrac23-\\tfrac23=0"},
- {"tipo": "uguale", "sinistra": "simplify((Rational(2,3)*cos(t)+sin(t)/sqrt(2))**2+(Rational(1,3)*cos(t))**2+(Rational(2,3)*cos(t)-sin(t)/sqrt(2))**2)", "vale": "1", "ipotesi": {"t": "real"}, "nota": "gamma(t) = p cos t + u sin t con u = (1,0,-1)/sqrt(2)", "dove": "gd-06-1", "appare": "|\\gamma(t)|^{2}=\\cos^{2}t+\\sin^{2}t=1"},
- {"tipo": "uguale", "sinistra": "diff(Matrix([Rational(2,3)*cos(t)+sin(t)/sqrt(2), Rational(1,3)*cos(t), Rational(2,3)*cos(t)-sin(t)/sqrt(2)]),t).subs(t,0)", "vale": "Matrix([1,0,-1])/sqrt(2)", "dove": "gd-06-1", "appare": "\\gamma'(0)=u"},
- {"tipo": "simbolico", "dove": "gd-06-1", "appare": "\\gamma(t)=p\\cos t+u\\sin t", "perche": "definizione del cerchio massimo; che stia sulla sfera e la sua velocita' sono verificati a parte"},
- {"tipo": "simbolico", "dove": "gd-06-1", "appare": "d_pF\\circ d_p\\iota=0", "perche": "differenziale di una mappa costante (F o iota), per la regola della catena: un passaggio di dimostrazione"},
- {"tipo": "uguale", "sinistra": "Matrix([[2*Rational(2,3), 2*Rational(1,3), 2*Rational(2,3)]]).rank()", "vale": "1", "nota": "la matrice di v -> 2<p,v> ha rango 1, quindi il nucleo ha dimensione 3-1=2", "dove": "gd-06-1", "appare": "ha dimensione $3-1=2$"},
+ {"tipo": "simbolico", "dove": "f4-11a", "appare": "S^{2}=F^{-1}(1)", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
+ {"tipo": "simbolico", "dove": "f4-11a", "appare": "|\\gamma(t)|^{2}=1", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
+ {"tipo": "uguale", "sinistra": "expand(Matrix([[1+t*a,t*b],[t*c,1+t*d]]).det()-1-t*(a+d))", "vale": "t**2*(a*d-b*c)", "nota": "il resto e' O(t^2): caso 2x2", "dove": "f4-11b", "appare": "\\det(I+tH)=1+t\\,\\mathrm{tr}(H)+O(t^{2}),"},
+ {"tipo": "simbolico", "dove": "f4-11b", "appare": "\\dot\\gamma^{T}\\gamma+\\gamma^{T}\\dot\\gamma=0", "perche": "passaggio di una dimostrazione svolta in prosa nel testo, non un valore numerico"},
+ {"tipo": "uguale", "sinistra": "Rational(2,3)**2+Rational(1,3)**2+Rational(2,3)**2", "vale": "1", "dove": "f4-11a", "appare": "\\tfrac49+\\tfrac19+\\tfrac49=1"},
+ {"tipo": "uguale", "sinistra": "Matrix([Rational(2,3),Rational(1,3),Rational(2,3)]).dot(Matrix([1,0,-1]))", "vale": "0", "dove": "f4-11a", "appare": "\\langle p,v\\rangle=\\tfrac23-\\tfrac23=0"},
+ {"tipo": "uguale", "sinistra": "simplify((Rational(2,3)*cos(t)+sin(t)/sqrt(2))**2+(Rational(1,3)*cos(t))**2+(Rational(2,3)*cos(t)-sin(t)/sqrt(2))**2)", "vale": "1", "ipotesi": {"t": "real"}, "nota": "gamma(t) = p cos t + u sin t con u = (1,0,-1)/sqrt(2)", "dove": "f4-11a", "appare": "|\\gamma(t)|^{2}=\\cos^{2}t+\\sin^{2}t=1"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([Rational(2,3)*cos(t)+sin(t)/sqrt(2), Rational(1,3)*cos(t), Rational(2,3)*cos(t)-sin(t)/sqrt(2)]),t).subs(t,0)", "vale": "Matrix([1,0,-1])/sqrt(2)", "dove": "f4-11a", "appare": "\\gamma'(0)=u"},
+ {"tipo": "simbolico", "dove": "f4-11a", "appare": "\\gamma(t)=p\\cos t+u\\sin t", "perche": "definizione del cerchio massimo; che stia sulla sfera e la sua velocita' sono verificati a parte"},
+ {"tipo": "simbolico", "dove": "f4-11a", "appare": "d_pF\\circ d_p\\iota=0", "perche": "differenziale di una mappa costante (F o iota), per la regola della catena: un passaggio di dimostrazione"},
+ {"tipo": "uguale", "sinistra": "Matrix([[2*Rational(2,3), 2*Rational(1,3), 2*Rational(2,3)]]).rank()", "vale": "1", "nota": "la matrice di v -> 2<p,v> ha rango 1, quindi il nucleo ha dimensione 3-1=2", "dove": "f4-11a", "appare": "ha dimensione $3-1=2$"},
  {"tipo": "uguale", "sinistra": "2-1", "vale": "1", "dove": "gd-06-3", "appare": "2-1=1"},
  {"tipo": "simbolico", "dove": "gd-07-1", "appare": "\\dim S^{1}=1", "perche": "definizione o notazione introdotta, non un conto"},
  {"tipo": "uguale", "sinistra": "1+1", "vale": "2", "dove": "gd-07-1", "appare": "1+1=2"},
  {"tipo": "uguale", "sinistra": "1-2+1", "vale": "0", "dove": "gd-07-2", "appare": "1-2+1=0"},
  {"tipo": "simbolico", "dove": "gd-07-c", "appare": "\\pi^{-1}(p)=T_{M,p}", "perche": "definizione o notazione introdotta, non un conto"},
- {"tipo": "simbolico", "dove": "gd-08-1", "appare": "|\\alpha|^{2}+|\\beta|^{2}=1,", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
- {"tipo": "uguale", "sinistra": "8-4", "vale": "4", "dove": "gd-08-1", "appare": "8-4=4"},
- {"tipo": "simbolico", "dove": "gd-08-1", "appare": "H^{*}+H=0", "perche": "definizione o notazione introdotta, non un conto"},
+ {"tipo": "simbolico", "dove": "gd-08b-1", "appare": "|\\alpha|^{2}+|\\beta|^{2}=1,", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
+ {"tipo": "uguale", "sinistra": "8-4", "vale": "4", "dove": "gd-08b-1", "appare": "8-4=4"},
+ {"tipo": "simbolico", "dove": "gd-08b-1", "appare": "H^{*}+H=0", "perche": "definizione o notazione introdotta, non un conto"},
  {"tipo": "uguale", "sinistra": "Matrix([diff(x**2+y**2-z**2,x),diff(x**2+y**2-z**2,y),diff(x**2+y**2-z**2,z)])", "vale": "Matrix([2*x,2*y,-2*z])", "dove": "gd-08-2", "appare": "\\nabla F=(2x,2y,-2z)"},
  {"tipo": "uguale", "sinistra": "3-1", "vale": "2", "dove": "gd-08-2", "appare": "3-1=2"},
  {"tipo": "simbolico", "dove": "gd-08-2", "appare": "x^{2}+y^{2}=c+k^{2}", "perche": "equazione o condizione che definisce un insieme o un problema, non un valore calcolato"},
@@ -130,7 +130,77 @@
  {"tipo": "uguale", "sinistra": "4**j*4**(-j)", "vale": "1", "ipotesi": {"j": "integer"}, "dove": "gd-10-3", "appare": "4^{j}\\cdot4^{-j}=1"},
  {"tipo": "simbolico", "dove": "gd-16-2", "appare": "\\partial_t f+f\\,\\partial_x f=0", "perche": "lequazione di Burgers data dal testo, non un valore calcolato"},
  {"tipo": "simbolico", "dove": "gd-16-3", "appare": "\\partial_t f+u\\,\\partial_x f=0", "perche": "lequazione del trasporto data dal testo, non un valore calcolato"},
- {"tipo": "derivata", "espr": "x0+f0(x0)*t", "rispetto": ["x0"], "vale": "1+t*Derivative(f0(x0),x0)", "dove": "gd-16-2", "appare": "\\partial x/\\partial x_0=1+f_0'(x_0)\\,t"}
+ {"tipo": "derivata", "espr": "x0+f0(x0)*t", "rispetto": ["x0"], "vale": "1+t*Derivative(f0(x0),x0)", "dove": "gd-16-2", "appare": "\\partial x/\\partial x_0=1+f_0'(x_0)\\,t"},
+ {"tipo": "uguale", "sinistra": "sin(2*(pi-s))", "vale": "-sin(2*s)", "ipotesi": {"s": "real"}, "dove": "f4-06", "appare": "per $s\\gt0$ è $\\beta(\\pi-s)$"},
+ {"tipo": "uguale", "sinistra": "sin(pi-s)", "vale": "sin(s)", "ipotesi": {"s": "real"}, "dove": "f4-06", "appare": "per $s\\gt0$ è $\\beta(\\pi-s)$"},
+ {"tipo": "uguale", "sinistra": "sin(2*(-pi-s))", "vale": "-sin(2*s)", "ipotesi": {"s": "real"}, "dove": "f4-06", "appare": "per $s\\lt0$ è $\\beta(-\\pi-s)$"},
+ {"tipo": "uguale", "sinistra": "sin(-pi-s)", "vale": "sin(s)", "ipotesi": {"s": "real"}, "dove": "f4-06", "appare": "per $s\\lt0$ è $\\beta(-\\pi-s)$"},
+ {"tipo": "simbolico", "dove": "f4-06", "appare": "F^{-1}(S\\cap W)=F^{-1}(W),", "perche": "identita' fra insiemi, vera perche' F(Y) e' contenuto in S"},
+ {"tipo": "simbolico", "dove": "f4-06", "appare": "\\psi_S\\circ F|_U=\\pi\\circ\\big(\\psi\\circ F|_U\\big).", "perche": "la carta psi_S e' per definizione pi composta con psi ristretta: e' associativita' della composizione"},
+ {"tipo": "simbolico", "dove": "f4-06", "appare": "\\psi(S\\cap V)=\\psi(V)\\cap\\big(\\mathbb{R}^{k}\\times\\{0\\}\\big).", "perche": "definizione di carta adattata (Lemma 3.1 delle note), non un conto"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[p1,p2],[p3,p4]])*Matrix([[q1,q2],[q3,q4]])).det()", "vale": "(p1*p4-p2*p3)*(q1*q4-q2*q3)", "nota": "la moltiplicativita' del determinante, nel caso 2x2", "dove": "f4-07", "appare": "\\det(AB)=\\det A\\det B=1"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]])*Matrix([[a,b],[c,d]]).adjugate()", "vale": "(a*d-b*c)*eye(2)", "nota": "caso 2x2", "dove": "f4-07", "appare": "A\\operatorname{adj}(A)=\\det(A)\\,\\mathrm{Id}"},
+ {"tipo": "uguale", "sinistra": "diff((Matrix([[a,b],[c,d]])+t*Matrix([[h1,h2],[h3,h4]])).T*(Matrix([[a,b],[c,d]])+t*Matrix([[h1,h2],[h3,h4]])),t).subs(t,0)", "vale": "Matrix([[a,b],[c,d]]).T*Matrix([[h1,h2],[h3,h4]])+Matrix([[h1,h2],[h3,h4]]).T*Matrix([[a,b],[c,d]])", "nota": "caso 2x2", "dove": "f4-07", "appare": "(A+tH)^{T}(A+tH)=A^{T}H+H^{T}A"},
+ {"tipo": "uguale", "sinistra": "simplify(Matrix([[cos(u),-sin(u)],[sin(u),cos(u)]]).T*(Matrix([[cos(u),-sin(u)],[sin(u),cos(u)]])*Matrix([[x,y],[y,z]])/2)+(Matrix([[cos(u),-sin(u)],[sin(u),cos(u)]])*Matrix([[x,y],[y,z]])/2).T*Matrix([[cos(u),-sin(u)],[sin(u),cos(u)]]))", "vale": "Matrix([[x,y],[y,z]])", "ipotesi": {"u": "real"}, "nota": "A rotazione 2x2 generica, S simmetrica generica: H = AS/2 e' una preimmagine", "dove": "f4-07", "appare": "=\\tfrac12S+\\tfrac12S=S"},
+ {"tipo": "uguale", "sinistra": "n**2-n*(n+1)/2", "vale": "n*(n-1)/2", "ipotesi": {"n": "integer"}, "dove": "f4-07", "appare": "n^{2}-\\frac{n(n+1)}{2}=\\frac{n(n-1)}{2}"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).T*Matrix([[a,b],[c,d]])).trace()", "vale": "a**2+b**2+c**2+d**2", "nota": "caso 2x2", "dove": "f4-07", "appare": "\\sum_{i,j}a_{ij}^{2}=\\operatorname{tr}(A^{T}A)"},
+ {"tipo": "uguale", "sinistra": "eye(3).trace()", "vale": "3", "nota": "caso n=3", "dove": "f4-07", "appare": "=\\operatorname{tr}(\\mathrm{Id})=n"},
+ {"tipo": "uguale", "sinistra": "Matrix([[t,0],[0,1/t]]).det()", "vale": "1", "nota": "caso n=2", "dove": "f4-07", "appare": "\\mathrm{diag}(t,1/t,1,\\dots,1)"},
+ {"tipo": "simbolico", "dove": "f4-07", "appare": "(AB)^{T}AB=B^{T}A^{T}AB=B^{T}B=\\mathrm{Id}", "perche": "trasposta del prodotto e A^T A = Id, B^T B = Id: passaggio algebrico"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).T*Matrix([[a,b],[c,d]])).det()", "vale": "(a*d-b*c)**2", "nota": "caso 2x2", "dove": "f4-07", "appare": "\\det(A)^{2}=\\det(A^{T}A)=1"},
+ {"tipo": "uguale", "sinistra": "3*2/2", "vale": "3", "dove": "f4-07", "appare": "\\dim SO(3)=3\\cdot2/2=3"},
+ {"tipo": "uguale", "sinistra": "Matrix([[-1,0],[0,1]]).det()", "vale": "-1", "dove": "f4-07", "appare": "$\\mathrm{diag}(-1,1,\\dots,1)$ è ortogonale con determinante $-1$"},
+ {"tipo": "simbolico", "dove": "f4-11a", "appare": "T_{S^n,p}=p^{\\perp}", "perche": "e' il risultato del conto svolto per n=2 nella scheda, che non dipende da n"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([[1+t*h11,t*h12,t*h13],[t*h21,1+t*h22,t*h23],[t*h31,t*h32,1+t*h33]]).det(),t).subs(t,0)", "vale": "h11+h22+h33", "nota": "caso 3x3", "dove": "f4-11b", "appare": "d_I(\\det)(H)=\\mathrm{tr}(H)."},
+ {"tipo": "uguale", "sinistra": "3*(3-1)/2", "vale": "3", "dove": "f4-11b", "appare": "Per $n=3$ sono tre parametri"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).T*Matrix([[0,1],[-1,0]])*Matrix([[a,b],[c,d]])).T", "vale": "-(Matrix([[a,b],[c,d]]).T*Matrix([[0,1],[-1,0]])*Matrix([[a,b],[c,d]]))", "nota": "caso n=1", "dove": "gd-08b-2", "appare": "(X^{T}\\Omega_{2n}X)^{T}=X^{T}\\Omega_{2n}^{T}X=-X^{T}\\Omega_{2n}X:"},
+ {"tipo": "uguale", "sinistra": "2*n*(2*n-1)/2", "vale": "n*(2*n-1)", "ipotesi": {"n": "integer"}, "dove": "gd-08b-2", "appare": "\\frac{2n(2n-1)}{2}=n(2n-1)"},
+ {"tipo": "uguale", "sinistra": "simplify((Matrix([[a,b],[c,(1+b*c)/a]])*Matrix([[0,1],[-1,0]])*Matrix([[m1,m2],[m3,m4]])).T*Matrix([[0,1],[-1,0]])*Matrix([[a,b],[c,(1+b*c)/a]])+Matrix([[a,b],[c,(1+b*c)/a]]).T*Matrix([[0,1],[-1,0]])*(Matrix([[a,b],[c,(1+b*c)/a]])*Matrix([[0,1],[-1,0]])*Matrix([[m1,m2],[m3,m4]])))", "vale": "Matrix([[m1,m2],[m3,m4]]).T-Matrix([[m1,m2],[m3,m4]])", "ipotesi": {"a": "nonzero"}, "nota": "caso n=1, X generica con det X = 1", "dove": "gd-08b-2", "appare": "d_XF(X\\Omega_{2n}M)=M^{T}\\Omega_{2n}^{T}\\Omega_{2n}+\\Omega_{2n}\\Omega_{2n}M=M^{T}-M"},
+ {"tipo": "uguale", "sinistra": "(-Matrix([[0,y],[-y,0]])/2).T-(-Matrix([[0,y],[-y,0]])/2)", "vale": "Matrix([[0,y],[-y,0]])", "nota": "caso n=1", "dove": "gd-08b-2", "appare": "M^{T}-M=\\tfrac12Y+\\tfrac12Y=Y"},
+ {"tipo": "uguale", "sinistra": "4*n**2-n*(2*n-1)", "vale": "n*(2*n+1)", "ipotesi": {"n": "integer"}, "dove": "gd-08b-2", "appare": "\\dim Sp(2n)=4n^{2}-n(2n-1)=n(2n+1)"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]]).T*Matrix([[0,1],[-1,0]])*Matrix([[a,b],[c,d]])", "vale": "(a*d-b*c)*Matrix([[0,1],[-1,0]])", "dove": "gd-08b-2", "appare": "X^{T}\\Omega_{2}X=\\det(X)\\,\\Omega_{2}"},
+ {"tipo": "uguale", "sinistra": "4-1", "vale": "3", "dove": "gd-08b-2", "appare": "che ha dimensione $4-1=3$"},
+ {"tipo": "uguale", "sinistra": "1*3", "vale": "3", "dove": "gd-08b-2", "appare": "La formula dà $1\\cdot3=3$"},
+ {"tipo": "uguale", "sinistra": "n+2*(n*(n-1)/2)", "vale": "n**2", "ipotesi": {"n": "integer"}, "dove": "gd-08b-2", "appare": "n+2\\cdot\\frac{n(n-1)}{2}=n^{2}"},
+ {"tipo": "uguale", "sinistra": "2*n**2-n**2", "vale": "n**2", "ipotesi": {"n": "integer"}, "dove": "gd-08b-2", "appare": "\\dim U(n)=2n^{2}-n^{2}=n^{2}"},
+ {"tipo": "uguale", "sinistra": "1*(2+1)", "vale": "3", "dove": "gd-08b-2", "appare": "$3=1\\cdot(2+1)$"},
+ {"tipo": "uguale", "sinistra": "n*(n-1)/2 - k*(k-1)/2 - (n-k)*(n-k-1)/2", "vale": "k*(n-k)", "ipotesi": {"n": "integer", "k": "integer"}, "dove": "gd-08b-3", "appare": "\\tfrac{n(n-1)}2-\\tfrac{k(k-1)}2-\\tfrac{(n-k)(n-k-1)}2=k(n-k)"},
+ {"tipo": "simbolico", "dove": "gd-08b-3", "appare": "\\psi_Q(A)=(\\iota+A)(P_0)", "perche": "definizione della carta invariante della Grassmanniana, non un conto"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]])*Matrix([[1,0],[0,-1]])", "vale": "Matrix([[a,-b],[c,-d]])", "dove": "es-2406", "appare": "\\begin{pmatrix}a&-b\\\\c&-d\\end{pmatrix}=AD"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[a,b],[c,d]])*Matrix([[1,0],[0,-1]])).trace()", "vale": "0", "dove": "es-2406", "appare": "\\det(A)\\operatorname{tr}D=0"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]])*Matrix([[0,1],[0,0]])", "vale": "Matrix([[0,a],[0,c]])", "dove": "es-2406", "appare": "$Y_A=AN$"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[a,b],[c,d]])*Matrix([[0,1],[0,0]])).trace()", "vale": "0", "dove": "es-2406", "appare": "\\det(A)\\operatorname{tr}N=0"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([[a+t*h1,b+t*h2],[c+t*h3,d+t*h4]]).det(),t).subs(t,0)", "vale": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[h1,h2],[h3,h4]])).trace()", "dove": "es-2406", "appare": "d(\\det)_A(H)=\\operatorname{tr}\\big(\\operatorname{adj}(A)\\,H\\big)"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[a,b],[c,d]])*Matrix([[p1,p2],[p3,-p1]])).trace()", "vale": "0", "nota": "B generica a traccia nulla", "dove": "es-2406", "appare": "\\operatorname{tr}(\\operatorname{adj}(A)AB)=\\det(A)\\operatorname{tr}B=0"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([[a+t*h1,b+t*h2],[c+t*h3,d+t*h4]]).det(),t).subs(t,0)", "vale": "d*h1-c*h2-b*h3+a*h4", "dove": "es-2601", "appare": "d(\\det)_A(H)=dh_1-ch_2-bh_3+ah_4"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]]).adjugate()", "vale": "Matrix([[d,-b],[-c,a]])", "dove": "es-2601", "appare": "\\operatorname{adj}(A)=\\begin{pmatrix}d&-b\\\\-c&a\\end{pmatrix}"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[0,-b],[0,-d]])).trace()", "vale": "b*c-a*d", "dove": "es-2601", "appare": "\\operatorname{tr}\\big(\\operatorname{adj}(A)\\,X_A\\big)=bc-ad"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[-a,0],[-c,0]])).trace()", "vale": "b*c-a*d", "dove": "es-2601", "appare": "\\operatorname{tr}\\big(\\operatorname{adj}(A)\\,Y_A\\big)=bc-ad"},
+ {"tipo": "uguale", "sinistra": "Matrix([[0,-b],[0,-d]])+Matrix([[-a,0],[-c,0]])", "vale": "-Matrix([[a,b],[c,d]])", "dove": "es-2601", "appare": "X_A+Y_A=-A"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,b*c/a]]).det()", "vale": "0", "ipotesi": {"a": "nonzero"}, "dove": "es-2601", "appare": "una matrice di rango $1$ ha $d=bc/a$"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]])*Matrix([[0,0],[0,-1]])", "vale": "Matrix([[0,-b],[0,-d]])", "dove": "es-2601", "appare": "$X_A=A\\cdot\\mathrm{diag}(0,-1)$"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]])*Matrix([[-1,0],[0,0]])", "vale": "Matrix([[-a,0],[-c,0]])", "dove": "es-2601", "appare": "$Y_A=A\\cdot\\mathrm{diag}(-1,0)$"},
+ {"tipo": "uguale", "sinistra": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[0,-b],[0,-d]])).trace()", "vale": "-Matrix([[a,b],[c,d]]).det()", "dove": "es-2601", "appare": "\\operatorname{tr}(\\operatorname{adj}(A)X_A)=\\operatorname{tr}(\\operatorname{adj}(A)Y_A)=-\\det A=0"},
+ {"tipo": "uguale", "sinistra": "diff((Matrix([[a,b],[c,d]])+t*Matrix([[h1,h2],[h3,h4]])).T*Matrix([[1,0],[0,-1]])*(Matrix([[a,b],[c,d]])+t*Matrix([[h1,h2],[h3,h4]])),t).subs(t,0)", "vale": "Matrix([[h1,h2],[h3,h4]]).T*Matrix([[1,0],[0,-1]])*Matrix([[a,b],[c,d]])+Matrix([[a,b],[c,d]]).T*Matrix([[1,0],[0,-1]])*Matrix([[h1,h2],[h3,h4]])", "dove": "es-1507", "appare": "d_AF(H)=H^{T}I_{1,1}A+A^{T}I_{1,1}H."},
+ {"tipo": "uguale", "sinistra": "Matrix([[c,d],[a,b]]).T*Matrix([[1,0],[0,-1]])*Matrix([[a,b],[c,d]])", "vale": "Matrix([[0,b*c-a*d],[a*d-b*c,0]])", "dove": "es-1507", "appare": "X_A^{T}I_{1,1}A=\\begin{pmatrix}0&bc-ad\\\\ad-bc&0\\end{pmatrix}"},
+ {"tipo": "uguale", "sinistra": "Matrix([[a,b],[c,d]]).T*Matrix([[1,0],[0,-1]])*Matrix([[c,d],[a,b]])", "vale": "Matrix([[0,a*d-b*c],[b*c-a*d,0]])", "dove": "es-1507", "appare": "A^{T}I_{1,1}X_A=\\begin{pmatrix}0&ad-bc\\\\bc-ad&0\\end{pmatrix}"},
+ {"tipo": "uguale", "sinistra": "Matrix([[c,d],[a,b]]).T*Matrix([[1,0],[0,-1]])*Matrix([[a,b],[c,d]])+Matrix([[a,b],[c,d]]).T*Matrix([[1,0],[0,-1]])*Matrix([[c,d],[a,b]])", "vale": "zeros(2,2)", "dove": "es-1507", "appare": "X_A^{T}I_{1,1}A+A^{T}I_{1,1}X_A=0"},
+ {"tipo": "uguale", "sinistra": "Matrix([[0,1],[1,0]])*Matrix([[a,b],[c,d]])", "vale": "Matrix([[c,d],[a,b]])", "dove": "es-1507", "appare": "$X_A=KA$"},
+ {"tipo": "uguale", "sinistra": "Matrix([[1,0],[0,-1]])*Matrix([[0,1],[1,0]])", "vale": "Matrix([[0,1],[-1,0]])", "dove": "es-1507", "appare": "I_{1,1}K=\\begin{pmatrix}0&1\\\\-1&0\\end{pmatrix}"},
+ {"tipo": "uguale", "sinistra": "a*Matrix([[c,d],[a,b]])", "vale": "Matrix([[a*c,a*d],[a**2,a*b]])", "dove": "es-1507", "appare": "$Y_A=a\\,X_A$"},
+ {"tipo": "uguale", "sinistra": "a*Matrix([[c,d],[a,b]])", "vale": "Matrix([[a*c,a*d],[a**2,a*b]])", "dove": "es-1507", "appare": "e $Y_A=aX_A$ è tangente"},
+ {"tipo": "uguale", "sinistra": "expand(Matrix([[x1,x2],[x3,x4],[x5,x6]]).T*(Matrix([[a1,a2],[a3,a4],[a5,a6]])-Matrix([[x1,x2],[x3,x4],[x5,x6]])*Matrix([[a1,a2],[a3,a4],[a5,a6]]).T*Matrix([[x1,x2],[x3,x4],[x5,x6]]))+(Matrix([[a1,a2],[a3,a4],[a5,a6]])-Matrix([[x1,x2],[x3,x4],[x5,x6]])*Matrix([[a1,a2],[a3,a4],[a5,a6]]).T*Matrix([[x1,x2],[x3,x4],[x5,x6]])).T*Matrix([[x1,x2],[x3,x4],[x5,x6]]))", "vale": "expand(Matrix([[x1,x2],[x3,x4],[x5,x6]]).T*Matrix([[a1,a2],[a3,a4],[a5,a6]])+Matrix([[a1,a2],[a3,a4],[a5,a6]]).T*Matrix([[x1,x2],[x3,x4],[x5,x6]])-(Matrix([[x1,x2],[x3,x4],[x5,x6]]).T*Matrix([[x1,x2],[x3,x4],[x5,x6]]))*(Matrix([[a1,a2],[a3,a4],[a5,a6]]).T*Matrix([[x1,x2],[x3,x4],[x5,x6]]))-(Matrix([[x1,x2],[x3,x4],[x5,x6]]).T*Matrix([[a1,a2],[a3,a4],[a5,a6]]))*(Matrix([[x1,x2],[x3,x4],[x5,x6]]).T*Matrix([[x1,x2],[x3,x4],[x5,x6]])))", "nota": "caso n=3, k=2 con matrici generiche", "dove": "es-1802", "appare": "X^{T}\\Xi_A+\\Xi_A^{T}X=X^{T}A+A^{T}X-(X^{T}X)(A^{T}X)-(X^{T}A)(X^{T}X),"},
+ {"tipo": "uguale", "sinistra": "expand(2*(x1*a1+x2*a2+x3*a3)-2*(x1**2+x2**2+x3**2)*(a1*x1+a2*x2+a3*x3))", "vale": "expand(2*(1-x1**2-x2**2-x3**2)*(a1*x1+a2*x2+a3*x3))", "ipotesi": {"x1": "real", "x2": "real", "x3": "real", "a1": "real", "a2": "real", "a3": "real"}, "nota": "caso k=1, n=3", "dove": "es-1802", "appare": "2\\big(1-|X|^2\\big)\\,(X\\cdot A)"},
+ {"tipo": "simbolico", "dove": "es-1802", "appare": "\\Xi_A^{T}=A^{T}-X^{T}AX^{T}", "perche": "trasposta di A - X A^T X, termine per termine"},
+ {"tipo": "uguale", "sinistra": "Matrix([[0,1],[-1,0]])**2", "vale": "-eye(2)", "nota": "caso n=1", "dove": "gd-08b-2", "appare": "\\Omega_{2n}^{2}=-\\mathrm{Id}"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([[a+t*h1,b+t*h2],[c+t*h3,d+t*h4]]).det(),t).subs(t,0)", "vale": "(Matrix([[a,b],[c,d]]).adjugate()*Matrix([[h1,h2],[h3,h4]])).trace()", "dove": "es-2601", "appare": "d(\\det)_A(H)=dh_1-ch_2-bh_3+ah_4=\\operatorname{tr}\\big(\\operatorname{adj}(A)\\,H\\big)"},
+ {"tipo": "simbolico", "dove": "es-1802", "appare": "T_{V_k(\\mathbb{R}^n),X}=\\{H\\in M_{n,k}(\\mathbb{R}):\\ X^{T}H+H^{T}X=0\\}", "perche": "e' il nucleo del differenziale di F(X)=X^T X (Proposizione 4.1 delle note): definizione, il conto del differenziale e' nella riga dopo"},
+ {"tipo": "uguale", "sinistra": "m+(n-m)", "vale": "n", "dove": "f6-01", "appare": "\\dim(M\\times\\mathbb{R}^{k})=m+k=n"},
+ {"tipo": "simbolico", "dove": "f6-01", "appare": "F(M)=\\tilde F\\big(M\\times\\{0\\}\\big).", "perche": "Ftilde(p,0)=F(p): uguaglianza fra insiemi, dalla definizione"},
+ {"tipo": "simbolico", "dove": "f6-01", "appare": "(\\varphi\\times\\mathrm{id})\\big((M\\times\\{0\\})\\cap(U\\times\\mathbb{R}^{k})\\big)=\\varphi(U)\\times\\{0\\},", "perche": "immagine della fetta nella carta prodotto: uguaglianza fra insiemi"},
+ {"tipo": "simbolico", "dove": "f6-01", "appare": "\\psi\\big(F(M)\\cap V\\big)=\\bigcup_j\\ \\big(\\psi\\circ\\tilde F\\circ\\chi_j^{-1}\\big)\\big(\\chi_j(Z_j)\\big).", "perche": "uguaglianza fra insiemi: le W_j coprono la fetta"},
+ {"tipo": "simbolico", "dove": "f6-01", "appare": "$k=\\dim N-\\dim M$", "perche": "definizione di k, dal suggerimento del docente"},
+ {"tipo": "simbolico", "dove": "f6-01", "appare": "$\\tilde F(p,v)=F(p)$", "perche": "definizione della mappa ausiliaria"}
 ]
 CONTROLLO*/
 var R = String.raw;
@@ -146,6 +216,7 @@ window.ESERCIZI = {
     { id: 'gd-06', titolo: "gd-06 · Lo spazio tangente e il differenziale" },
     { id: 'gd-07', titolo: "gd-07 · Il fibrato tangente e i campi vettoriali" },
     { id: 'gd-08', titolo: "gd-08 · Valori regolari e insiemi di misura nulla" },
+    { id: 'gd-08b', titolo: "gd-08b · Le sottovarietà" },
     { id: 'gd-09', titolo: "gd-09 · Immersioni proprie, intorni tubolari e il teorema di Whitney" },
     { id: 'gd-10', titolo: "gd-10 · Il teorema di Sard, dimostrato" },
     { id: 'gd-11', titolo: "gd-11 · La fibrazione di Hopf" },
@@ -157,99 +228,6 @@ window.ESERCIZI = {
     { id: 'gd-17', titolo: "gd-17 · Trasversalità e metodo delle caratteristiche" }
   ],
   esercizi: [
-
-{ num:'f4-02', sezione:'gd-08',
-  title:R`Le cubiche $y^{2}=x^{3}-3x+\lambda$: quando sono sottovarietà, e la superficie che le contiene tutte`,
-  fonte:'Foglio 4, esercizio 2 · usa: sottovarietà, valori regolari, immersioni, carte di una sottovarietà',
-  testo:R`
-  <p>Per ogni $\lambda\in\mathbb{R}$ sia
-  $$C_\lambda=\{(x,y)\in\mathbb{R}^{2}\ :\ y^{2}=x^{3}-3x+\lambda\}.$$</p>
-  <p><b>(i)</b> Per quali valori di $\lambda$ l’insieme $C_\lambda$ è una sottovarietà chiusa di $\mathbb{R}^{2}$? Per quali è l’immagine di un’immersione $\mathbb{R}\to\mathbb{R}^{2}$ pur non essendo una sottovarietà? Si disegnino le curve $C_\lambda$ nei vari casi: quante componenti connesse hanno?</p>
-  <p><b>(ii)</b> Si lasci variare anche $\lambda$ e si consideri
-  $$S=\{(x,y,\lambda)\in\mathbb{R}^{3}\ :\ y^{2}=x^{3}-3x+\lambda\}.$$
-  Si dimostri che $S$ è una sottovarietà chiusa di $\mathbb{R}^{3}$ di dimensione $2$, diffeomorfa a $\mathbb{R}^{2}$.</p>
-  <p><b>(iii)</b> Sia $\pi:S\to\mathbb{R}$ la restrizione della proiezione $(x,y,\lambda)\mapsto\lambda$, così che le fibre di $\pi$ sono le curve $C_\lambda$. Tramite il diffeomorfismo del punto (ii), $\pi$ diventa una funzione liscia $g:\mathbb{R}^{2}\to\mathbb{R}$: quale? Se ne trovino i punti critici e i valori critici, e si ritrovi così, col teorema sugli insiemi di livello dei valori regolari, una parte della risposta a (i).</p>`,
-  serve:R`
-  <p><b>Sottovarietà</b> (è la definizione del docente: prima le equazioni, poi le carte). Sia $M$ una varietà di dimensione $n$, $S\subseteq M$ e $1\le c\le n$. $S$ è una <b>sottovarietà localmente chiusa di codimensione $c$</b> se per ogni $p\in S$ esistono un intorno aperto $U$ di $p$ in $M$ e un’applicazione liscia $f=(f_1,\dots,f_c):U\to\mathbb{R}^{c}$ tali che</p>
-  <p>(a) $S\cap U=f^{-1}(0)$; &nbsp; (b) $d_qf:T_{M,q}\to\mathbb{R}^{c}$ è suriettivo per ogni $q\in S\cap U$.</p>
-  <p>È una <b>sottovarietà chiusa</b> se la stessa condizione vale per ogni $p\in M$, non solo per $p\in S$; equivalentemente, se è localmente chiusa ed è un chiuso di $M$. Il numero $n-c$ è la dimensione di $S$. In parole: vicino a ogni suo punto, $S$ è l’insieme degli zeri comuni di $c$ funzioni le cui linearizzazioni sono linearmente indipendenti lungo $S$.</p>
-  <p><b>Valori regolari.</b> $q\in N$ è un valore regolare di $F:M\to N$ se $d_pF$ è suriettivo per ogni $p\in F^{-1}(q)$. Un punto $p$ in cui $d_pF$ non è suriettivo è un punto critico, e la sua immagine un valore critico.</p>
-  <p><b>Insiemi di livello.</b> Se $q$ è un valore regolare di $F:M\to N$, con $\dim N=k\ge1$, e $F^{-1}(q)\neq\emptyset$, allora $F^{-1}(q)$ è una sottovarietà chiusa di $M$ di codimensione $k$.</p>
-  <p><b>Immersioni.</b> $F:M\to N$ è un’immersione se $d_pF$ è iniettivo per ogni $p$. Una curva $\gamma:\mathbb{R}\to\mathbb{R}^{2}$ è un’immersione se e solo se $\gamma'(t)\neq0$ per ogni $t$.</p>
-  <p><b>Le carte di una sottovarietà.</b> Se $(V,\psi)$ è una carta di $M$ con $S\cap V=\{q\in V:\ \psi_{k+1}(q)=\dots=\psi_n(q)=0\}$ (una <i>carta a fetta</i>), allora $(\psi_1,\dots,\psi_k)$ ristretta a $S\cap V$ è una carta di $S$. Con queste carte $S$ è una varietà e l’inclusione $S\hookrightarrow M$ è liscia.</p>`,
-  indizi:[
-   {label:'Dove può andare storto', body:R`
-   <p>$C_\lambda$ è già scritto come insieme di zeri: $C_\lambda=f_\lambda^{-1}(0)$ con
-   $$f_\lambda(x,y)=y^{2}-x^{3}+3x-\lambda .$$
-   La definizione chiede un’equazione il cui differenziale sia suriettivo <b>lungo l’insieme</b>. Qui $c=1$, il bersaglio è $\mathbb{R}$, e un’applicazione lineare a valori in $\mathbb{R}$ è suriettiva se e solo se non è nulla. Quindi la domanda «è una sottovarietà?» si riduce a una sola cosa da guardare: <b>in quali punti di $C_\lambda$ il differenziale di $f_\lambda$ si annulla?</b> Dove non si annulla mai, il teorema sugli insiemi di livello chiude il discorso.</p>
-   <p>Prova a calcolare $df_\lambda$ e a chiederti quali dei suoi zeri stanno su $C_\lambda$.</p>`},
-   {label:'I due valori sospetti', body:R`
-   <p>Nella carta identica la matrice di $d_{(x,y)}f_\lambda$ è la riga delle derivate parziali,
-   $$d_{(x,y)}f_\lambda=\big(3-3x^{2}\ \ \ 2y\big),$$
-   che si annulla solo in $(1,0)$ e in $(-1,0)$, qualunque sia $\lambda$. Resta da chiedersi quando quei due punti stanno sulla curva:
-   $$f_\lambda(1,0)=2-\lambda,\qquad f_\lambda(-1,0)=-2-\lambda .$$
-   Quindi $(1,0)\in C_\lambda$ solo per $\lambda=2$, e $(-1,0)\in C_\lambda$ solo per $\lambda=-2$.</p>
-   <p>Per $\lambda\neq\pm2$ il valore $0$ è regolare per $f_\lambda$, e $C_\lambda\neq\emptyset$ (per $x$ grande $x^{3}-3x+\lambda>0$, e c’è un $y$): <b>$C_\lambda$ è una sottovarietà chiusa di codimensione $1$</b>.</p>
-   <p>Per $\lambda=\pm2$ attenzione: $f_\lambda$ è un’equazione cattiva nel punto sospetto, ma <b>un’equazione cattiva non dimostra niente</b>. L’asse $y$ è $\{x^{2}=0\}$, con differenziale nullo dappertutto, ed è una sottovarietà: basta usare $x$ invece di $x^{2}$. Bisogna guardare l’insieme da vicino.</p>`},
-   {label:'Guardare vicino al punto sospetto: fattorizzare', body:R`
-   <p>Per $\lambda=\pm2$ il polinomio ha una radice doppia, ed è proprio l’ascissa del punto sospetto:
-   $$x^{3}-3x+2=(x-1)^{2}(x+2),\qquad x^{3}-3x-2=(x+1)^{2}(x-2).$$</p>
-   <p><b>$\lambda=2$.</b> $y^{2}=(x-1)^{2}(x+2)$. Vicino a $x=1$ il fattore $x+2$ vale circa $3>0$, quindi $y=\pm(x-1)\sqrt{x+2}$: <b>due rami lisci che si attraversano</b> in $(1,0)$, con pendenze $\pm\sqrt3$. Una croce.</p>
-   <p><b>$\lambda=-2$.</b> $y^{2}=(x+1)^{2}(x-2)$. Vicino a $x=-1$ il fattore $x-2$ vale circa $-3<0$: il secondo membro è $\le0$ e si annulla solo per $x=-1$. Quindi vicino a $(-1,0)$ la curva è <b>il solo punto $(-1,0)$</b>, isolato, e il resto di $C_{-2}$ vive in $x\ge2$.</p>`},
-   {label:'Perché la croce e il punto isolato non sono sottovarietà', body:R`
-   <p>La definizione fissa <b>una sola</b> codimensione $c$ per tutti i punti. Una sottovarietà di $\mathbb{R}^{2}$ ha quindi codimensione $1$ (vicino a ogni punto una carta a fetta la raddrizza su un intervallo) oppure codimensione $2$ (allora è fatta di punti isolati).</p>
-   <p><b>La croce, $\lambda=2$.</b> $(1,0)$ non è isolato, quindi dovrebbe essere $c=1$, e vicino a $(1,0)$ l’insieme dovrebbe essere omeomorfo a un intervallo. Ma togliendo $(1,0)$ da un piccolo intorno connesso della croce restano <b>quattro</b> pezzi, mentre togliendo un punto da un intervallo ne restano <b>due</b>. Lì non è nemmeno una varietà topologica di dimensione $1$.</p>
-   <p><b>Il punto isolato, $\lambda=-2$.</b> In $(-1,0)$ l’insieme è isolato, e con $c=1$ è impossibile: la fetta di una carta a fetta è un intervallo aperto, quindi infiniti punti. Con $c=2$ è impossibile nei punti del ramo $x\ge2$, che non sono isolati. Nessuna codimensione va bene per tutti i punti.</p>`},
-   {label:'L’immersione che passa due volte per il nodo', body:R`
-   <p>Per $\lambda=2$ si parametrizza la croce con <b>le rette per il punto doppio</b>: si pone $y=t(x-1)$. Sostituendo, $t^{2}(x-1)^{2}=(x-1)^{2}(x+2)$, cioè, fuori dal nodo, $x=t^{2}-2$. Quindi
-   $$\gamma(t)=\big(t^{2}-2,\ t^{3}-3t\big).$$
-   Si verifica che $\gamma(t)$ soddisfa $y^{2}=x^{3}-3x+2$ per ogni $t$, e l’immagine è tutta $C_2$: $x=t^{2}-2$ prende tutti i valori $\ge-2$, ed è esattamente lì che vive $C_2$.</p>
-   <p>È un’immersione: $\gamma'(t)=(2t,\ 3t^{2}-3)$, e le due componenti non si annullano insieme (la prima solo in $t=0$, dove la seconda vale $-3$). Non è iniettiva: $\gamma(\sqrt3)=\gamma(-\sqrt3)=(1,0)$, e le due velocità in quel punto, $(2\sqrt3,6)$ e $(-2\sqrt3,6)$, sono le direzioni dei due rami, di pendenza $\pm\sqrt3$. <b>È la situazione dell’otto</b>: un’immersione la cui immagine non è una sottovarietà perché ripassa da un punto con un’altra velocità.</p>
-   <p>Per $\lambda=-2$ nessuna immersione $\mathbb{R}\to\mathbb{R}^{2}$ ha immagine $C_{-2}$: l’immagine di $\mathbb{R}$, che è connesso, è connessa, e $C_{-2}$ non lo è.</p>`},
-   {label:'Le componenti connesse, e il disegno', body:R`
-   <p>$C_\lambda$ sta sopra gli $x$ con $x^{3}-3x+\lambda\ge0$, e sopra ciascuno di essi ha i due punti $y=\pm\sqrt{x^{3}-3x+\lambda}$ (uno solo dove il polinomio si annulla). Le componenti dipendono quindi da quante radici reali ha la cubica, cioè dal segno del suo discriminante
-   $$\Delta=108-27\lambda^{2}.$$</p>
-   <ul>
-    <li>$|\lambda|<2$: tre radici reali $r_1\lt r_2\lt r_3$, il polinomio è $\ge0$ su $[r_1,r_2]\cup[r_3,+\infty)$: un <b>ovale</b> e un <b>ramo illimitato</b>, due componenti.</li>
-    <li>$|\lambda|>2$: una sola radice, un solo ramo illimitato, una componente.</li>
-    <li>$\lambda=2$: l’ovale e il ramo si toccano nel nodo, una componente.</li>
-    <li>$\lambda=-2$: l’ovale si è ristretto a un punto, due componenti (il punto e il ramo).</li>
-   </ul>
-   <div data-figura="livelli"></div>`},
-   {label:'(ii) $S$ è un grafico', body:R`
-   <p>Si risolve rispetto alla variabile che compare linearmente: $(x,y,\lambda)\in S$ se e solo se
-   $$\lambda=y^{2}-x^{3}+3x=:g(x,y).$$
-   $S$ è il grafico di $g$, cioè l’insieme degli zeri di $h(x,y,\lambda)=\lambda-g(x,y)$, e
-   $$d h=\big(3x^{2}-3\ \ \ -2y\ \ \ 1\big)\neq0\quad\text{in ogni punto},$$
-   perché l’ultima componente è $1$. Una sola equazione definisce $S$ su tutto $\mathbb{R}^{3}$ con differenziale suriettivo ovunque: $S$ è una <b>sottovarietà chiusa di codimensione $1$</b>, cioè di dimensione $2$.</p>
-   <p>Per il diffeomorfismo con $\mathbb{R}^{2}$ si usano le carte di una sottovarietà. La mappa $\psi(x,y,\lambda)=\big(x,y,h(x,y,\lambda)\big)$ è un diffeomorfismo di $\mathbb{R}^{3}$ in sé (l’inversa è $(x,y,z)\mapsto(x,y,z+g(x,y))$), e $S=\{\psi_3=0\}$: è una carta a fetta <b>globale</b>. Allora $(\psi_1,\psi_2)$, cioè la proiezione $(x,y,\lambda)\mapsto(x,y)$, è una carta di $S$ definita su tutta $S$ e con immagine tutto $\mathbb{R}^{2}$. Quindi $S$ è diffeomorfa a $\mathbb{R}^{2}$, e il diffeomorfismo inverso è
-   $$\Phi:\mathbb{R}^{2}\to S,\qquad \Phi(x,y)=\big(x,y,g(x,y)\big).$$</p>`},
-   {label:'(iii) La proiezione diventa $g$', body:R`
-   <p>$\pi\circ\Phi(x,y)=g(x,y)=y^{2}-x^{3}+3x$: nella carta globale di $S$, l’altezza $\lambda$ è proprio $g$. Le fibre $\pi^{-1}(\lambda)$, lette in $\mathbb{R}^{2}$, sono gli insiemi di livello $g^{-1}(\lambda)=C_\lambda$.</p>
-   <p>Punti critici: $dg=\big(3-3x^{2}\ \ \ 2y\big)$ si annulla in $(1,0)$ e $(-1,0)$; valori critici $g(1,0)=2$ e $g(-1,0)=-2$. Per ogni altro $\lambda$ il teorema sugli insiemi di livello dice che $C_\lambda=g^{-1}(\lambda)$ è una sottovarietà chiusa di $\mathbb{R}^{2}$: è la prima metà di (i).</p>
-   <p><b>Che cosa il teorema non dice.</b> Va in una direzione sola: un valore regolare dà una sottovarietà, ma un valore critico non dà per forza una non-sottovarietà. Che $C_{\pm2}$ non siano sottovarietà l’hanno mostrato gli indizi 3 e 4 guardando l’insieme, non l’equazione. La figura dell’indizio 6 è $S$ vista dall’alto: le curve singolari stanno esattamente sopra i due valori critici.</p>`}
-  ],
-  costruzione:R`
-  <p><b>(i)</b> $C_\lambda=f_\lambda^{-1}(0)$ con $f_\lambda=y^{2}-x^{3}+3x-\lambda$; il differenziale è nullo solo in $(\pm1,0)$, e $(1,0)\in C_\lambda$ se e solo se $\lambda=2$, $(-1,0)\in C_\lambda$ se e solo se $\lambda=-2$.</p>
-  <ul>
-   <li>$\lambda\neq\pm2$: $0$ è un valore regolare di $f_\lambda$ e $C_\lambda\neq\emptyset$, quindi $C_\lambda$ è una sottovarietà chiusa di $\mathbb{R}^{2}$ di dimensione $1$.</li>
-   <li>$\lambda=2$: $C_2=\{y^{2}=(x-1)^{2}(x+2)\}$ ha in $(1,0)$ un nodo, due rami che si attraversano. Lì non è una varietà topologica di dimensione $1$, e non può avere codimensione $2$ perché il punto non è isolato: non è una sottovarietà. È però l’immagine dell’immersione $t\mapsto(t^{2}-2,\ t^{3}-3t)$, che passa due volte per il nodo, a $t=\pm\sqrt3$.</li>
-   <li>$\lambda=-2$: $C_{-2}=\{(-1,0)\}\cup\{y^{2}=(x+1)^{2}(x-2),\ x\ge2\}$. Il punto isolato impone codimensione $2$, il ramo codimensione $1$: non è una sottovarietà. Essendo sconnesso, non è l’immagine di un’immersione di $\mathbb{R}$.</li>
-   <li>Componenti connesse: due per $|\lambda|<2$ (ovale e ramo) e per $\lambda=-2$ (punto e ramo); una per $|\lambda|>2$ e per $\lambda=2$.</li>
-  </ul>
-  <p><b>(ii)</b> $S=\{h=0\}$ con $h=\lambda-g(x,y)$ e $g=y^{2}-x^{3}+3x$. Siccome $\partial h/\partial\lambda=1$, $dh$ non si annulla mai: $S$ è una sottovarietà chiusa di codimensione $1$ di $\mathbb{R}^{3}$. La carta a fetta globale $\psi=(x,y,h)$ dà la carta globale $(x,y)$ di $S$, quindi $\Phi(x,y)=(x,y,g(x,y))$ è un diffeomorfismo $\mathbb{R}^{2}\to S$.</p>
-  <p><b>(iii)</b> $\pi\circ\Phi=g$; i punti critici sono $(\pm1,0)$ e i valori critici $\pm2$. Per $\lambda\neq\pm2$ il teorema sugli insiemi di livello dà che $C_\lambda=g^{-1}(\lambda)$ è una sottovarietà chiusa: è la parte di (i) che il teorema ritrova. Sui valori critici il teorema tace, e la risposta viene dall’analisi diretta dell’insieme.</p>`,
-  figure:{
-   livelli:{
-    plots:[{kind:'contour', f:'y*y-x*x*x+3*x', xr:[-3,3.4], yr:[-3.6,3.6], height:400,
-            levels:[-3,-1,0,1,3], col:'#5eead4', label:'livelli regolari: λ = −3, −1, 0, 1, 3',
-            overlays:[{f:'y*y-x*x*x+3*x', levels:[-2,2], col:'#ff6b6b', label:'livelli critici: λ = ±2', width:2.6}],
-            marks:[{x:1, y:0, col:'#ff6b6b'}, {x:-1, y:0, col:'#ff6b6b'}],
-            title:'Le curve Cλ sono i livelli di g(x,y) = y² − x³ + 3x'}],
-    leggi:R`Ogni curva è un $C_\lambda$, cioè un livello di $g(x,y)=y^{2}-x^{3}+3x$. In chiaro i livelli regolari: per $-2<\lambda<2$ un ovale attorno a $(-1,0)$ e un ramo, per $|\lambda|>2$ un ramo solo. In rosso i due livelli critici: a $\lambda=2$ l’ovale tocca il ramo, e lo tocca nel nodo $(1,0)$; a $\lambda=-2$ l’ovale si è ristretto al punto $(-1,0)$. I due punti rossi sono il nodo $(1,0)$ e il punto isolato $(-1,0)$: il secondo va segnato a mano, perché un livello fatto di un solo punto non si vede come curva. È la superficie $S$ vista dall’alto, affettata dai piani $\lambda=$ costante.`
-   }
-  }
-},
 
 { num:'gd-01-1', sezione:'gd-01',
   title:R`Il grafico di |x| è una varietà?`,
@@ -379,7 +357,7 @@ window.ESERCIZI = {
 { num:'gd-03-1', sezione:'gd-03',
   title:R`Il toro come insieme di livello`,
   fonte:R`il caso in cui la funzione giusta non è ovvia · dal movimento gd-03`,
-  testo:R`Mostra che il toro di rivoluzione in $\mathbb{R}^{3}$, ottenuto ruotando attorno all'asse $z$ una circonferenza di raggio $r$ centrata a distanza $R>r$ dall'asse, è una sottovarietà liscia di dimensione $2$. Trova la funzione $F$ di cui è insieme di livello e verifica il rango.`,
+  testo:R`Mostra che il toro di rivoluzione in $\mathbb{R}^{3}$, ottenuto ruotando attorno all'asse $z$ una circonferenza di raggio $r$ centrata a distanza $R>r$ dall'asse, è una varietà liscia di dimensione $2$. Trova la funzione $F$ di cui è insieme di livello e verifica il rango.`,
   indizi:[
    {label:R`La funzione`, body:R`
     <p>Un punto sta sul toro quando la sua distanza dalla circonferenza centrale vale $r$. La distanza dall'asse $z$ è $\sqrt{x^{2}+y^{2}}$, quindi la condizione è</p>
@@ -424,13 +402,13 @@ window.ESERCIZI = {
   <ol>
   <li>Qual è la dimensione di $G(k,n)$, e perché la formula è simmetrica scambiando $k$ con $n-k$?</li>
   <li>$O(n)$ è <span class="str" data-str="compattezza">compatto</span>, $GL(n)$ no: come si vede, e che cosa c'entra con il criterio del rango?</li>
-  <li>Perché una sottovarietà di $\mathbb{R}^{n}$ è automaticamente di Hausdorff e a base numerabile?</li>
+  <li>Perché un insieme di livello regolare di $\mathbb{R}^{N}$ è automaticamente di Hausdorff e a base numerabile?</li>
   <li>Le carte della grassmanniana sono <span class="str" data-str="omeomorfismo">omeomorfismi</span> su aperti euclidei: che cosa rappresentano concretamente quelle coordinate?</li>
   </ol>`,
   indizi:[
    {label:R`domanda 1`, body:R`$\dim G(k,n)=k(n-k)$. La simmetria non è casuale: a ogni sottospazio di dimensione $k$ corrisponde il suo <b>ortogonale</b>, di dimensione $n-k$, e la corrispondenza è biunivoca e liscia. <b>$G(k,n)$ e $G(n-k,n)$ sono diffeomorfe</b>, e la formula lo registra. Per $G(1,n)\cong\mathbb{RP}^{n-1}$ si ritrova $\dim=n-1$, come dev'essere.`},
    {label:R`domanda 2`, body:R`$O(n)$ è <b>chiuso</b> (è controimmagine di un punto, e $F$ è continua) e <b>limitato</b> (le colonne sono versori, quindi ogni entrata è al più $1$ in modulo): per Heine-Borel è compatto. $GL(n)$ è aperto e non limitato, quindi non lo è. <b>Il criterio del rango non dice niente sulla compattezza</b> — dà la struttura liscia e la dimensione, e le proprietà topologiche globali vanno guardate a parte. È una divisione del lavoro che conviene tenere chiara.`},
-   {label:R`domanda 3`, body:R`Perché entrambe le proprietà si <b>ereditano ai sottospazi</b>: un sottoinsieme di uno spazio di Hausdorff è di Hausdorff con la topologia indotta, e un sottospazio di uno spazio a base numerabile ha base numerabile. <b>È il vantaggio pratico delle sottovarietà</b>: due terzi della definizione di varietà topologica sono gratis, e resta da verificare solo il locale euclideo. Per le varietà astratte come la grassmanniana, invece, vanno dimostrate tutte e tre.`},
+   {label:R`domanda 3`, body:R`Perché entrambe le proprietà si <b>ereditano ai sottospazi</b>: un sottoinsieme di uno spazio di Hausdorff è di Hausdorff con la topologia indotta, e un sottospazio di uno spazio a base numerabile ha base numerabile. <b>È il vantaggio pratico degli oggetti che vivono dentro $\mathbb{R}^{N}$</b>: due terzi della definizione di varietà topologica sono gratis, e resta da verificare solo il locale euclideo. Per le varietà astratte come la grassmanniana, invece, vanno dimostrate tutte e tre.`},
    {label:R`domanda 4`, body:R`Rappresentano il sottospazio come <b>grafico di un'applicazione lineare</b>. Fissata una decomposizione $\mathbb{R}^{n}=V_0\oplus W_0$ con $\dim V_0=k$, i sottospazi «vicini» a $V_0$ — quelli che intersecano $W_0$ solo nell'origine — sono tutti e soli i grafici di applicazioni lineari $L:V_0\to W_0$. In simboli, la carta è
    $\mathcal{U}_{V_0}=\{V\in G(k,n)\ :\ V\cap W_0=\{0\}\},\qquad \forall V\in\mathcal{U}_{V_0}\ \ \exists!\,L\in\mathrm{Hom}(V_0,W_0)\ :\ V=\Gamma_L:=\{v+Lv\ :\ v\in V_0\},$
    e l&rsquo;unicità di $L$ — il $\exists!$ — è ciò che rende la carta una biiezione $\mathcal{U}_{V_0}\to\mathrm{Hom}(V_0,W_0)\cong\mathbb{R}^{k(n-k)}$ e non una semplice surgezione. Le coordinate della carta sono <b>le entrate della matrice di $L$</b>, che sono $k(n-k)$: da lì viene la dimensione. <b>È la stessa idea del criterio del rango</b> — localmente, tutto è un grafico — applicata a uno spazio i cui punti sono sottospazi invece che punti.`}
@@ -525,50 +503,6 @@ window.ESERCIZI = {
   ],
 },
 
-{ num:'gd-06-1', sezione:'gd-06',
-  title:R`Lo spazio tangente alla sfera, per due strade`,
-  fonte:R`il confronto fra il metodo astratto e quello con l’ambiente · dal movimento gd-06`,
-  testo:R`Calcola $T_{S^2,p}$ per $p\in S^{2}\subset\mathbb{R}^{3}$ in due modi: (a) come sottospazio di $\mathbb{R}^{3}$, usando che $S^{2}$ è un insieme di livello; (b) usando la carta stereografica. Verifica che danno lo stesso.`,
-  indizi:[
-   {label:R`Con l’ambiente`, body:R`
-    <p>$S^{2}=F^{-1}(1)$ con $F(x)=|x|^{2}$. Una curva $\gamma$ sulla sfera soddisfa $|\gamma(t)|^{2}=1$; derivando in $t=0$:</p>
-    $2\,\langle\gamma(0),\dot\gamma(0)\rangle=0\quad\Longrightarrow\quad \dot\gamma(0)\perp p.$
-    <p>Quindi $T_{S^2,p}=\{v\in\mathbb{R}^{3}:\langle v,p\rangle=0\}=p^{\perp}$, <b>il piano ortogonale al raggio</b>, di dimensione $2$. Vale la pena notare che l'inclusione «$\subseteq$» è quella appena dimostrata, mentre «$\supseteq$» richiede di esibire, per ogni $v\perp p$, una curva sulla sfera con quella velocità — e basta il cerchio massimo $\gamma(t)=p\cos(|v|t)+\frac{v}{|v|}\sin(|v|t)$, che sta sulla sfera e ha $\dot\gamma(0)=v$. <b>Le due inclusioni si dimostrano con tecniche diverse</b>: una derivando il vincolo, l'altra costruendo curve, ed è tipico dei conti sugli spazi tangenti. <b>La regola generale che ne esce</b>: per un insieme di livello di $F$, lo spazio tangente è il <i>nucleo del differenziale</i> $\ker d_pF$ — qui il nucleo di $v\mapsto2\langle p,v\rangle$.</p>`},
-   {label:R`Con la carta`, body:R`
-    <p>Nella carta stereografica $\varphi_N$ i vettori tangenti sono generati da $\partial/\partial u^{1}$ e $\partial/\partial u^{2}$: due vettori, quindi dimensione $2$. <b>Il conto è più rapido ma dà meno informazione</b>: dice la dimensione e una base, non dice «quale piano di $\mathbb{R}^{3}$» — perché in quel linguaggio $\mathbb{R}^{3}$ non esiste.</p>
-    <p>Per confrontare si deve calcolare $d_p\iota$, il differenziale dell'inclusione $\iota:S^{2}\hookrightarrow\mathbb{R}^{3}$, e applicarlo ai due vettori della base: si ottengono due vettori di $\mathbb{R}^{3}$ ortogonali a $p$, che generano $p^{\perp}$. <b>Le due risposte coincidono, come devono</b>, e la morale è pratica: <b>quando c'è un ambiente conviene usarlo</b>, perché dà una descrizione concreta; quando non c'è, le carte bastano comunque.</p>`},
-   {label:R`La figura: Il piano tangente alla sfera, e il cerchio massimo che lo riempie`, body:R`<div data-figura="f1"></div>`},
-   {label:R`La figura: Il piano tangente come approssimazione, e come spazio a se`, body:R`<div data-figura="f2"></div>`}
-  ],
-  figure:{
-   f1:{intro:R`Il ridisegno delle Fig. 3.2 e 5.12 di Lee: la sfera, il punto $p=(\tfrac23,\tfrac13,\tfrac23)$ — che sta sulla sfera perché $\tfrac49+\tfrac19+\tfrac49=1$ —, il piano $p^{\perp}$ appoggiato in $p$, la normale e il cerchio massimo nella direzione di $v=(1,0,-1)$. Trascina per ruotare.`, leggi:R`<p>Il piano blu è $p^{\perp}=\{v\in\mathbb{R}^{3}:\langle v,p\rangle=0\}$ e la freccia bianca è la normale, che per la sfera è il punto stesso letto come vettore. È la Fig. 3.2 di Lee, dove il tangente «geometrico» a $S^{n-1}$ in un punto è proposto come lo spazio dei vettori ortogonali al raggio — e subito scartato come definizione, perché non dice nulla su come definire i vettori tangenti dove non c&rsquo;è uno spazio ambiente. Ed è la Fig. 5.12, dove lo stesso piano torna come <b>sottospazio</b> del tangente all&rsquo;ambiente: l&rsquo;inclusione $\iota:S^{2}\hookrightarrow\mathbb{R}^{3}$ è un&rsquo;immersione, $d_p\iota$ è iniettivo, e si identifica $T_{S^2,p}$ con la sua immagine.</p>
-   <p>Il vettore $v=(1,0,-1)$ sta nel piano, perché $\langle p,v\rangle=\tfrac23-\tfrac23=0$. Il cerchio arancione — disegnato un soffio sopra la superficie, perché non ne venga coperto — è $\gamma(t)=p\cos t+u\sin t$ con $u=v/|v|$: siccome $p$ e $u$ sono unitari e ortogonali, $|\gamma(t)|^{2}=\cos^{2}t+\sin^{2}t=1$, quindi la curva sta sulla sfera, e $\gamma'(0)=u$ — il tratto rosso. È la curva del primo passo dell&rsquo;esercizio, e la caratterizzazione che c&rsquo;è dietro è la Proposizione 5.35 di Lee: <b>un vettore dell&rsquo;ambiente è tangente alla sottovarietà se e solo se è la velocità di una curva che resta nella sottovarietà</b>.</p>
-   <p>Per l&rsquo;inclusione «$\supseteq$» Lee però non costruisce curve: conta le dimensioni (Proposizione 5.38). Siccome $F\circ\iota$ è costante, $d_pF\circ d_p\iota=0$, quindi il tangente sta nel nucleo di $d_pF$; il nucleo di $v\mapsto2\langle p,v\rangle$ ha dimensione $3-1=2$, come il tangente; e un sottospazio con la dimensione dello spazio che lo contiene è tutto lo spazio. <b>Il conto delle dimensioni sostituisce la costruzione</b>, ed è il motivo per cui il criterio del <span class="str" data-str="valore-regolare">valore regolare</span> regala gli spazi tangenti senza fatica. Generale: il tangente a un insieme di livello regolare è il nucleo del differenziale del vincolo. Accidentale: la sfera, dove quel nucleo si scrive come complemento ortogonale perché il vincolo è un quadrato della norma.</p>`, plots:[{"kind":"param3d","x":"sin(u)*cos(v)","y":"sin(u)*sin(v)","z":"cos(u)","ur":[0,3.14159],"vr":[0,6.28319],"nu":22,"nv":30,"height":360,"pitch":-0.55,"yaw":2.1,"normal":{"u0":0.8411,"v0":0.4636,"len":0.45},"curves3d":[{"x":"0.4074+(0.7778)*t","y":"-0.1852+(0)*t","z":"1.1852+(-0.7778)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"1.1852+(-0.2593)*t","y":"-0.1852+(1.0371)*t","z":"0.4074+(-0.2593)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"0.9259+(-0.7778)*t","y":"0.8519+(0)*t","z":"0.1481+(0.7778)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"0.1481+(0.2593)*t","y":"0.8519+(-1.0371)*t","z":"0.9259+(0.2593)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"0.7963+(-0.2593)*t","y":"-0.1852+(1.0371)*t","z":"0.7963+(-0.2593)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1},{"x":"0.2778+(0.7778)*t","y":"0.3333+(0)*t","z":"1.0556+(-0.7778)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1},{"x":"1.02*(0.6667*cos(t)+0.7071*sin(t))","y":"1.02*(0.3333*cos(t))","z":"1.02*(0.6667*cos(t)-0.7071*sin(t))","tr":[0,6.28319],"n":160,"col":"#d8a13a","width":3},{"x":"0.6667+(0.3536)*t","y":"0.3333+(0)*t","z":"0.6667+(-0.3536)*t","tr":[0,1],"n":24,"col":"#ff6b6b","width":5}],"title":"p, il piano tangente (blu), la normale (bianca), il cerchio massimo (arancione) e la sua velocità (rossa)"}]},
-   f2:{intro:R`La superficie $z=x^{2}-y^{2}$ con il piano tangente nel punto $(0{,}7,\,0{,}5)$. Trascina per ruotare: il piano tocca la superficie in un punto solo e la attraversa altrove, perché la sella ha curvature di segno opposto.`, leggi:R`<p><b>Il piano tangente approssima la superficie al primo ordine</b>: vicino al punto di contatto la differenza fra i due va a zero più rapidamente della distanza. È la definizione di differenziabilità, vista in tre dimensioni — ed è la stessa nozione di contatto del primo ordine che definisce i vettori tangenti, dove due curve sono equivalenti quando, viste in una carta, la loro differenza è $o(t)$.</p>
-   <p>Ma la figura mostra anche il limite dell'immagine, ed è la ragione per cui il corso non la usa come definizione. <b>Questo piano è disegnato dentro $\mathbb{R}^{3}$</b>, e la sua posizione — inclinata così, appoggiata lì — è informazione sull'immersione, non sulla superficie. Una superficie astratta ha lo stesso spazio tangente senza avere nessun piano dove metterlo.</p>
-   <p>Nota infine che il piano <b>attraversa</b> la superficie invece di restarle da una parte: succede perché la sella curva verso l'alto in una direzione e verso il basso nell'altra. In un punto di massimo il piano resterebbe tutto sopra, in uno di minimo tutto sotto. <b>Quella distinzione è il segno della forma quadratica seconda</b>, e appartiene alla geometria con metrica — cioè al capitolo che questo corso non apre. <b>Il tangente vede solo il primo ordine, e del primo ordine non sa dire se si sta salendo su una collina o attraversando una sella.</b></p>`, plots:[{"kind":"surface3d","f":"x*x-y*y","xr":[-1.6,1.6],"yr":[-1.6,1.6],"n":40,"height":350,"tangent":{"x0":0.7,"y0":0.5,"span":0.7},"title":"la superficie e il suo piano tangente: contatto del primo ordine"}]}
-  },
-},
-
-{ num:'gd-06-2', sezione:'gd-06',
-  title:R`Il differenziale del determinante, e l’algebra di Lie di SL(n)`,
-  fonte:R`il conto che lega lo spazio tangente ai gruppi di matrici · dal movimento gd-06`,
-  testo:R`Calcola $d_I(\det)$, il differenziale del determinante nell'identità, e usalo per determinare lo spazio tangente a $SL(n,\mathbb{R})$ nell'identità.`,
-  indizi:[
-   {label:R`Il differenziale`, body:R`
-    <p>Si usa la definizione con le curve, ed è il caso in cui si vede che conviene. Prendendo $\gamma(t)=I+tH$, che per $t$ piccolo sta in $GL(n)$:</p>
-    $\det(I+tH)=1+t\,\mathrm{tr}(H)+O(t^{2}),$
-    <p>perché nello sviluppo del determinante il termine lineare in $t$ raccoglie esattamente la somma dei minori diagonali, cioè la traccia. Derivando in $t=0$:</p>
-    $d_I(\det)(H)=\mathrm{tr}(H).$
-    <p><b>È uno dei conti più usati di tutta la matematica applicata</b>, e conviene ricordarlo nella forma generale $d_A(\det)(H)=\det(A)\,\mathrm{tr}(A^{-1}H)$, che per $A=I$ si riduce a questa. Si incontra ovunque compaia un cambio di variabili: la derivata del determinante jacobiano che governa come cambiano i volumi, l'equazione di Liouville in meccanica statistica, la formula per la variazione del determinante della metrica in relatività.</p>`},
-   {label:R`Lo spazio tangente`, body:R`
-    <p>$SL(n)=\det^{-1}(1)$, e lo spazio tangente è il nucleo del differenziale:</p>
-    $T_{SL(n),I}=\{H:\mathrm{tr}(H)=0\},$
-    <p>le matrici a <b>traccia nulla</b>. La dimensione è $n^{2}-1$, in accordo con il conto del rango già fatto. <b>Questo spazio si chiama $\mathfrak{sl}(n)$</b> ed è l'algebra di Lie del gruppo: tutta l'informazione infinitesima del gruppo è lì dentro.</p>
-    <p><b>Lo stesso metodo dà $\mathfrak{o}(n)$</b>: derivando $A^{T}A=I$ lungo una curva $\gamma(t)$ con $\gamma(0)=I$ e $\dot\gamma(0)=H$ si ottiene $\dot\gamma^{T}\gamma+\gamma^{T}\dot\gamma=0$, che in $t=0$ dà $H^{T}+H=0$: le matrici <b>antisimmetriche</b>, di dimensione $\frac{n(n-1)}{2}$. Per $n=3$ sono tre parametri, e infatti una matrice antisimmetrica $3\times3$ si identifica con un vettore — il vettore velocità angolare, che è esattamente il modo in cui le rotazioni infinitesime compaiono in meccanica. <b>Vincolo simmetrico, tangente antisimmetrico</b>: è la regola che conviene tenere a mente, e che si ritrova ogni volta che un gruppo è definito da una forma bilineare da preservare.</p>`}
-  ],
-},
-
 { num:'gd-06-3', sezione:'gd-06',
   title:R`La proiezione del toro sull’asse verticale`,
   fonte:R`il caso in cui il rango cade, e si vede dove · dal movimento gd-06`,
@@ -586,7 +520,7 @@ window.ESERCIZI = {
      <li>fra seconda sella e massimo: <b>una circonferenza</b>;</li>
      <li>sopra il massimo: vuota di nuovo.</li>
     </ul>
-    <p><b>Questa è la teoria di Morse in miniatura</b>, e il conto dice qualcosa di preciso: i punti critici di una funzione su una varietà compatta «sanno» la sua forma. Per il toro sono quattro e sono di tre tipi (min, due selle, max); per la sfera sarebbero due. L'ipotesi che rende il conto possibile e' la <span class="str" data-str="compattezza">compattezza</span>: su una varieta' non compatta una funzione puo' non avere ne' massimo ne' minimo, e l'argomento cade. <b>La differenza fra due e quattro è la differenza fra sfera e toro</b>, e si legge da una qualunque funzione altezza — il che è sorprendente, perché la funzione dipende da come il toro è messo nello spazio e il risultato no.</p>`},
+    <p><b>Questa è la teoria di Morse in miniatura</b>, e il conto dice qualcosa di preciso: i punti critici di una funzione su una varietà compatta «sanno» la sua forma. Per il toro sono quattro e sono di tre tipi (min, due selle, max); per la sfera sarebbero due. L'ipotesi che rende il conto possibile è la <span class="str" data-str="compattezza">compattezza</span>: su una varietà non compatta una funzione può non avere né massimo né minimo, e l'argomento cade. <b>La differenza fra due e quattro è la differenza fra sfera e toro</b>, e si legge da una qualunque funzione altezza — il che è sorprendente, perché la funzione dipende da come il toro è messo nello spazio e il risultato no.</p>`},
    {label:R`La figura: La funzione altezza sul toro: dove il rango cade, e come cambiano le fibre`, body:R`<div data-figura="f3"></div>`}
   ],
   figure:{
@@ -674,9 +608,286 @@ window.ESERCIZI = {
   ],
 },
 
-{ num:'gd-08-1', sezione:'gd-08',
+{ num:'gd-08-2', sezione:'gd-08',
+  title:R`Quando il valore è critico: la fibra che cambia forma`,
+  fonte:R`il caso in cui il teorema tace, e si guarda cosa succede davvero · dal movimento gd-08`,
+  testo:R`Sia $F:\mathbb{R}^{3}\to\mathbb{R}$, $F(x,y,z)=x^{2}+y^{2}-z^{2}$. Trova i valori critici e descrivi $F^{-1}(c)$ per $c>0$, $c=0$, $c<0$.`,
+  indizi:[
+   {label:R`I valori critici`, body:R`
+    <p>$\nabla F=(2x,2y,-2z)$ si annulla solo nell'origine, dove $F=0$. <b>Quindi l'unico valore critico è $c=0$</b>, e tutti gli altri sono regolari — perciò le loro fibre sono superfici lisce di dimensione $3-1=2$.</p>`},
+   {label:R`Le tre fibre, e la transizione`, body:R`
+    <p>Conviene ragionare per sezioni: intersecando con un piano $z=k$ si ottiene la circonferenza $x^{2}+y^{2}=c+k^{2}$, che è non vuota quando $c+k^{2}\ge0$. Per $c>0$ questo accade per ogni $k$; per $c<0$ solo per $|k|\ge\sqrt{-c}$, e da lì la separazione in due pezzi.</p>
+   <p><b>$c>0$</b>: iperboloide a <i>una falda</i>, connesso, che si avvicina al cono all'infinito. <b>$c<0$</b>: iperboloide a <i>due falde</i>, con due componenti connesse. <b>$c=0$</b>: il cono, che non è una varietà nel vertice.</p>
+    <p><b>Il cono è il momento della transizione</b>: attraversando $c=0$ la superficie passa da una a due componenti, e non può farlo restando liscia — deve pizzicarsi. <b>Il valore critico è esattamente dove la topologia della fibra cambia</b>, e questa è l'osservazione centrale della teoria di Morse. <b>Attenzione a non leggere nel teorema più di quello che dice</b>: parla di una fibra alla volta, e da solo non garantisce che fra due valori critici la fibra non cambi forma. Per quello serve anche che $F$ sia propria (è il teorema di Ehresmann, fuori dal corso); qui $F$ non è propria, e che tutte le fibre con $c\gt0$ siano iperboloidi a una falda lo si è visto direttamente, dalle sezioni.</p>
+    <p><b>La conseguenza pratica per gli esercizi</b>: quando si chiede «per quali $c$ l'insieme è una varietà, e di che tipo», la risposta si ottiene sempre in due mosse — trovare i valori critici, e poi studiare separatamente ciascuno degli intervalli in cui essi dividono il codominio.</p>`}
+  ],
+},
+
+{ num:'f6-01', sezione:'gd-08',
+  title:R`Un’immagine di dimensione minore ha misura nulla, senza Sard`,
+  fonte:'Foglio 6, esercizio 1 · usa: misura nulla su una varietà, il trasporto della misura nulla, la varietà prodotto',
+  testo:R`
+  <p>Si dimostri che se $F:M\to N$ è un’applicazione liscia fra varietà lisce e $\dim M\lt\dim N$, allora $F(M)$ ha misura nulla in $N$.</p>
+  <p><i>Suggerimento del docente:</i> si può costruire e utilizzare un’applicazione ausiliaria opportuna $M\times\mathbb{R}^{k}\to N$, dove $k=\dim N-\dim M$. E in nota: <i>senza</i> usare il teorema di Sard, ma solo il fatto che se $A\subseteq\mathbb{R}^{n}$ ha misura nulla e $f:A\to\mathbb{R}^{n}$ è liscia, allora $f(A)$ ha misura nulla.</p>`,
+  serve:R`
+  <p><b>Misura nulla su una varietà.</b> $A\subseteq N$ ha misura nulla se $\psi(A\cap V)$ ha misura nulla in $\mathbb{R}^{n}$ per ogni carta $(V,\psi)$ di $N$. Per verificarlo basta una famiglia di carte i cui domini coprano $A$ (Abate-Tovena, Lemma 2.8.8).</p>
+  <p><b>Il trasporto</b>, cioè il fatto della nota: un’applicazione liscia fra aperti di $\mathbb{R}^{n}$, con dominio e codominio <i>della stessa dimensione</i>, manda insiemi di misura nulla in insiemi di misura nulla. E un’unione numerabile di insiemi di misura nulla ha misura nulla.</p>
+  <p><b>La varietà prodotto.</b> Se $(U,\varphi)$ è una carta di $M$, allora $(U\times\mathbb{R}^{k},\ \varphi\times\mathrm{id})$ è una carta di $M\times\mathbb{R}^{k}$, e queste carte formano un atlante.</p>`,
+  indizi:[
+   {label:'Il problema: il trasporto vuole dimensioni uguali', body:R`
+   <p>Con $m=\dim M$ e $n=\dim N$, l’espressione di $F$ in carte va da un aperto di $\mathbb{R}^{m}$ a $\mathbb{R}^{n}$, e il fatto della nota non si applica: parla di mappe da $\mathbb{R}^{n}$ in $\mathbb{R}^{n}$. Bisogna <b>alzare la dimensione del dominio</b> senza cambiare l’immagine. Prova a chiederti che cosa ottieni aggiungendo a $M$ delle coordinate che $F$ ignora.</p>`},
+   {label:'La mappa ausiliaria', body:R`
+   <p>Si pone $\tilde F:M\times\mathbb{R}^{k}\to N$, $\tilde F(p,v)=F(p)$, cioè $F$ composta con la proiezione sul primo fattore: è liscia. Ora dominio e codominio hanno la stessa dimensione,
+   $$\dim(M\times\mathbb{R}^{k})=m+k=n,$$
+   e l’immagine di $M$ si ritrova come immagine di una fetta:
+   $$F(M)=\tilde F\big(M\times\{0\}\big).$$
+   Resta da vedere che la fetta ha misura nulla e che $\tilde F$ la manda in un insieme di misura nulla.</p>`},
+   {label:'La fetta ha misura nulla', body:R`
+   <p>In una carta prodotto $(U\times\mathbb{R}^{k},\ \varphi\times\mathrm{id})$ la fetta si legge come
+   $$(\varphi\times\mathrm{id})\big((M\times\{0\})\cap(U\times\mathbb{R}^{k})\big)=\varphi(U)\times\{0\},$$
+   contenuto nel sottospazio $\mathbb{R}^{m}\times\{0\}$ di $\mathbb{R}^{n}$, che è proprio perché $k\ge1$. Un sottospazio proprio ha misura nulla. Le carte prodotto coprono la fetta, quindi $M\times\{0\}$ ha misura nulla in $M\times\mathbb{R}^{k}$. <b>È qui, e solo qui, che serve $\dim M\lt\dim N$</b>: con $k=0$ la fetta sarebbe tutta la varietà.</p>`},
+   {label:'Il trasporto, carta per carta', body:R`
+   <p>Sia $(V,\psi)$ una carta di $N$. La varietà $M\times\mathbb{R}^{k}$ ha base numerabile, quindi un atlante numerabile $\{(W_j,\chi_j)\}$. Detto $Z_j=(M\times\{0\})\cap W_j\cap\tilde F^{-1}(V)$, si ha
+   $$\psi\big(F(M)\cap V\big)=\bigcup_j\ \big(\psi\circ\tilde F\circ\chi_j^{-1}\big)\big(\chi_j(Z_j)\big).$$
+   Ogni $\chi_j(Z_j)$ ha misura nulla in $\mathbb{R}^{n}$, per l’indizio precedente, e $\psi\circ\tilde F\circ\chi_j^{-1}$ è liscia da un aperto di $\mathbb{R}^{n}$ in $\mathbb{R}^{n}$: per il fatto della nota l’immagine ha misura nulla. Un’unione numerabile di insiemi di misura nulla ha misura nulla, e questo per ogni carta $(V,\psi)$.</p>`}
+  ],
+  costruzione:R`
+  <p><b>La mappa.</b> Con $k=\dim N-\dim M\ge1$, $\tilde F(p,v)=F(p)$ è liscia da $M\times\mathbb{R}^{k}$, di dimensione $n$, in $N$, e $F(M)=\tilde F(M\times\{0\})$.</p>
+  <p><b>La fetta.</b> Nelle carte prodotto $M\times\{0\}$ si legge come un pezzo del sottospazio proprio $\mathbb{R}^{m}\times\{0\}$, quindi ha misura nulla.</p>
+  <p><b>Il trasporto.</b> In ogni carta di $N$, l’insieme $\psi(F(M)\cap V)$ è unione numerabile delle immagini, tramite le espressioni in carte di $\tilde F$, di insiemi di misura nulla di $\mathbb{R}^{n}$; sono mappe lisce fra spazi della stessa dimensione, quindi le immagini hanno misura nulla, e l’unione pure.</p>
+  <p><b>Il senso.</b> È il Corollario 2.8.9 di Abate-Tovena, e il Lee lo propone come Problem 6-1 con lo stesso suggerimento. Il trucco, alzare la dimensione del dominio con coordinate che la mappa ignora, è ciò che rende applicabile un teorema scritto per dimensioni uguali.</p>`
+},
+
+{ num:'gd-08-c', sezione:'gd-08',
+  title:R`Controlla di aver capito — gd-08`,
+  fonte:R`domande di controllo sul movimento gd-08`,
+  prefisso:'Risposta',
+  testo:R`
+  <ol>
+  <li>Un valore $c$ non assunto da $F$ è regolare o critico?</li>
+  <li>Perché «$c$ è un valore regolare» è una condizione sufficiente, ma non necessaria, perché un insieme di livello $F^{-1}(c)\subseteq\mathbb{R}^{N}$ sia una varietà?</li>
+  <li>Su una varietà non c’è una misura di Lebesgue: che cosa vuol dire che un sottoinsieme ha misura nulla, e perché la definizione non dipende dalle carte?</li>
+  <li>Perché il teorema di Sard garantisce che i valori regolari esistano, e anzi siano densi?</li>
+  </ol>`,
+  indizi:[
+   {label:R`domanda 1`, body:R`<b>Regolare</b>, per vacuità: la condizione «per ogni $p\in F^{-1}(c)$ il differenziale è suriettivo» è soddisfatta quando la fibra è vuota. E gli enunciati sui livelli regolari restano veri, perché l'insieme vuoto è una varietà di qualunque dimensione. <b>Sembra un cavillo e serve</b>: nel teorema di Sard si afferma che quasi ogni valore è regolare, e senza questa convenzione bisognerebbe escludere a mano i valori non assunti.`},
+   {label:R`domanda 2`, body:R`Perché la conclusione può valere anche dove l'ipotesi cade: l'insieme $\{y^{3}=x^{3}\}$ ha gradiente nullo nell'origine ed è una retta, quindi una varietà. <b>Il teorema fornisce un certificato, non una caratterizzazione</b>: quando il certificato manca bisogna guardare l'insieme con altri strumenti, tipicamente un argomento di connessione locale.`},
+   {label:R`domanda 3`, body:R`$A\subseteq M$ ha misura nulla se, per ogni carta $(U,\varphi)$, l’insieme $\varphi(A\cap U)$ ha misura nulla in $\mathbb{R}^{n}$. Non dipende dalle carte perché le transizioni sono diffeomorfismi fra aperti di $\mathbb{R}^{n}$, e un’applicazione di classe $C^{1}$ manda insiemi di misura nulla in insiemi di misura nulla: localmente è lipschitziana, e allunga un cubo al più di un fattore costante. <b>Si parla di misura nulla senza avere una misura</b>, ed è esattamente quello che serve per enunciare Sard.`},
+   {label:R`domanda 4`, body:R`Sard dice che l’insieme dei valori critici ha misura nulla nel codominio. Un insieme di misura nulla non contiene nessun aperto non vuoto, perché in una carta un aperto contiene una palla, che ha misura positiva; quindi il suo complementare è denso. <b>I valori regolari sono densi</b>, e in particolare esistono: una fibra regolare si trova sempre, anche quando non se ne sa scrivere nessuna.`}
+  ],
+},
+
+{ num:'f4-02', sezione:'gd-08b',
+  title:R`Le cubiche $y^{2}=x^{3}-3x+\lambda$: quando sono sottovarietà, e la superficie che le contiene tutte`,
+  fonte:'Foglio 4, esercizio 2 · usa: sottovarietà, valori regolari, immersioni, carte di una sottovarietà',
+  testo:R`
+  <p>Per ogni $\lambda\in\mathbb{R}$ sia
+  $$C_\lambda=\{(x,y)\in\mathbb{R}^{2}\ :\ y^{2}=x^{3}-3x+\lambda\}.$$</p>
+  <p><b>(i)</b> Per quali valori di $\lambda$ l’insieme $C_\lambda$ è una sottovarietà chiusa di $\mathbb{R}^{2}$? Per quali è l’immagine di un’immersione $\mathbb{R}\to\mathbb{R}^{2}$ pur non essendo una sottovarietà? Si disegnino le curve $C_\lambda$ nei vari casi: quante componenti connesse hanno?</p>
+  <p><b>(ii)</b> Si lasci variare anche $\lambda$ e si consideri
+  $$S=\{(x,y,\lambda)\in\mathbb{R}^{3}\ :\ y^{2}=x^{3}-3x+\lambda\}.$$
+  Si dimostri che $S$ è una sottovarietà chiusa di $\mathbb{R}^{3}$ di dimensione $2$, diffeomorfa a $\mathbb{R}^{2}$.</p>
+  <p><b>(iii)</b> Sia $\pi:S\to\mathbb{R}$ la restrizione della proiezione $(x,y,\lambda)\mapsto\lambda$, così che le fibre di $\pi$ sono le curve $C_\lambda$. Tramite il diffeomorfismo del punto (ii), $\pi$ diventa una funzione liscia $g:\mathbb{R}^{2}\to\mathbb{R}$: quale? Se ne trovino i punti critici e i valori critici, e si ritrovi così, col teorema sugli insiemi di livello dei valori regolari, una parte della risposta a (i).</p>`,
+  serve:R`
+  <p><b>Sottovarietà</b> (è la definizione del docente: prima le equazioni, poi le carte). Sia $M$ una varietà di dimensione $n$, $S\subseteq M$ e $1\le c\le n$. $S$ è una <b>sottovarietà localmente chiusa di codimensione $c$</b> se per ogni $p\in S$ esistono un intorno aperto $U$ di $p$ in $M$ e un’applicazione liscia $f=(f_1,\dots,f_c):U\to\mathbb{R}^{c}$ tali che</p>
+  <p>(a) $S\cap U=f^{-1}(0)$; &nbsp; (b) $d_qf:T_{M,q}\to\mathbb{R}^{c}$ è suriettivo per ogni $q\in S\cap U$.</p>
+  <p>È una <b>sottovarietà chiusa</b> se la stessa condizione vale per ogni $p\in M$, non solo per $p\in S$; equivalentemente, se è localmente chiusa ed è un chiuso di $M$. Il numero $n-c$ è la dimensione di $S$. In parole: vicino a ogni suo punto, $S$ è l’insieme degli zeri comuni di $c$ funzioni le cui linearizzazioni sono linearmente indipendenti lungo $S$.</p>
+  <p><b>Valori regolari.</b> $q\in N$ è un valore regolare di $F:M\to N$ se $d_pF$ è suriettivo per ogni $p\in F^{-1}(q)$. Un punto $p$ in cui $d_pF$ non è suriettivo è un punto critico, e la sua immagine un valore critico.</p>
+  <p><b>Insiemi di livello.</b> Se $q$ è un valore regolare di $F:M\to N$, con $\dim N=k\ge1$, e $F^{-1}(q)\neq\emptyset$, allora $F^{-1}(q)$ è una sottovarietà chiusa di $M$ di codimensione $k$.</p>
+  <p><b>Immersioni.</b> $F:M\to N$ è un’immersione se $d_pF$ è iniettivo per ogni $p$. Una curva $\gamma:\mathbb{R}\to\mathbb{R}^{2}$ è un’immersione se e solo se $\gamma'(t)\neq0$ per ogni $t$.</p>
+  <p><b>Le carte di una sottovarietà.</b> Se $(V,\psi)$ è una carta di $M$ con $S\cap V=\{q\in V:\ \psi_{k+1}(q)=\dots=\psi_n(q)=0\}$ (una <i>carta a fetta</i>), allora $(\psi_1,\dots,\psi_k)$ ristretta a $S\cap V$ è una carta di $S$. Con queste carte $S$ è una varietà e l’inclusione $S\hookrightarrow M$ è liscia.</p>`,
+  indizi:[
+   {label:'Dove può andare storto', body:R`
+   <p>$C_\lambda$ è già scritto come insieme di zeri: $C_\lambda=f_\lambda^{-1}(0)$ con
+   $$f_\lambda(x,y)=y^{2}-x^{3}+3x-\lambda .$$
+   La definizione chiede un’equazione il cui differenziale sia suriettivo <b>lungo l’insieme</b>. Qui $c=1$, il bersaglio è $\mathbb{R}$, e un’applicazione lineare a valori in $\mathbb{R}$ è suriettiva se e solo se non è nulla. Quindi la domanda «è una sottovarietà?» si riduce a una sola cosa da guardare: <b>in quali punti di $C_\lambda$ il differenziale di $f_\lambda$ si annulla?</b> Dove non si annulla mai, il teorema sugli insiemi di livello chiude il discorso.</p>
+   <p>Prova a calcolare $df_\lambda$ e a chiederti quali dei suoi zeri stanno su $C_\lambda$.</p>`},
+   {label:'I due valori sospetti', body:R`
+   <p>Nella carta identica la matrice di $d_{(x,y)}f_\lambda$ è la riga delle derivate parziali,
+   $$d_{(x,y)}f_\lambda=\big(3-3x^{2}\ \ \ 2y\big),$$
+   che si annulla solo in $(1,0)$ e in $(-1,0)$, qualunque sia $\lambda$. Resta da chiedersi quando quei due punti stanno sulla curva:
+   $$f_\lambda(1,0)=2-\lambda,\qquad f_\lambda(-1,0)=-2-\lambda .$$
+   Quindi $(1,0)\in C_\lambda$ solo per $\lambda=2$, e $(-1,0)\in C_\lambda$ solo per $\lambda=-2$.</p>
+   <p>Per $\lambda\neq\pm2$ il valore $0$ è regolare per $f_\lambda$, e $C_\lambda\neq\emptyset$ (per $x$ grande $x^{3}-3x+\lambda>0$, e c’è un $y$): <b>$C_\lambda$ è una sottovarietà chiusa di codimensione $1$</b>.</p>
+   <p>Per $\lambda=\pm2$ attenzione: $f_\lambda$ è un’equazione cattiva nel punto sospetto, ma <b>un’equazione cattiva non dimostra niente</b>. L’asse $y$ è $\{x^{2}=0\}$, con differenziale nullo dappertutto, ed è una sottovarietà: basta usare $x$ invece di $x^{2}$. Bisogna guardare l’insieme da vicino.</p>`},
+   {label:'Guardare vicino al punto sospetto: fattorizzare', body:R`
+   <p>Per $\lambda=\pm2$ il polinomio ha una radice doppia, ed è proprio l’ascissa del punto sospetto:
+   $$x^{3}-3x+2=(x-1)^{2}(x+2),\qquad x^{3}-3x-2=(x+1)^{2}(x-2).$$</p>
+   <p><b>$\lambda=2$.</b> $y^{2}=(x-1)^{2}(x+2)$. Vicino a $x=1$ il fattore $x+2$ vale circa $3>0$, quindi $y=\pm(x-1)\sqrt{x+2}$: <b>due rami lisci che si attraversano</b> in $(1,0)$, con pendenze $\pm\sqrt3$. Una croce.</p>
+   <p><b>$\lambda=-2$.</b> $y^{2}=(x+1)^{2}(x-2)$. Vicino a $x=-1$ il fattore $x-2$ vale circa $-3<0$: il secondo membro è $\le0$ e si annulla solo per $x=-1$. Quindi vicino a $(-1,0)$ la curva è <b>il solo punto $(-1,0)$</b>, isolato, e il resto di $C_{-2}$ vive in $x\ge2$.</p>`},
+   {label:'Perché la croce e il punto isolato non sono sottovarietà', body:R`
+   <p>La definizione fissa <b>una sola</b> codimensione $c$ per tutti i punti. Una sottovarietà di $\mathbb{R}^{2}$ ha quindi codimensione $1$ (vicino a ogni punto una carta a fetta la raddrizza su un intervallo) oppure codimensione $2$ (allora è fatta di punti isolati).</p>
+   <p><b>La croce, $\lambda=2$.</b> $(1,0)$ non è isolato, quindi dovrebbe essere $c=1$, e vicino a $(1,0)$ l’insieme dovrebbe essere omeomorfo a un intervallo. Ma togliendo $(1,0)$ da un piccolo intorno connesso della croce restano <b>quattro</b> pezzi, mentre togliendo un punto da un intervallo ne restano <b>due</b>. Lì non è nemmeno una varietà topologica di dimensione $1$.</p>
+   <p><b>Il punto isolato, $\lambda=-2$.</b> In $(-1,0)$ l’insieme è isolato, e con $c=1$ è impossibile: la fetta di una carta a fetta è un intervallo aperto, quindi infiniti punti. Con $c=2$ è impossibile nei punti del ramo $x\ge2$, che non sono isolati. Nessuna codimensione va bene per tutti i punti.</p>`},
+   {label:'L’immersione che passa due volte per il nodo', body:R`
+   <p>Per $\lambda=2$ si parametrizza la croce con <b>le rette per il punto doppio</b>: si pone $y=t(x-1)$. Sostituendo, $t^{2}(x-1)^{2}=(x-1)^{2}(x+2)$, cioè, fuori dal nodo, $x=t^{2}-2$. Quindi
+   $$\gamma(t)=\big(t^{2}-2,\ t^{3}-3t\big).$$
+   Si verifica che $\gamma(t)$ soddisfa $y^{2}=x^{3}-3x+2$ per ogni $t$, e l’immagine è tutta $C_2$: $x=t^{2}-2$ prende tutti i valori $\ge-2$, ed è esattamente lì che vive $C_2$.</p>
+   <p>È un’immersione: $\gamma'(t)=(2t,\ 3t^{2}-3)$, e le due componenti non si annullano insieme (la prima solo in $t=0$, dove la seconda vale $-3$). Non è iniettiva: $\gamma(\sqrt3)=\gamma(-\sqrt3)=(1,0)$, e le due velocità in quel punto, $(2\sqrt3,6)$ e $(-2\sqrt3,6)$, sono le direzioni dei due rami, di pendenza $\pm\sqrt3$. <b>È la situazione dell’otto</b>: un’immersione la cui immagine non è una sottovarietà perché ripassa da un punto con un’altra velocità.</p>
+   <p>Per $\lambda=-2$ nessuna immersione $\mathbb{R}\to\mathbb{R}^{2}$ ha immagine $C_{-2}$: l’immagine di $\mathbb{R}$, che è connesso, è connessa, e $C_{-2}$ non lo è.</p>`},
+   {label:'Le componenti connesse, e il disegno', body:R`
+   <p>$C_\lambda$ sta sopra gli $x$ con $x^{3}-3x+\lambda\ge0$, e sopra ciascuno di essi ha i due punti $y=\pm\sqrt{x^{3}-3x+\lambda}$ (uno solo dove il polinomio si annulla). Le componenti dipendono quindi da quante radici reali ha la cubica, cioè dal segno del suo discriminante
+   $$\Delta=108-27\lambda^{2}.$$</p>
+   <ul>
+    <li>$|\lambda|<2$: tre radici reali $r_1\lt r_2\lt r_3$, il polinomio è $\ge0$ su $[r_1,r_2]\cup[r_3,+\infty)$: un <b>ovale</b> e un <b>ramo illimitato</b>, due componenti.</li>
+    <li>$|\lambda|>2$: una sola radice, un solo ramo illimitato, una componente.</li>
+    <li>$\lambda=2$: l’ovale e il ramo si toccano nel nodo, una componente.</li>
+    <li>$\lambda=-2$: l’ovale si è ristretto a un punto, due componenti (il punto e il ramo).</li>
+   </ul>
+   <div data-figura="livelli"></div>`},
+   {label:'(ii) $S$ è un grafico', body:R`
+   <p>Si risolve rispetto alla variabile che compare linearmente: $(x,y,\lambda)\in S$ se e solo se
+   $$\lambda=y^{2}-x^{3}+3x=:g(x,y).$$
+   $S$ è il grafico di $g$, cioè l’insieme degli zeri di $h(x,y,\lambda)=\lambda-g(x,y)$, e
+   $$d h=\big(3x^{2}-3\ \ \ -2y\ \ \ 1\big)\neq0\quad\text{in ogni punto},$$
+   perché l’ultima componente è $1$. Una sola equazione definisce $S$ su tutto $\mathbb{R}^{3}$ con differenziale suriettivo ovunque: $S$ è una <b>sottovarietà chiusa di codimensione $1$</b>, cioè di dimensione $2$.</p>
+   <p>Per il diffeomorfismo con $\mathbb{R}^{2}$ si usano le carte di una sottovarietà. La mappa $\psi(x,y,\lambda)=\big(x,y,h(x,y,\lambda)\big)$ è un diffeomorfismo di $\mathbb{R}^{3}$ in sé (l’inversa è $(x,y,z)\mapsto(x,y,z+g(x,y))$), e $S=\{\psi_3=0\}$: è una carta a fetta <b>globale</b>. Allora $(\psi_1,\psi_2)$, cioè la proiezione $(x,y,\lambda)\mapsto(x,y)$, è una carta di $S$ definita su tutta $S$ e con immagine tutto $\mathbb{R}^{2}$. Quindi $S$ è diffeomorfa a $\mathbb{R}^{2}$, e il diffeomorfismo inverso è
+   $$\Phi:\mathbb{R}^{2}\to S,\qquad \Phi(x,y)=\big(x,y,g(x,y)\big).$$</p>`},
+   {label:'(iii) La proiezione diventa $g$', body:R`
+   <p>$\pi\circ\Phi(x,y)=g(x,y)=y^{2}-x^{3}+3x$: nella carta globale di $S$, l’altezza $\lambda$ è proprio $g$. Le fibre $\pi^{-1}(\lambda)$, lette in $\mathbb{R}^{2}$, sono gli insiemi di livello $g^{-1}(\lambda)=C_\lambda$.</p>
+   <p>Punti critici: $dg=\big(3-3x^{2}\ \ \ 2y\big)$ si annulla in $(1,0)$ e $(-1,0)$; valori critici $g(1,0)=2$ e $g(-1,0)=-2$. Per ogni altro $\lambda$ il teorema sugli insiemi di livello dice che $C_\lambda=g^{-1}(\lambda)$ è una sottovarietà chiusa di $\mathbb{R}^{2}$: è la prima metà di (i).</p>
+   <p><b>Che cosa il teorema non dice.</b> Va in una direzione sola: un valore regolare dà una sottovarietà, ma un valore critico non dà per forza una non-sottovarietà. Che $C_{\pm2}$ non siano sottovarietà l’hanno mostrato gli indizi 3 e 4 guardando l’insieme, non l’equazione. La figura dell’indizio 6 è $S$ vista dall’alto: le curve singolari stanno esattamente sopra i due valori critici.</p>`}
+  ],
+  costruzione:R`
+  <p><b>(i)</b> $C_\lambda=f_\lambda^{-1}(0)$ con $f_\lambda=y^{2}-x^{3}+3x-\lambda$; il differenziale è nullo solo in $(\pm1,0)$, e $(1,0)\in C_\lambda$ se e solo se $\lambda=2$, $(-1,0)\in C_\lambda$ se e solo se $\lambda=-2$.</p>
+  <ul>
+   <li>$\lambda\neq\pm2$: $0$ è un valore regolare di $f_\lambda$ e $C_\lambda\neq\emptyset$, quindi $C_\lambda$ è una sottovarietà chiusa di $\mathbb{R}^{2}$ di dimensione $1$.</li>
+   <li>$\lambda=2$: $C_2=\{y^{2}=(x-1)^{2}(x+2)\}$ ha in $(1,0)$ un nodo, due rami che si attraversano. Lì non è una varietà topologica di dimensione $1$, e non può avere codimensione $2$ perché il punto non è isolato: non è una sottovarietà. È però l’immagine dell’immersione $t\mapsto(t^{2}-2,\ t^{3}-3t)$, che passa due volte per il nodo, a $t=\pm\sqrt3$.</li>
+   <li>$\lambda=-2$: $C_{-2}=\{(-1,0)\}\cup\{y^{2}=(x+1)^{2}(x-2),\ x\ge2\}$. Il punto isolato impone codimensione $2$, il ramo codimensione $1$: non è una sottovarietà. Essendo sconnesso, non è l’immagine di un’immersione di $\mathbb{R}$.</li>
+   <li>Componenti connesse: due per $|\lambda|<2$ (ovale e ramo) e per $\lambda=-2$ (punto e ramo); una per $|\lambda|>2$ e per $\lambda=2$.</li>
+  </ul>
+  <p><b>(ii)</b> $S=\{h=0\}$ con $h=\lambda-g(x,y)$ e $g=y^{2}-x^{3}+3x$. Siccome $\partial h/\partial\lambda=1$, $dh$ non si annulla mai: $S$ è una sottovarietà chiusa di codimensione $1$ di $\mathbb{R}^{3}$. La carta a fetta globale $\psi=(x,y,h)$ dà la carta globale $(x,y)$ di $S$, quindi $\Phi(x,y)=(x,y,g(x,y))$ è un diffeomorfismo $\mathbb{R}^{2}\to S$.</p>
+  <p><b>(iii)</b> $\pi\circ\Phi=g$; i punti critici sono $(\pm1,0)$ e i valori critici $\pm2$. Per $\lambda\neq\pm2$ il teorema sugli insiemi di livello dà che $C_\lambda=g^{-1}(\lambda)$ è una sottovarietà chiusa: è la parte di (i) che il teorema ritrova. Sui valori critici il teorema tace, e la risposta viene dall’analisi diretta dell’insieme.</p>`,
+  figure:{
+   livelli:{
+    plots:[{kind:'contour', f:'y*y-x*x*x+3*x', xr:[-3,3.4], yr:[-3.6,3.6], height:400,
+            levels:[-3,-1,0,1,3], col:'#5eead4', label:'livelli regolari: λ = −3, −1, 0, 1, 3',
+            overlays:[{f:'y*y-x*x*x+3*x', levels:[-2,2], col:'#ff6b6b', label:'livelli critici: λ = ±2', width:2.6}],
+            marks:[{x:1, y:0, col:'#ff6b6b'}, {x:-1, y:0, col:'#ff6b6b'}],
+            title:'Le curve Cλ sono i livelli di g(x,y) = y² − x³ + 3x'}],
+    leggi:R`Ogni curva è un $C_\lambda$, cioè un livello di $g(x,y)=y^{2}-x^{3}+3x$. In chiaro i livelli regolari: per $-2<\lambda<2$ un ovale attorno a $(-1,0)$ e un ramo, per $|\lambda|>2$ un ramo solo. In rosso i due livelli critici: a $\lambda=2$ l’ovale tocca il ramo, e lo tocca nel nodo $(1,0)$; a $\lambda=-2$ l’ovale si è ristretto al punto $(-1,0)$. I due punti rossi sono il nodo $(1,0)$ e il punto isolato $(-1,0)$: il secondo va segnato a mano, perché un livello fatto di un solo punto non si vede come curva. È la superficie $S$ vista dall’alto, affettata dai piani $\lambda=$ costante.`
+   }
+  }
+},
+
+{ num:'f4-06', sezione:'gd-08b',
+  title:R`Una mappa che cade in una sottovarietà è liscia verso di essa`,
+  fonte:'Foglio 4, esercizio 6 · usa: sottovarietà, carte adattate, topologia di sottospazio',
+  testo:R`
+  <p>Sia $S\subseteq M$ una sottovarietà localmente chiusa, con la sua struttura di sottovarietà, e sia $F:Y\to M$ un’applicazione liscia, definita su una varietà differenziabile $Y$, tale che $F(Y)\subseteq S$. Si dimostri che $F:Y\to S$ è liscia.</p>
+  <p><i>Suggerimento del docente:</i> si usino le carte adattate (Lemma 3.1 delle note).</p>`,
+  serve:R`
+  <p><b>Carte adattate</b> (Lemma 3.1 delle note, «slice charts»). Sia $S\subseteq M$ una sottovarietà localmente chiusa di codimensione $c$, con $\dim M=n$ e $k=n-c$. Per ogni $p\in S$ c’è una carta $(V,\psi)$ di $M$ centrata in $p$ tale che $S\cap V=\{q\in V:\ \psi_{k+1}(q)=\dots=\psi_n(q)=0\}$, cioè
+  $$\psi(S\cap V)=\psi(V)\cap\big(\mathbb{R}^{k}\times\{0\}\big).$$</p>
+  <p><b>La struttura di sottovarietà</b> (Proposizione 3.2 delle note). $S$ ha la topologia di sottospazio: i suoi aperti sono gli insiemi $S\cap W$ con $W$ aperto di $M$. Detta $\pi:\mathbb{R}^{n}\to\mathbb{R}^{k}$ la proiezione sulle prime $k$ coordinate, le carte $\psi_S=\pi\circ\psi|_{S\cap V}$, al variare delle carte adattate, formano un atlante liscio di $S$.</p>
+  <p><b>Mappe lisce.</b> $G:Y\to Z$ è liscia se è continua e se le sue espressioni in carte di $Y$ e di $Z$ sono lisce.</p>`,
+  indizi:[
+   {label:'Due cose da dimostrare, e una è topologica', body:R`
+   <p>Liscia, per una mappa fra varietà, vuol dire due cose: <b>continua</b>, e <b>liscia in carta</b>. La seconda è un conto locale. La prima no: $F$ è continua come mappa verso $M$, e bisogna dimostrare che lo è verso $S$, che ha la sua topologia. Prova a chiederti quale sia, e se la cosa sia automatica.</p>`},
+   {label:'La continuità: qui serve la topologia di sottospazio', body:R`
+   <p>Un aperto di $S$ è della forma $S\cap W$ con $W$ aperto di $M$. Siccome $F(Y)\subseteq S$,
+   $$F^{-1}(S\cap W)=F^{-1}(W),$$
+   che è aperto in $Y$ perché $F:Y\to M$ è continua. Quindi $F:Y\to S$ è continua.</p>
+   <p><b>L’argomento usa davvero che $S$ abbia la topologia di sottospazio</b>, e senza di essa l’enunciato è falso. L’otto $\beta(t)=(\sin2t,\ \sin t)$, $t\in(-\pi,\pi)$, è l’immagine di un’immersione iniettiva; si dia all’otto la topologia dell’intervallo, trasportata da $\beta$. La curva $G(s)=(-\sin2s,\ \sin s)$ sta nell’otto per $s$ vicino a $0$: per $s\gt0$ è $\beta(\pi-s)$, per $s\lt0$ è $\beta(-\pi-s)$, e $G(0)=\beta(0)$ è il punto doppio. Per $s\neq0$ piccolo, però, $G(s)$ arriva al punto doppio lungo il ramo che viene dalle estremità dell’intervallo, cioè lontano da $\beta(0)$ nella topologia trasportata: la controimmagine dell’intorno $\beta\big((-\varepsilon,\varepsilon)\big)$ contiene $0$ e nessun altro punto vicino a $0$. <b>$G$ è liscia verso $\mathbb{R}^{2}$ e non è nemmeno continua verso l’otto</b>.</p>`},
+   {label:'La liscezza: leggere $F$ in una carta adattata', body:R`
+   <p>Sia $y\in Y$ e $q=F(y)\in S$. Si prende una carta adattata $(V,\psi)$ di $M$ in $q$, e la carta $\psi_S=\pi\circ\psi|_{S\cap V}$ di $S$. L’insieme $U=F^{-1}(V)$ è un intorno aperto di $y$, e su $U$
+   $$\psi_S\circ F|_U=\pi\circ\big(\psi\circ F|_U\big).$$
+   A destra c’è $\psi\circ F|_U$, l’espressione di $F:Y\to M$ nella carta $\psi$, che è liscia se letta in una carta di $Y$, seguita dalla proiezione lineare $\pi$. <b>L’espressione di $F$ nelle carte di $S$ è liscia</b>, e con la continuità questo chiude.</p>
+   <p>L’argomento non ha mai usato che $F$ sia un’immersione o abbia rango costante: <b>basta che l’immagine stia in $S$</b>.</p>`},
+   {label:'A che cosa serve', body:R`
+   <p>È lo strumento che si usa ogni volta che una mappa naturale va a finire in una sottovarietà: il prodotto e l’inversa di un gruppo di matrici (esercizio 7), la mappa $\rho:S^{3}\to SO(3)$ dell’esercizio 10. In tutti i casi si calcola nello spazio ambiente, dove le formule sono polinomi, e poi si restringe il codominio.</p>`}
+  ],
+  costruzione:R`
+  <p><b>Continuità.</b> Gli aperti di $S$ sono gli $S\cap W$ con $W$ aperto di $M$, e la loro controimmagine è $F^{-1}(W)$ perché $F(Y)\subseteq S$: è aperta, quindi $F:Y\to S$ è continua.</p>
+  <p><b>Liscezza.</b> Dato $y\in Y$, si sceglie una carta adattata $(V,\psi)$ di $M$ in $F(y)$. Su $U=F^{-1}(V)$ l’espressione di $F$ nella carta $\psi_S$ è la proiezione $\pi$ composta con l’espressione di $F:Y\to M$ nella carta $\psi$, che è liscia. Quindi $F:Y\to S$ è liscia.</p>
+  <p><b>Dove serve l’ipotesi.</b> La continuità usa che $S$ abbia la topologia di sottospazio: per l’immagine di un’immersione iniettiva con la topologia trasportata dal dominio, come l’otto, l’enunciato è falso.</p>`
+},
+
+{ num:'f4-07', sezione:'gd-08b',
+  title:R`$SL(n,\mathbb{R})$ e $O(n)$ sono gruppi di Lie, e $O(n)$ è compatto`,
+  fonte:'Foglio 4, esercizio 7 · usa: luoghi di zeri, il codominio giusto, l’esercizio 6',
+  testo:R`
+  <p>Un gruppo di Lie è un gruppo dotato di una struttura di varietà differenziabile per cui la moltiplicazione e l’inversione sono lisce.</p>
+  <p><b>(i)</b> $SL(n,\mathbb{R})$ è una sottovarietà chiusa di $M_n(\mathbb{R})$ di dimensione $n^{2}-1$ (Esempio 2.9 delle note). Si dimostri, usando l’esercizio 6, che è un gruppo di Lie.</p>
+  <p><b>(ii)</b> Si dimostri che il gruppo ortogonale $O(n)=\{A\in M_n(\mathbb{R}):\ A^{T}A=\mathrm{Id}\}$ è una sottovarietà chiusa e compatta di $M_n(\mathbb{R})$ di dimensione $n(n-1)/2$, e che è un gruppo di Lie. Si verifichi poi che $SO(n)=O(n)\cap SL(n,\mathbb{R})$ è aperto e chiuso in $O(n)$.</p>
+  <p><i>Suggerimento del docente per (ii):</i> si consideri $f(A)=A^{T}A-\mathrm{Id}$, a valori nello spazio delle matrici simmetriche.</p>`,
+  serve:R`
+  <p><b>Luoghi di zeri globali.</b> Se $f$ è liscia su tutta la varietà $M$, a valori in uno spazio vettoriale di dimensione $c$, e $d_pf$ è suriettivo in ogni punto di $S=f^{-1}(0)\neq\emptyset$, allora $S$ è una sottovarietà <b>chiusa</b> di codimensione $c$.</p>
+  <p><b>L’esercizio 6.</b> Se $F:Y\to M$ è liscia e $F(Y)\subseteq S$, con $S$ sottovarietà localmente chiusa di $M$, allora $F:Y\to S$ è liscia.</p>
+  <p><b>Prodotti.</b> Il prodotto di due varietà è una varietà, e il prodotto di due mappe lisce è liscio.</p>`,
+  indizi:[
+   {label:'(i) Il prodotto e l’inversa, calcolati in $M_n(\mathbb{R})$', body:R`
+   <p>La moltiplicazione $\mu:M_n(\mathbb{R})\times M_n(\mathbb{R})\to M_n(\mathbb{R})$ ha per entrate dei polinomi nelle entrate dei fattori, quindi è liscia. Ristretta a $SL(n)\times SL(n)$ è $\mu\circ(\iota\times\iota)$, liscia, e cade in $SL(n)$ perché $\det(AB)=\det A\det B=1$. Per l’esercizio 6 è liscia come mappa verso $SL(n)$.</p>
+   <p>Per l’inversa conviene <b>non</b> scrivere $A^{-1}$, che è una funzione razionale delle entrate: su $SL(n)$ vale $A^{-1}=\operatorname{adj}(A)$, perché $A\operatorname{adj}(A)=\det(A)\,\mathrm{Id}$ e $\det A=1$. L’aggiunta ha per entrate dei minori, cioè dei polinomi: è liscia su tutto $M_n(\mathbb{R})$, e ristretta a $SL(n)$ cade in $SL(n)$. Ancora l’esercizio 6.</p>`},
+   {label:'(ii) Il codominio giusto, e il differenziale', body:R`
+   <p>$A^{T}A$ è sempre simmetrica, quindi $f(A)=A^{T}A-\mathrm{Id}$ prende valori in $\mathrm{Sym}_n(\mathbb{R})$, di dimensione $n(n+1)/2$. <b>Prenderla a valori in $M_n(\mathbb{R})$ sarebbe l’errore tipico</b>: il differenziale cadrebbe sempre nelle simmetriche, non sarebbe mai suriettivo, e il criterio non si potrebbe applicare. Derivando lungo la curva $t\mapsto A+tH$:
+   $$d_Af(H)=\frac{d}{dt}\Big|_{t=0}(A+tH)^{T}(A+tH)=A^{T}H+H^{T}A.$$</p>`},
+   {label:'(ii) La suriettività: una preimmagine esplicita', body:R`
+   <p>Sia $A\in O(n)$ e sia $S$ simmetrica. Si cerca $H$ con $A^{T}H+H^{T}A=S$, e la prova è $H=\tfrac12AS$:
+   $$A^{T}\big(\tfrac12AS\big)+\big(\tfrac12AS\big)^{T}A=\tfrac12A^{T}A\,S+\tfrac12S^{T}A^{T}A=\tfrac12S+\tfrac12S=S,$$
+   dove si sono usati $A^{T}A=\mathrm{Id}$ e $S^{T}=S$. Quindi $d_Af$ è suriettivo in ogni punto di $O(n)=f^{-1}(0)$, che è un luogo di zeri globale: <b>una sottovarietà chiusa</b>, di dimensione
+   $$n^{2}-\frac{n(n+1)}{2}=\frac{n(n-1)}{2}.$$</p>`},
+   {label:'(ii) La compattezza', body:R`
+   <p>$O(n)$ è chiuso in $M_n(\mathbb{R})\cong\mathbb{R}^{n^{2}}$. È anche limitato: la somma dei quadrati delle entrate di $A$ è la traccia di $A^{T}A$, e
+   $$\sum_{i,j}a_{ij}^{2}=\operatorname{tr}(A^{T}A)=\operatorname{tr}(\mathrm{Id})=n,$$
+   quindi $O(n)$ sta sulla sfera di raggio $\sqrt n$ di $\mathbb{R}^{n^{2}}$. Chiuso e limitato, quindi compatto per Heine-Borel. <b>Il conto della dimensione non dice nulla sulla compattezza</b>, che va guardata a parte: $SL(n)$, per esempio, non è limitato, perché contiene le matrici $\mathrm{diag}(t,1/t,1,\dots,1)$ per ogni $t\neq0$.</p>`},
+   {label:'(ii) Gruppo di Lie, e $SO(n)$', body:R`
+   <p>Il prodotto si tratta come in (i): $(AB)^{T}AB=B^{T}A^{T}AB=B^{T}B=\mathrm{Id}$, quindi il prodotto di due ortogonali è ortogonale, e l’esercizio 6 conclude. L’inversa è $A^{-1}=A^{T}$, lineare.</p>
+   <p>Per $SO(n)$: da $A^{T}A=\mathrm{Id}$ segue $\det(A)^{2}=\det(A^{T}A)=1$, quindi $\det:O(n)\to\{-1,1\}$ è continua a valori in un insieme discreto. $SO(n)=\det^{-1}(1)$ è controimmagine di un insieme che in $\{-1,1\}$ è aperto e chiuso: <b>è aperto e chiuso in $O(n)$</b>. Non è tutto $O(n)$, perché $\mathrm{diag}(-1,1,\dots,1)$ è ortogonale con determinante $-1$.</p>
+   <p><i>Per i fisici:</i> $\dim SO(3)=3\cdot2/2=3$, i tre angoli di Eulero di un corpo rigido con un punto fisso.</p>`}
+  ],
+  costruzione:R`
+  <p><b>(i)</b> Prodotto e aggiunta sono polinomiali su $M_n(\mathbb{R})$; ristretti a $SL(n)\times SL(n)$ e a $SL(n)$ sono lisci e cadono in $SL(n)$, e su $SL(n)$ l’aggiunta è l’inversa. Per l’esercizio 6 sono lisci verso $SL(n)$: è un gruppo di Lie.</p>
+  <p><b>(ii)</b> Con $f(A)=A^{T}A-\mathrm{Id}$ a valori in $\mathrm{Sym}_n$, il differenziale $d_Af(H)=A^{T}H+H^{T}A$ è suriettivo in ogni $A\in O(n)$, perché $\tfrac12AS$ è una preimmagine di $S$. Quindi $O(n)$ è una sottovarietà chiusa di dimensione $n(n-1)/2$; è limitata perché la somma dei quadrati delle entrate vale $n$, dunque compatta. Prodotto e trasposta conservano $O(n)$, e l’esercizio 6 dà la liscezza: è un gruppo di Lie. Infine $\det$ vale $\pm1$ su $O(n)$, e $SO(n)=\det^{-1}(1)$ è aperto e chiuso.</p>`
+},
+
+{ num:'f4-11a', sezione:'gd-08b',
+  title:R`Lo spazio tangente alla sfera, per due strade`,
+  fonte:R`Foglio 4, esercizio 11 (i), con un secondo modo · usa: il tangente come nucleo (Proposizione 4.1 delle note)`,
+  testo:R`Calcola $T_{S^2,p}$ per $p\in S^{2}\subset\mathbb{R}^{3}$ in due modi: (a) come sottospazio di $\mathbb{R}^{3}$, usando che $S^{2}$ è un insieme di livello; (b) usando la carta stereografica. Verifica che danno lo stesso. Il foglio lo chiede per ogni $n$: per $S^{n}\subset\mathbb{R}^{n+1}$ il conto con l’ambiente è lo stesso, e dà $T_{S^n,p}=p^{\perp}$.`,
+  indizi:[
+   {label:R`Con l’ambiente`, body:R`
+    <p>$S^{2}=F^{-1}(1)$ con $F(x)=|x|^{2}$. Una curva $\gamma$ sulla sfera soddisfa $|\gamma(t)|^{2}=1$; derivando in $t=0$:</p>
+    $2\,\langle\gamma(0),\dot\gamma(0)\rangle=0\quad\Longrightarrow\quad \dot\gamma(0)\perp p.$
+    <p>Quindi $T_{S^2,p}=\{v\in\mathbb{R}^{3}:\langle v,p\rangle=0\}=p^{\perp}$, <b>il piano ortogonale al raggio</b>, di dimensione $2$. Vale la pena notare che l'inclusione «$\subseteq$» è quella appena dimostrata, mentre «$\supseteq$» richiede di esibire, per ogni $v\perp p$, una curva sulla sfera con quella velocità — e basta il cerchio massimo $\gamma(t)=p\cos(|v|t)+\frac{v}{|v|}\sin(|v|t)$, che sta sulla sfera e ha $\dot\gamma(0)=v$. <b>Le due inclusioni si dimostrano con tecniche diverse</b>: una derivando il vincolo, l'altra costruendo curve, ed è tipico dei conti sugli spazi tangenti. <b>È la regola generale, la Proposizione 4.1 delle note</b>: per una sottovarietà con mappa di definizione $F$, lo spazio tangente è il <i>nucleo del differenziale</i> $\ker d_pF$ — qui il nucleo di $v\mapsto2\langle p,v\rangle$.</p>`},
+   {label:R`Con la carta`, body:R`
+    <p>Nella carta stereografica $\varphi_N$ i vettori tangenti sono generati da $\partial/\partial u^{1}$ e $\partial/\partial u^{2}$: due vettori, quindi dimensione $2$. <b>Il conto è più rapido ma dà meno informazione</b>: dice la dimensione e una base, non dice «quale piano di $\mathbb{R}^{3}$» — perché in quel linguaggio $\mathbb{R}^{3}$ non esiste.</p>
+    <p>Per confrontare si deve calcolare $d_p\iota$, il differenziale dell'inclusione $\iota:S^{2}\hookrightarrow\mathbb{R}^{3}$, e applicarlo ai due vettori della base: si ottengono due vettori di $\mathbb{R}^{3}$ ortogonali a $p$, che generano $p^{\perp}$. <b>Le due risposte coincidono, come devono</b>, e la morale è pratica: <b>quando c'è un ambiente conviene usarlo</b>, perché dà una descrizione concreta; quando non c'è, le carte bastano comunque.</p>`},
+   {label:R`La figura: Il piano tangente alla sfera, e il cerchio massimo che lo riempie`, body:R`<div data-figura="f1"></div>`},
+   {label:R`La figura: Il piano tangente come approssimazione, e come spazio a se`, body:R`<div data-figura="f2"></div>`}
+  ],
+  figure:{
+   f1:{intro:R`Il ridisegno delle Fig. 3.2 e 5.12 di Lee: la sfera, il punto $p=(\tfrac23,\tfrac13,\tfrac23)$ — che sta sulla sfera perché $\tfrac49+\tfrac19+\tfrac49=1$ —, il piano $p^{\perp}$ appoggiato in $p$, la normale e il cerchio massimo nella direzione di $v=(1,0,-1)$. Trascina per ruotare.`, leggi:R`<p>Il piano blu è $p^{\perp}=\{v\in\mathbb{R}^{3}:\langle v,p\rangle=0\}$ e la freccia bianca è la normale, che per la sfera è il punto stesso letto come vettore. È la Fig. 3.2 di Lee, dove il tangente «geometrico» a $S^{n-1}$ in un punto è proposto come lo spazio dei vettori ortogonali al raggio — e subito scartato come definizione, perché non dice nulla su come definire i vettori tangenti dove non c&rsquo;è uno spazio ambiente. Ed è la Fig. 5.12, dove lo stesso piano torna come <b>sottospazio</b> del tangente all&rsquo;ambiente: l&rsquo;inclusione $\iota:S^{2}\hookrightarrow\mathbb{R}^{3}$ è un&rsquo;immersione, $d_p\iota$ è iniettivo, e si identifica $T_{S^2,p}$ con la sua immagine.</p>
+   <p>Il vettore $v=(1,0,-1)$ sta nel piano, perché $\langle p,v\rangle=\tfrac23-\tfrac23=0$. Il cerchio arancione — disegnato un soffio sopra la superficie, perché non ne venga coperto — è $\gamma(t)=p\cos t+u\sin t$ con $u=v/|v|$: siccome $p$ e $u$ sono unitari e ortogonali, $|\gamma(t)|^{2}=\cos^{2}t+\sin^{2}t=1$, quindi la curva sta sulla sfera, e $\gamma'(0)=u$ — il tratto rosso. È la curva del primo passo dell&rsquo;esercizio, e la caratterizzazione che c&rsquo;è dietro è la Proposizione 5.35 di Lee: <b>un vettore dell&rsquo;ambiente è tangente alla sottovarietà se e solo se è la velocità di una curva che resta nella sottovarietà</b>.</p>
+   <p>Per l&rsquo;inclusione «$\supseteq$» Lee però non costruisce curve: conta le dimensioni (Proposizione 5.38). Siccome $F\circ\iota$ è costante, $d_pF\circ d_p\iota=0$, quindi il tangente sta nel nucleo di $d_pF$; il nucleo di $v\mapsto2\langle p,v\rangle$ ha dimensione $3-1=2$, come il tangente; e un sottospazio con la dimensione dello spazio che lo contiene è tutto lo spazio. <b>Il conto delle dimensioni sostituisce la costruzione</b>, ed è il motivo per cui il criterio del <span class="str" data-str="valore-regolare">valore regolare</span> regala gli spazi tangenti senza fatica. Generale: il tangente a un insieme di livello regolare è il nucleo del differenziale del vincolo. Accidentale: la sfera, dove quel nucleo si scrive come complemento ortogonale perché il vincolo è un quadrato della norma.</p>`, plots:[{"kind":"param3d","x":"sin(u)*cos(v)","y":"sin(u)*sin(v)","z":"cos(u)","ur":[0,3.14159],"vr":[0,6.28319],"nu":22,"nv":30,"height":360,"pitch":-0.55,"yaw":2.1,"normal":{"u0":0.8411,"v0":0.4636,"len":0.45},"curves3d":[{"x":"0.4074+(0.7778)*t","y":"-0.1852+(0)*t","z":"1.1852+(-0.7778)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"1.1852+(-0.2593)*t","y":"-0.1852+(1.0371)*t","z":"0.4074+(-0.2593)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"0.9259+(-0.7778)*t","y":"0.8519+(0)*t","z":"0.1481+(0.7778)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"0.1481+(0.2593)*t","y":"0.8519+(-1.0371)*t","z":"0.9259+(0.2593)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1.8},{"x":"0.7963+(-0.2593)*t","y":"-0.1852+(1.0371)*t","z":"0.7963+(-0.2593)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1},{"x":"0.2778+(0.7778)*t","y":"0.3333+(0)*t","z":"1.0556+(-0.7778)*t","tr":[0,1],"n":24,"col":"#4c8dff","width":1},{"x":"1.02*(0.6667*cos(t)+0.7071*sin(t))","y":"1.02*(0.3333*cos(t))","z":"1.02*(0.6667*cos(t)-0.7071*sin(t))","tr":[0,6.28319],"n":160,"col":"#d8a13a","width":3},{"x":"0.6667+(0.3536)*t","y":"0.3333+(0)*t","z":"0.6667+(-0.3536)*t","tr":[0,1],"n":24,"col":"#ff6b6b","width":5}],"title":"p, il piano tangente (blu), la normale (bianca), il cerchio massimo (arancione) e la sua velocità (rossa)"}]},
+   f2:{intro:R`La superficie $z=x^{2}-y^{2}$ con il piano tangente nel punto $(0{,}7,\,0{,}5)$. Trascina per ruotare: il piano tocca la superficie in un punto solo e la attraversa altrove, perché la sella ha curvature di segno opposto.`, leggi:R`<p><b>Il piano tangente approssima la superficie al primo ordine</b>: vicino al punto di contatto la differenza fra i due va a zero più rapidamente della distanza. È la definizione di differenziabilità, vista in tre dimensioni — ed è la stessa nozione di contatto del primo ordine che definisce i vettori tangenti, dove due curve sono equivalenti quando, viste in una carta, la loro differenza è $o(t)$.</p>
+   <p>Ma la figura mostra anche il limite dell'immagine, ed è la ragione per cui il corso non la usa come definizione. <b>Questo piano è disegnato dentro $\mathbb{R}^{3}$</b>, e la sua posizione — inclinata così, appoggiata lì — è informazione sull'immersione, non sulla superficie. Una superficie astratta ha lo stesso spazio tangente senza avere nessun piano dove metterlo.</p>
+   <p>Nota infine che il piano <b>attraversa</b> la superficie invece di restarle da una parte: succede perché la sella curva verso l'alto in una direzione e verso il basso nell'altra. In un punto di massimo il piano resterebbe tutto sopra, in uno di minimo tutto sotto. <b>Quella distinzione è il segno della forma quadratica seconda</b>, e appartiene alla geometria con metrica — cioè al capitolo che questo corso non apre. <b>Il tangente vede solo il primo ordine, e del primo ordine non sa dire se si sta salendo su una collina o attraversando una sella.</b></p>`, plots:[{"kind":"surface3d","f":"x*x-y*y","xr":[-1.6,1.6],"yr":[-1.6,1.6],"n":40,"height":350,"tangent":{"x0":0.7,"y0":0.5,"span":0.7},"title":"la superficie e il suo piano tangente: contatto del primo ordine"}]}
+  },
+},
+
+{ num:'f4-11b', sezione:'gd-08b',
+  title:R`Il differenziale del determinante, e i tangenti a $SL(n)$ e a $O(n)$ nell’identità`,
+  fonte:R`Foglio 4, esercizio 11 (ii) · usa: il tangente come nucleo (Proposizione 4.1 delle note)`,
+  testo:R`Calcola $d_I(\det)$, il differenziale del determinante nell'identità, e usalo per determinare lo spazio tangente a $SL(n,\mathbb{R})$ nell'identità. Poi mostra che lo spazio tangente a $O(n)$ nell’identità è quello delle matrici antisimmetriche, e controlla che le dimensioni siano quelle dell’esercizio 7.`,
+  indizi:[
+   {label:R`Il differenziale`, body:R`
+    <p>Si usa la definizione con le curve, ed è il caso in cui si vede che conviene. Prendendo $\gamma(t)=I+tH$, che per $t$ piccolo sta in $GL(n)$:</p>
+    $\det(I+tH)=1+t\,\mathrm{tr}(H)+O(t^{2}),$
+    <p>perché nello sviluppo del determinante il termine lineare in $t$ raccoglie esattamente la somma dei minori diagonali, cioè la traccia. Derivando in $t=0$:</p>
+    $d_I(\det)(H)=\mathrm{tr}(H).$
+    <p><b>È uno dei conti più usati di tutta la matematica applicata</b>, e conviene ricordarlo nella forma generale $d_A(\det)(H)=\det(A)\,\mathrm{tr}(A^{-1}H)$, che per $A=I$ si riduce a questa. Si incontra ovunque compaia un cambio di variabili: la derivata del determinante jacobiano che governa come cambiano i volumi, l'equazione di Liouville in meccanica statistica, la formula per la variazione del determinante della metrica in relatività.</p>`},
+   {label:R`Lo spazio tangente`, body:R`
+    <p>$SL(n)=\det^{-1}(1)$, e lo spazio tangente è il nucleo del differenziale:</p>
+    $T_{SL(n),I}=\{H:\mathrm{tr}(H)=0\},$
+    <p>le matrici a <b>traccia nulla</b>. La dimensione è $n^{2}-1$, in accordo con l’Esempio 2.9 delle note. <b>Questo spazio si chiama $\mathfrak{sl}(n)$</b> ed è l'algebra di Lie del gruppo: tutta l'informazione infinitesima del gruppo è lì dentro.</p>
+    <p><b>Lo stesso metodo dà $\mathfrak{o}(n)$</b>: derivando $A^{T}A=I$ lungo una curva $\gamma(t)$ con $\gamma(0)=I$ e $\dot\gamma(0)=H$ si ottiene $\dot\gamma^{T}\gamma+\gamma^{T}\dot\gamma=0$, che in $t=0$ dà $H^{T}+H=0$: le matrici <b>antisimmetriche</b>, di dimensione $\frac{n(n-1)}{2}$, come nell’esercizio 7. Per $n=3$ sono tre parametri, e infatti una matrice antisimmetrica $3\times3$ si identifica con un vettore — il vettore velocità angolare, che è esattamente il modo in cui le rotazioni infinitesime compaiono in meccanica. <b>Vincolo simmetrico, tangente antisimmetrico</b>: è la regola che conviene tenere a mente, e che si ritrova ogni volta che un gruppo è definito da una forma bilineare da preservare.</p>`}
+  ],
+},
+
+{ num:'gd-08b-1', sezione:'gd-08b',
   title:R`SU(2), e perché è una sfera`,
-  fonte:R`il gruppo che compare in meccanica quantistica, trattato col teorema del valore regolare · dal movimento gd-08`,
+  fonte:R`il gruppo che compare in meccanica quantistica, trattato col teorema del valore regolare · dal movimento gd-08b`,
   testo:R`Sia $SU(2)=\{A\in M_2(\mathbb{C}):A^{*}A=I,\ \det A=1\}$. Trova la sua dimensione reale e mostra che è diffeomorfo a $S^{3}$.`,
   indizi:[
    {label:R`La forma esplicita`, body:R`
@@ -696,35 +907,194 @@ window.ESERCIZI = {
   },
 },
 
-{ num:'gd-08-2', sezione:'gd-08',
-  title:R`Quando il valore è critico: la fibra che cambia forma`,
-  fonte:R`il caso in cui il teorema tace, e si guarda cosa succede davvero · dal movimento gd-08`,
-  testo:R`Sia $F:\mathbb{R}^{3}\to\mathbb{R}$, $F(x,y,z)=x^{2}+y^{2}-z^{2}$. Trova i valori critici e descrivi $F^{-1}(c)$ per $c>0$, $c=0$, $c<0$.`,
+{ num:'gd-08b-2', sezione:'gd-08b',
+  title:R`Il gruppo simplettico e il gruppo unitario: lo spazio d’arrivo giusto`,
+  fonte:'Prova d’esame del 24 giugno 2026, punti (ii), (iii) e (vi), e il gruppo unitario con lo stesso metodo · dal movimento gd-08b',
+  testo:R`
+  <p>Sia $\Omega_{2n}=\begin{pmatrix}0&\mathrm{Id}_n\\-\mathrm{Id}_n&0\end{pmatrix}$ e sia $Sp(2n,\mathbb{R})=\{X\in M_{2n}(\mathbb{R}):\ X^{T}\Omega_{2n}X=\Omega_{2n}\}$ il gruppo simplettico.</p>
+  <p><b>(a)</b> Si dimostri che $Sp(2n,\mathbb{R})$ è una sottovarietà chiusa di $M_{2n}(\mathbb{R})$ e se ne calcoli la dimensione. <b>(b)</b> Si mostri che $Sp(2,\mathbb{R})=SL(2,\mathbb{R})$, e si controlli così la formula per $n=1$. <b>(c)</b> Con lo stesso metodo si calcoli la dimensione reale del gruppo unitario $U(n)=\{A\in M_n(\mathbb{C}):\ A^{*}A=\mathrm{Id}\}$.</p>`,
+  serve:R`
+  <p><b>Luoghi di zeri globali.</b> Se $F$ è liscia su tutto $M$, a valori in uno spazio vettoriale $W$, e $d_XF$ è suriettivo in ogni punto di $F^{-1}(0)\neq\emptyset$, allora $F^{-1}(0)$ è una sottovarietà chiusa di codimensione $\dim W$.</p>
+  <p><b>Il caso ortogonale</b> (esercizio 7). Per $O(n)$ l’arrivo giusto sono le matrici simmetriche, il differenziale è $A^{T}H+H^{T}A$ e una preimmagine di $S$ è $\tfrac12AS$.</p>`,
   indizi:[
-   {label:R`I valori critici`, body:R`
-    <p>$\nabla F=(2x,2y,-2z)$ si annulla solo nell'origine, dove $F=0$. <b>Quindi l'unico valore critico è $c=0$</b>, e tutti gli altri sono regolari — perciò le loro fibre sono superfici lisce di dimensione $3-1=2$.</p>`},
-   {label:R`Le tre fibre, e la transizione`, body:R`
-    <p>Conviene ragionare per sezioni: intersecando con un piano $z=k$ si ottiene la circonferenza $x^{2}+y^{2}=c+k^{2}$, che è non vuota quando $c+k^{2}\ge0$. Per $c>0$ questo accade per ogni $k$; per $c<0$ solo per $|k|\ge\sqrt{-c}$, e da lì la separazione in due pezzi.</p>
-   <p><b>$c>0$</b>: iperboloide a <i>una falda</i>, connesso, che si avvicina al cono all'infinito. <b>$c<0$</b>: iperboloide a <i>due falde</i>, con due componenti connesse. <b>$c=0$</b>: il cono, che non è una varietà nel vertice.</p>
-    <p><b>Il cono è il momento della transizione</b>: attraversando $c=0$ la superficie passa da una a due componenti, e non può farlo restando liscia — deve pizzicarsi. <b>Il valore critico è esattamente dove la topologia della fibra cambia</b>, e questa è l'osservazione centrale della teoria di Morse. Il teorema dei valori regolari, letto al contrario, dice che finché non si incontra un valore critico la fibra non cambia forma: è un <i>fibrato</i> sopra ogni intervallo di valori regolari.</p>
-    <p><b>La conseguenza pratica per gli esercizi</b>: quando si chiede «per quali $c$ l'insieme è una varietà, e di che tipo», la risposta si ottiene sempre in due mosse — trovare i valori critici, e poi studiare separatamente ciascuno degli intervalli in cui essi dividono il codominio.</p>`}
+   {label:'Lo spazio d’arrivo', body:R`
+   <p>Si pone $F(X)=X^{T}\Omega_{2n}X-\Omega_{2n}$. Siccome $\Omega_{2n}^{T}=-\Omega_{2n}$, trasponendo
+   $$(X^{T}\Omega_{2n}X)^{T}=X^{T}\Omega_{2n}^{T}X=-X^{T}\Omega_{2n}X:$$
+   $F$ prende valori nelle matrici <b>antisimmetriche</b> $\mathrm{Alt}(2n,\mathbb{R})$, di dimensione $\frac{2n(2n-1)}{2}=n(2n-1)$. È il passo dove si perde il conto: chi prende come arrivo tutto $M_{2n}(\mathbb{R})$ trova un differenziale che non è mai suriettivo.</p>`},
+   {label:'Il differenziale, e una preimmagine', body:R`
+   <p>Derivando lungo $t\mapsto X+tH$, $d_XF(H)=H^{T}\Omega_{2n}X+X^{T}\Omega_{2n}H$. Il suggerimento della prova è cercare la preimmagine nella forma $H=X\Omega_{2n}M$. Per $X\in Sp(2n,\mathbb{R})$, usando $X^{T}\Omega_{2n}X=\Omega_{2n}$ e $\Omega_{2n}^{2}=-\mathrm{Id}$:
+   $$d_XF(X\Omega_{2n}M)=M^{T}\Omega_{2n}^{T}\Omega_{2n}+\Omega_{2n}\Omega_{2n}M=M^{T}-M.$$
+   Data $Y$ antisimmetrica, con $M=-\tfrac12Y$ si ottiene $M^{T}-M=\tfrac12Y+\tfrac12Y=Y$. Quindi $H=-\tfrac12X\Omega_{2n}Y$ è una preimmagine di $Y$, e $d_XF$ è suriettivo.</p>`},
+   {label:'La dimensione, e il controllo con $n=1$', body:R`
+   <p>$Sp(2n,\mathbb{R})=F^{-1}(0)$ è un luogo di zeri globale con differenziale suriettivo, quindi una sottovarietà chiusa, di dimensione
+   $$\dim Sp(2n)=4n^{2}-n(2n-1)=n(2n+1).$$
+   Per $n=1$ si calcola direttamente: per ogni $X\in M_2(\mathbb{R})$ vale $X^{T}\Omega_{2}X=\det(X)\,\Omega_{2}$, quindi la condizione simplettica è $\det X=1$ e $Sp(2,\mathbb{R})=SL(2,\mathbb{R})$, che ha dimensione $4-1=3$. La formula dà $1\cdot3=3$. <b>È il controllo che conviene fare sempre</b>: il caso più piccolo, dove il gruppo è noto per altra via. Se i due numeri non coincidono, l’errore è quasi certamente nello spazio d’arrivo.</p>
+   <p>Nell’identità il tangente è il nucleo di $H\mapsto H^{T}\Omega_{2n}+\Omega_{2n}H$, cioè le $H$ con $\Omega_{2n}H$ simmetrica: è il punto (iv) della stessa prova.</p>`},
+   {label:'(c) Il gruppo unitario', body:R`
+   <p>$A^{*}A$ è sempre hermitiana, quindi l’arrivo giusto per $A\mapsto A^{*}A-\mathrm{Id}$ sono le matrici hermitiane: $n$ entrate reali sulla diagonale e $n(n-1)/2$ entrate complesse sopra, cioè dimensione reale $n+2\cdot\frac{n(n-1)}{2}=n^{2}$. La preimmagine è quella del caso ortogonale, $\tfrac12AS$ con $S$ hermitiana. Siccome $M_n(\mathbb{C})$ ha dimensione reale $2n^{2}$,
+   $$\dim U(n)=2n^{2}-n^{2}=n^{2}.$$
+   Per $n=1$ fa $1$: $U(1)$ è la circonferenza dei numeri complessi di modulo uno, il gruppo delle fasi.</p>
+   <p><b>La regola che emerge</b>: quando il gruppo preserva una forma, l’arrivo ha la simmetria della forma (simmetrica per il prodotto scalare, antisimmetrica per la forma simplettica, hermitiana per quella hermitiana) e il tangente nell’identità ha la simmetria opposta. Si ricostruisce in trenta secondi derivando il vincolo.</p>`}
   ],
+  costruzione:R`
+  <p><b>(a)</b> $F(X)=X^{T}\Omega_{2n}X-\Omega_{2n}$ prende valori in $\mathrm{Alt}(2n)$, di dimensione $n(2n-1)$. Il differenziale $H\mapsto H^{T}\Omega_{2n}X+X^{T}\Omega_{2n}H$ è suriettivo su $Sp(2n)$: una preimmagine di $Y$ è $-\tfrac12X\Omega_{2n}Y$. Quindi $Sp(2n)$ è una sottovarietà chiusa di dimensione $4n^{2}-n(2n-1)=n(2n+1)$.</p>
+  <p><b>(b)</b> Per $n=1$ la condizione simplettica è $\det X=1$, quindi $Sp(2)=SL(2)$, di dimensione $3=1\cdot(2+1)$.</p>
+  <p><b>(c)</b> Arrivo: le hermitiane, di dimensione reale $n^{2}$; $\dim U(n)=2n^{2}-n^{2}=n^{2}$.</p>`
 },
 
-{ num:'gd-08-c', sezione:'gd-08',
-  title:R`Controlla di aver capito — gd-08`,
-  fonte:R`domande di controllo sul movimento gd-08`,
+{ num:'gd-08b-3', sezione:'gd-08b',
+  title:R`Lo spazio tangente alla Grassmanniana, per due strade`,
+  fonte:'la carta invariante e il gruppo ortogonale · dai movimenti gd-03 e gd-08b',
+  testo:R`
+  <p>Sia $V=\mathbb{R}^{n}$ e sia $P_0$ un $k$-piano di $V$. <b>(a)</b> Usando la carta invariante $\psi_Q:\mathrm{Hom}(P_0,Q)\to G_k(V)$, con $Q$ un complementare di $P_0$, si descriva lo spazio tangente $T_{G_k(V),P_0}$ in un modo che non dipenda dalla scelta di $Q$. <b>(b)</b> Si conti la dimensione dello stesso spazio passando per la descrizione $G(k,n)\cong O(n)/\big(O(k)\times O(n-k)\big)$ e per lo spazio tangente a $O(n)$ nell’identità, e si controlli che le due risposte coincidano.</p>`,
+  serve:R`
+  <p><b>La carta invariante.</b> Fissato un complementare $Q$ di $P_0$, la mappa $\psi_Q(A)=(\iota+A)(P_0)$ manda $\mathrm{Hom}(P_0,Q)$ biiettivamente sull’aperto dei $k$-piani che incontrano $Q$ solo in $0$, ed è una carta della Grassmanniana con $\psi_Q(0)=P_0$.</p>
+  <p><b>Il tangente a $O(n)$ nell’identità</b> è lo spazio $\mathrm{Alt}(n)$ delle matrici antisimmetriche, di dimensione $n(n-1)/2$ (esercizio 11 del foglio 4).</p>`,
+  indizi:[
+   {label:'(a) Dalla carta invariante', body:R`
+   <p>Nel punto $P_0$, che nella carta corrisponde all’applicazione nulla, il tangente alla Grassmanniana si legge come il tangente a uno spazio vettoriale nella sua origine, cioè lo spazio stesso: $T_{G_k(V),P_0}\cong\mathrm{Hom}(P_0,Q)$. Questa identificazione dipende da $Q$. Ma $Q$ è un complementare di $P_0$, quindi è canonicamente isomorfo al quoziente $V/P_0$: ogni classe ha un unico rappresentante in $Q$. Si ottiene
+   $$T_{G_k(V),P_0}\ \cong\ \mathrm{Hom}(P_0,\,V/P_0),$$
+   che <b>non dipende dalla scelta di $Q$</b>, perché $V/P_0$ è costruito solo da $P_0$. Un vettore tangente a un piano è un modo di spostarlo, e spostarlo vuol dire assegnare a ogni sua direzione una direzione «fuori», in $V/P_0$. La dimensione è $k(n-k)$.</p>`},
+   {label:'(b) Dal gruppo che agisce', body:R`
+   <p>Il gruppo ortogonale agisce sui $k$-piani e li raggiunge tutti; i $k$-piani sono le matrici ortogonali a meno di quelle che fissano $P_0$, il sottogruppo $O(k)\times O(n-k)$ diagonale a blocchi. Il tangente a $O(n)$ nell’identità è $\mathrm{Alt}(n)$, e quello del sottogruppo è $\mathrm{Alt}(k)\oplus\mathrm{Alt}(n-k)$, le antisimmetriche diagonali a blocchi. Resta il blocco fuori diagonale, una matrice $k\times(n-k)$ libera, e il conto delle dimensioni è
+   $$\tfrac{n(n-1)}2-\tfrac{k(k-1)}2-\tfrac{(n-k)(n-k-1)}2=k(n-k).$$</p>
+   <p><b>Un’avvertenza di onestà</b>: che il tangente a un quoziente di gruppi sia il quoziente dei tangenti è un teorema sugli spazi omogenei che il corso non dimostra. Qui lo si usa per contare, e il fatto che il conto torni con quello della carta è il controllo.</p>`}
+  ],
+  costruzione:R`
+  <p><b>(a)</b> Nella carta $\psi_Q$ il punto $P_0$ è l’origine di $\mathrm{Hom}(P_0,Q)$, quindi $T_{G_k(V),P_0}\cong\mathrm{Hom}(P_0,Q)\cong\mathrm{Hom}(P_0,V/P_0)$, e l’ultima forma non dipende da $Q$. Dimensione $k(n-k)$.</p>
+  <p><b>(b)</b> $\dim\mathrm{Alt}(n)-\dim\mathrm{Alt}(k)-\dim\mathrm{Alt}(n-k)=k(n-k)$: i blocchi fuori diagonale. I due conti coincidono.</p>`
+},
+
+{ num:'es-2406', sezione:'gd-08b',
+  title:R`Prova del 24/06/2026, punto (vii): due campi su $Sp(2,\mathbb{R})$`,
+  fonte:'Prova d’esame del 24 giugno 2026, punto (vii) · usa: il tangente come nucleo, i campi su una sottovarietà',
+  testo:R`
+  <p>Dal punto (vi) della stessa prova, $Sp(2,\mathbb{R})=SL(2,\mathbb{R})=\{X\in M_2(\mathbb{R}):\ \det X=1\}$. Per $A=\begin{pmatrix}a&b\\c&d\end{pmatrix}\in Sp(2,\mathbb{R})$ si definiscano
+  $$X_A=\begin{pmatrix}a&-b\\c&-d\end{pmatrix},\qquad Y_A=\begin{pmatrix}0&a\\0&c\end{pmatrix}.$$
+  Si verifichi che $X_A,Y_A\in T_{Sp(2,\mathbb{R}),A}$ per ogni $A\in Sp(2,\mathbb{R})$, e che le assegnazioni $A\mapsto X_A$ e $A\mapsto Y_A$ definiscono due campi vettoriali lisci in $\mathfrak{X}(Sp(2,\mathbb{R}))$.</p>
+  <p><i>Suggerimento della prova:</i> prima adattare la descrizione dello spazio tangente nell’identità per descrivere $T_{Sp(2,\mathbb{R}),A}$.</p>`,
+  serve:R`
+  <p><b>Il tangente come nucleo</b> (Proposizione 4.1 delle note). Se vicino a $p$ la sottovarietà è $S\cap U=f^{-1}(0)$, con $d_qf$ suriettivo lungo $S\cap U$, allora $T_{S,p}=\ker d_pf$ dentro $T_{M,p}$.</p>
+  <p><b>Campi su una sottovarietà.</b> Se $\tilde X$ è un campo liscio sull’ambiente e $\tilde X_p\in T_{S,p}$ per ogni $p\in S$, allora $p\mapsto\tilde X_p$ è un campo liscio su $S$.</p>
+  <p><b>Il differenziale del determinante:</b> $d(\det)_A(H)=\operatorname{tr}\big(\operatorname{adj}(A)\,H\big)$, e $\operatorname{adj}(A)\,A=\det(A)\,\mathrm{Id}$.</p>`,
+  indizi:[
+   {label:'Il metodo, in due passi', body:R`
+   <p><b>Primo passo: il campo è tangente</b>, cioè è almeno un campo rozzo. Qui $Sp(2)=\det^{-1}(1)$, quindi basta controllare che $d(\det)_A$ si annulli su $X_A$ e su $Y_A$.</p>
+   <p><b>Secondo passo: il campo è liscio.</b> Le formule sono polinomi nelle entrate di $A$: definiscono un campo liscio su tutto $M_2(\mathbb{R})\cong\mathbb{R}^{4}$, tangente a $Sp(2)$ nei suoi punti, e la restrizione è liscia. Prova a fare il primo passo.</p>`},
+   {label:'Primo passo per $X_A$', body:R`
+   <p>Si riconosce che $X_A$ è $A$ moltiplicata a destra per $D=\mathrm{diag}(1,-1)$: $\begin{pmatrix}a&-b\\c&-d\end{pmatrix}=AD$. Allora
+   $$d(\det)_A(X_A)=\operatorname{tr}\big(\operatorname{adj}(A)\,A\,D\big)=\det(A)\operatorname{tr}D=0,$$
+   perché $D$ ha traccia nulla.</p>`},
+   {label:'Primo passo per $Y_A$, e la forma di tutti i campi tangenti', body:R`
+   <p>Allo stesso modo $Y_A=AN$ con $N=\begin{pmatrix}0&1\\0&0\end{pmatrix}$, nilpotente, e $\operatorname{tr}\big(\operatorname{adj}(A)\,A\,N\big)=\det(A)\operatorname{tr}N=0$.</p>
+   <p>La verifica non dipende dal punto: <b>ogni campo $A\mapsto AB$ con $\operatorname{tr}B=0$ è tangente a $SL(2)$</b>, e il suggerimento della prova è proprio questo: $T_{A}=A\cdot T_{\mathrm{Id}}$, con $T_{\mathrm{Id}}$ le matrici a traccia nulla. Sono i campi invarianti a sinistra.</p>`},
+   {label:'Secondo passo: la liscezza', body:R`
+   <p>Le mappe $A\mapsto AD$ e $A\mapsto AN$ sono lineari su tutto $M_2(\mathbb{R})$, quindi sono campi lisci dell’ambiente; nei punti di $Sp(2)$ sono tangenti per il primo passo. La loro restrizione è un campo liscio su $Sp(2)$.</p>`}
+  ],
+  costruzione:R`
+  <p>$X_A=AD$ e $Y_A=AN$ con $D=\mathrm{diag}(1,-1)$ e $N$ nilpotente, entrambe a traccia nulla. Su $Sp(2)=SL(2)=\det^{-1}(1)$ il tangente in $A$ è il nucleo di $H\mapsto\operatorname{tr}(\operatorname{adj}(A)H)$, e $\operatorname{tr}(\operatorname{adj}(A)AB)=\det(A)\operatorname{tr}B=0$ per $B=D,N$: i due campi sono tangenti. Sono restrizioni di campi lineari, quindi lisci, di $M_2(\mathbb{R})$: sono lisci su $Sp(2)$.</p>`
+},
+
+{ num:'es-2601', sezione:'gd-08b',
+  title:R`Prova del 26/01/2026, punti (vii)-(ix): due campi sulle matrici di rango uno`,
+  fonte:'Prova d’esame del 26 gennaio 2026, punti (vii), (viii) e (ix) · usa: il tangente come nucleo, i campi su una sottovarietà',
+  testo:R`
+  <p>Sia $\Sigma_1\subset M_2(\mathbb{R})\cong\mathbb{R}^{4}$ l’insieme delle matrici $2\times2$ di rango $1$, e sia $f(A)=\det A$. <b>(vii)</b> Si osservi che $f$ è liscia e che $\Sigma_1=f^{-1}(0)\setminus\{0\}$. <b>(viii)</b> Si dimostri che $0$ è un valore critico di $f$, ma che $f$ è trasversa a $\{0\}$ su $\mathbb{R}^{4}\setminus\{0\}$.</p>
+  <p>Per $A=\begin{pmatrix}a&b\\c&d\end{pmatrix}\in\Sigma_1$ si definiscano
+  $$X_A=\begin{pmatrix}0&-b\\0&-d\end{pmatrix},\qquad Y_A=\begin{pmatrix}-a&0\\-c&0\end{pmatrix}.$$
+  <b>(ix)</b> Si verifichi che $X_A,Y_A\in T_{\Sigma_1,A}$ per ogni $A\in\Sigma_1$, e che le assegnazioni $A\mapsto X_A$ e $A\mapsto Y_A$ definiscono due campi vettoriali lisci in $\mathfrak{X}(\Sigma_1)$.</p>
+  <p><i>Nota della prova:</i> basta verificarlo sull’aperto $\{x_{11}\neq0\}\cap\Sigma_1$, sugli altri aperti coordinati essendo analogo.</p>`,
+  serve:R`
+  <p><b>Il tangente come nucleo</b> (Proposizione 4.1 delle note): $T_{S,p}=\ker d_pf$ per una mappa di definizione locale $f$.</p>
+  <p><b>Campi su una sottovarietà.</b> La restrizione a $S$ di un campo liscio dell’ambiente, tangente a $S$ nei punti di $S$, è un campo liscio su $S$.</p>
+  <p><b>Trasversa a $\{0\}$</b>, per una funzione a valori reali, vuol dire che il suo differenziale non si annulla in nessun punto dove la funzione vale $0$: cioè che $0$ è un valore regolare.</p>`,
+  indizi:[
+   {label:'(vii)-(viii) Perché si toglie l’origine', body:R`
+   <p>Una matrice $2\times2$ ha rango $1$ se e solo se ha determinante nullo e non è la matrice nulla: $\Sigma_1=f^{-1}(0)\setminus\{0\}$. Il differenziale del determinante, derivando lungo $t\mapsto A+tH$ con $H=\begin{pmatrix}h_1&h_2\\h_3&h_4\end{pmatrix}$, è
+   $$d(\det)_A(H)=dh_1-ch_2-bh_3+ah_4=\operatorname{tr}\big(\operatorname{adj}(A)\,H\big),\qquad \operatorname{adj}(A)=\begin{pmatrix}d&-b\\-c&a\end{pmatrix}.$$
+   È la mappa nulla solo per $A=0$. Quindi l’unico punto critico di $f$ è l’origine, dove $f$ vale $0$: <b>$0$ è un valore critico</b>. Su $\mathbb{R}^{4}\setminus\{0\}$ il differenziale non si annulla mai, quindi $0$ è un valore regolare della restrizione: è la trasversalità del punto (viii), e dice che $\Sigma_1$ è una sottovarietà chiusa dell’aperto $\mathbb{R}^{4}\setminus\{0\}$, dunque localmente chiusa in $\mathbb{R}^{4}$, di dimensione $3$.</p>`},
+   {label:'(ix) Primo passo: i due campi sono tangenti', body:R`
+   <p>Con l’aggiunta:
+   $$\operatorname{tr}\big(\operatorname{adj}(A)\,X_A\big)=bc-ad,\qquad \operatorname{tr}\big(\operatorname{adj}(A)\,Y_A\big)=bc-ad,$$
+   cioè $-\det A$, che su $\Sigma_1$ è nullo: <b>i due campi sono tangenti</b>. Qui non si può scrivere $\det(A)\operatorname{tr}(A^{-1}H)$, perché le matrici di $\Sigma_1$ non sono invertibili: è il motivo per cui la forma con l’aggiunta è quella da ricordare.</p>
+   <p>Si vede anche perché: $X_A+Y_A=-A$, il campo radiale cambiato di segno. $\Sigma_1$ è un cono (se $A$ ha rango $1$, anche $tA$ per $t\neq0$), e il campo radiale è tangente a ogni cono.</p>`},
+   {label:'(ix) Secondo passo, e la nota sull’aperto $\{x_{11}\neq0\}$', body:R`
+   <p>$X_A=A\cdot\mathrm{diag}(0,-1)$ e $Y_A=A\cdot\mathrm{diag}(-1,0)$ sono lineari in $A$: sono campi lisci dell’aperto $\mathbb{R}^{4}\setminus\{0\}$, tangenti lungo $\Sigma_1$, e la restrizione è liscia.</p>
+   <p>La nota della prova chiede la stessa cosa in una carta. Sull’aperto $\{a\neq0\}$, una matrice di rango $1$ ha $d=bc/a$, quindi $(a,b,c)\mapsto\begin{pmatrix}a&b\\c&bc/a\end{pmatrix}$ è l’inversa di una carta di $\Sigma_1$. Nelle coordinate $(a,b,c)$ il campo $X_A$ ha componenti $(0,-b,0)$ e $Y_A$ ha componenti $(-a,0,-c)$: funzioni lisce delle coordinate. È il criterio delle componenti.</p>`}
+  ],
+  costruzione:R`
+  <p><b>(vii)</b> Rango $1$ equivale a $\det A=0$ con $A\neq0$. <b>(viii)</b> $d(\det)_A(H)=\operatorname{tr}(\operatorname{adj}(A)H)$ si annulla identicamente solo in $A=0$, dove $\det$ vale $0$: valore critico; su $\mathbb{R}^{4}\setminus\{0\}$ il valore $0$ è regolare, e $\Sigma_1$ è una sottovarietà localmente chiusa di dimensione $3$.</p>
+  <p><b>(ix)</b> $\operatorname{tr}(\operatorname{adj}(A)X_A)=\operatorname{tr}(\operatorname{adj}(A)Y_A)=-\det A=0$ su $\Sigma_1$: i campi sono tangenti. Sono restrizioni di campi lineari, quindi lisci; nella carta $(a,b,c)$ su $\{a\neq0\}$ le componenti sono $(0,-b,0)$ e $(-a,0,-c)$.</p>`
+},
+
+{ num:'es-1507', sezione:'gd-08b',
+  title:R`Prova del 15/07/2026, punto (vi): due campi su $O(1,1)$`,
+  fonte:'Prova d’esame del 15 luglio 2026, punto (vi), con la soluzione del docente · usa: il tangente come nucleo, i campi su una sottovarietà',
+  testo:R`
+  <p>Sia $I_{1,1}=\mathrm{diag}(1,-1)$ e sia $O(1,1)=\{X\in M_2(\mathbb{R}):\ X^{T}I_{1,1}X=I_{1,1}\}=F^{-1}(0)$, con $F(X)=X^{T}I_{1,1}X-I_{1,1}$ a valori nelle matrici simmetriche; dai punti precedenti della prova $0$ è un valore regolare di $F$. Per $A=\begin{pmatrix}a&b\\c&d\end{pmatrix}\in O(1,1)$ si definiscano
+  $$X_A=\begin{pmatrix}c&d\\a&b\end{pmatrix},\qquad Y_A=\begin{pmatrix}ac&ad\\a^{2}&ab\end{pmatrix}.$$
+  Si verifichi che $X_A,Y_A\in T_{O(1,1),A}$ per ogni $A\in O(1,1)$, e che le assegnazioni $A\mapsto X_A$ e $A\mapsto Y_A$ definiscono due campi vettoriali lisci in $\mathfrak{X}(O(1,1))$.</p>`,
+  serve:R`
+  <p><b>Il tangente come nucleo</b> (Proposizione 4.1 delle note): $T_{O(1,1),A}=\ker d_AF$.</p>
+  <p><b>Campi su una sottovarietà.</b> La restrizione a $S$ di un campo liscio dell’ambiente, tangente a $S$ nei punti di $S$, è un campo liscio su $S$.</p>`,
+  indizi:[
+   {label:'Il differenziale di $F$', body:R`
+   <p>Derivando lungo $t\mapsto A+tH$, per la regola del prodotto:
+   $$d_AF(H)=H^{T}I_{1,1}A+A^{T}I_{1,1}H.$$
+   La condizione di tangenza è che questa somma sia nulla per $H=X_A$.</p>`},
+   {label:'Primo passo per $X_A$: i due addendi', body:R`
+   <p>La soluzione del docente calcola i due addendi separatamente:
+   $$X_A^{T}I_{1,1}A=\begin{pmatrix}0&bc-ad\\ad-bc&0\end{pmatrix},\qquad A^{T}I_{1,1}X_A=\begin{pmatrix}0&ad-bc\\bc-ad&0\end{pmatrix}.$$
+   Sono due antisimmetriche opposte, e la somma è nulla: $X_A^{T}I_{1,1}A+A^{T}I_{1,1}X_A=0$. Il conto vale per <i>ogni</i> matrice $A$, non solo su $O(1,1)$, e c’è una ragione: $X_A=KA$ con $K=\begin{pmatrix}0&1\\1&0\end{pmatrix}$, e $I_{1,1}K=\begin{pmatrix}0&1\\-1&0\end{pmatrix}$ è antisimmetrica. $K$ sta nel tangente all’identità, che dal punto (iv) della prova è $\{I_{1,1}B:\ B\ \text{antisimmetrica}\}$: è il generatore delle trasformazioni di Lorentz del piano.</p>`},
+   {label:'Primo passo per $Y_A$', body:R`
+   <p>$Y_A=a\,X_A$. <b>Lo spazio tangente è uno spazio vettoriale</b>: moltiplicare un vettore tangente per uno scalare, anche se dipende dal punto, lo lascia tangente.</p>`},
+   {label:'Secondo passo: la liscezza', body:R`
+   <p>La soluzione del docente lo dice in una riga: le assegnazioni sono lisce perché le componenti sono restrizioni di funzioni polinomiali lisce su $\mathbb{R}^{4}$. È il secondo passo del metodo: $A\mapsto KA$ e $A\mapsto a\,KA$ sono campi lisci di $M_2(\mathbb{R})$, tangenti lungo $O(1,1)$, e la restrizione è liscia.</p>`}
+  ],
+  costruzione:R`
+  <p>$d_AF(H)=H^{T}I_{1,1}A+A^{T}I_{1,1}H$. Per $H=X_A=KA$ i due addendi sono antisimmetriche opposte, quindi $X_A\in\ker d_AF=T_{O(1,1),A}$; e $Y_A=aX_A$ è tangente perché $T_{O(1,1),A}$ è un sottospazio. Le componenti sono polinomi in $a,b,c,d$: i campi sono restrizioni di campi lisci dell’ambiente, quindi lisci.</p>`
+},
+
+{ num:'es-1802', sezione:'gd-08b',
+  title:R`Prova del 18/02/2026, punti (viii)-(ix): il campo $\Xi_A$ sulla varietà di Stiefel`,
+  fonte:'Prova d’esame del 18 febbraio 2026, punti (iv), (viii) e (ix) · usa: il tangente come nucleo, campo rozzo e campo liscio',
+  testo:R`
+  <p>Siano $n\ge k\ge1$ e sia $V_k(\mathbb{R}^{n})=\{X\in M_{n,k}(\mathbb{R}):\ X^{T}X=\mathrm{Id}_k\}$ la varietà di Stiefel: è una sottovarietà chiusa di $M_{n,k}(\mathbb{R})$, luogo di zeri di $F(X)=X^{T}X-\mathrm{Id}_k$ a valori in $\mathrm{Sym}_k(\mathbb{R})$, e il suo spazio tangente in $X$ è
+  $$T_{V_k(\mathbb{R}^n),X}=\{H\in M_{n,k}(\mathbb{R}):\ X^{T}H+H^{T}X=0\}.$$
+  Fissata $A\in M_{n,k}(\mathbb{R})$, sia $\Xi_A(X)=A-XA^{T}X$. <b>(viii)</b> Si verifichi che $\Xi_A$ definisce un campo vettoriale rozzo su $V_k(\mathbb{R}^{n})$. <b>(ix)</b> Si mostri che $\Xi_A\in\mathfrak{X}(V_k(\mathbb{R}^{n}))$.</p>`,
+  serve:R`
+  <p><b>Campo rozzo e campo liscio.</b> Un campo rozzo su $S$ è una sezione qualsiasi del fibrato tangente: un vettore $X_p\in T_{S,p}$ per ogni $p$, senza condizioni di regolarità. È liscio se lo è come mappa $S\to TS$, cioè se le sue componenti in carta sono lisce.</p>
+  <p><b>Campi su una sottovarietà.</b> La restrizione a $S$ di un campo liscio dell’ambiente, tangente a $S$ nei punti di $S$, è un campo liscio su $S$.</p>`,
+  indizi:[
+   {label:'Che cosa chiede ciascun punto', body:R`
+   <p>Il punto (viii) chiede solo che $\Xi_A(X)$ stia in $T_{V_k,X}$ per ogni $X\in V_k$: che sia una sezione, rozza. Il punto (ix) chiede la liscezza. La prova separa i due livelli apposta, ed è la distinzione fra la definizione di campo e il criterio di liscezza.</p>`},
+   {label:'(viii) Il conto', body:R`
+   <p>Si sostituisce $H=\Xi_A(X)$ nella condizione di tangenza. Siccome $\Xi_A^{T}=A^{T}-X^{T}AX^{T}$,
+   $$X^{T}\Xi_A+\Xi_A^{T}X=X^{T}A+A^{T}X-(X^{T}X)(A^{T}X)-(X^{T}A)(X^{T}X),$$
+   e se $X^{T}X=\mathrm{Id}_k$ gli ultimi due termini valgono $A^{T}X$ e $X^{T}A$: la somma è nulla. <b>$\Xi_A$ è tangente.</b></p>
+   <p>Il punto da guardare è che serve davvero $X\in V_k$. Per $k=1$ e $n=3$ il conto è scalare, con $X$ e $A$ vettori colonna, e la somma vale $2\big(1-|X|^2\big)\,(X\cdot A)$: nulla esattamente sulla sfera unitaria. <b>Il campo dell’ambiente non è tangente alle sfere di raggio diverso da uno</b>, ed è per questo che la prova chiede di verificare che sia un campo rozzo <i>su $V_k$</i>.</p>`},
+   {label:'(ix) La liscezza', body:R`
+   <p>$X\mapsto A-XA^{T}X$ è polinomiale nelle entrate di $X$: è un campo liscio su tutto $M_{n,k}(\mathbb{R})$, tangente a $V_k$ nei punti di $V_k$ per il punto (viii). La sua restrizione è un campo liscio su $V_k(\mathbb{R}^{n})$.</p>`}
+  ],
+  costruzione:R`
+  <p><b>(viii)</b> $X^{T}\Xi_A+\Xi_A^{T}X=X^{T}A+A^{T}X-(X^{T}X)(A^{T}X)-(X^{T}A)(X^{T}X)$, nulla quando $X^{T}X=\mathrm{Id}_k$: $\Xi_A(X)\in T_{V_k,X}$.</p>
+  <p><b>(ix)</b> $\Xi_A$ è la restrizione di un campo polinomiale, quindi liscio, di $M_{n,k}(\mathbb{R})$, tangente lungo $V_k$: è liscio su $V_k$.</p>`
+},
+
+{ num:'gd-08b-c', sezione:'gd-08b',
+  title:R`Controlla di aver capito — gd-08b`,
+  fonte:R`domande di controllo sul movimento gd-08b`,
   prefisso:'Risposta',
   testo:R`
   <ol>
-  <li>Un valore $c$ non assunto da $F$ è regolare o critico?</li>
-  <li>Perché il teorema dà una condizione sufficiente e non necessaria?</li>
-  <li>Che cosa garantisce che $F^{-1}(c)$ sia di Hausdorff e a base numerabile?</li>
+  <li>Che cosa garantisce che una sottovarietà localmente chiusa sia di Hausdorff e a base numerabile?</li>
+  <li>Perché la definizione di sottovarietà chiusa chiede la condizione anche nei punti che non stanno in $S$, e che cosa ne segue?</li>
+  <li>Lo spazio tangente $T_{S,p}$ è il nucleo di $d_pf$ per una mappa di definizione $f$. Perché non dipende da quale mappa di definizione si sceglie?</li>
   </ol>`,
   indizi:[
-   {label:R`domanda 1`, body:R`<b>Regolare</b>, per vacuità: la condizione «per ogni $p\in F^{-1}(c)$ il differenziale è suriettivo» è soddisfatta quando la fibra è vuota. E il teorema resta vero, perché l'insieme vuoto è una sottovarietà di qualunque dimensione. <b>Sembra un cavillo e serve</b>: nel teorema di Sard si afferma che quasi ogni valore è regolare, e senza questa convenzione bisognerebbe escludere a mano i valori non assunti.`},
-   {label:R`domanda 2`, body:R`Perché la conclusione può valere anche dove l'ipotesi cade: l'insieme $\{y^{3}=x^{3}\}$ ha gradiente nullo nell'origine ed è una retta, quindi una varietà. <b>Il teorema fornisce un certificato, non una caratterizzazione</b>: quando il certificato manca bisogna guardare l'insieme con altri strumenti, tipicamente un argomento di connessione locale.`},
-   {label:R`domanda 3`, body:R`Le eredita da $M$, essendo un <span class="str" data-str="omeomorfismo">sottospazio topologico</span> con la topologia indotta: entrambe le proprietà passano ai sottospazi. <b>È il vantaggio delle sottovarietà rispetto alle varietà astratte</b>, dove invece vanno verificate; e se $M$ è <span class="str" data-str="compattezza">compatta</span> anche la fibra lo è, perché è chiusa in un compatto — fatto che si usa continuamente per i gruppi come $O(n)$ e $SU(2)$.`}
+   {label:'domanda 1', body:R`La topologia di sottospazio: entrambe le proprietà passano ai sottospazi, e $S$ le eredita da $M$ (Proposizione 3.2 delle note). <b>È il vantaggio delle sottovarietà rispetto alle varietà astratte</b>, dove vanno verificate a mano; e se $M$ è compatta e $S$ è chiusa, anche $S$ è compatta, che è il modo in cui si dimostra la compattezza di $O(n)$ e di $SU(2)$.`},
+   {label:'domanda 2', body:R`Vicino a un punto $p\notin S$ la condizione dice che $S\cap U=f^{-1}(0)$ per un intorno $U$ di $p$, e un luogo di zeri è chiuso in $U$: quindi $S$ è chiusa in $M$. Viceversa, se $S$ è localmente chiusa ed è un chiuso di $M$, attorno a $p\notin S$ si prende $U=M\setminus S$ e la funzione costante $1$, che non ha zeri: la condizione vale. <b>Sottovarietà chiusa vuol dire localmente chiusa più chiusa come insieme</b>, ed è la differenza fra le prove del 18/02, 24/06 e 15/07 e quelle del 26/01 e del 14/09.`},
+   {label:'domanda 3', body:R`Perché $T_{S,p}$ è definito senza mappe di definizione: è l’immagine del differenziale dell’inclusione, $d_p\iota(T_{S,p})\subseteq T_{M,p}$. La Proposizione 4.1 dimostra che quell’immagine coincide con $\ker d_pf$ per <i>ogni</i> mappa di definizione $f$; quindi tutti quei nuclei sono lo stesso sottospazio, di dimensione $n-c$.`}
   ],
 },
 
@@ -1054,7 +1424,7 @@ window.ESERCIZI = {
   testo:R`Risolvi il problema di Cauchy $\partial_t f+x\,\partial_x f=0$ con dato $f(0,x)=g(x)$, e disegna mentalmente le caratteristiche.`,
   indizi:[
    {label:R`Le caratteristiche, e la soluzione`, body:R`
-    <p>Il campo è $X=\partial_t+x\,\partial_x$, e le sue curve integrali risolvono il sistema formato da $\dot t=1$ e $\dot x=x$. La prima dice che il parametro è il tempo stesso; la seconda è l&rsquo;equazione della dilatazione di gd-13, con soluzione esponenziale. <b>Le caratteristiche sono quindi le curve $x=x_0e^{t}$</b>, che si aprono a ventaglio dall&rsquo;asse dei tempi e non si incontrano mai.</p>
+    <p>Il campo è $X=\partial_t+x\,\partial_x$, e le sue curve integrali risolvono il sistema formato da $\dot t=1$ e $\dot x=x$. La prima dice che il parametro è il tempo stesso; la seconda è l&rsquo;equazione lineare più semplice, con soluzione esponenziale. <b>Le caratteristiche sono quindi le curve $x=x_0e^{t}$</b>, che si aprono a ventaglio dall&rsquo;asse dei tempi e non si incontrano mai.</p>
     <p>La soluzione è costante su ciascuna, e sulla retta iniziale vale $g$. Il punto da cui la caratteristica passante per $(t,x)$ proviene si ottiene tornando indietro nel tempo, cioè moltiplicando per l&rsquo;esponenziale negativo. <b>Quindi la soluzione è $g(xe^{-t})$</b>, e la verifica diretta conferma che annulla l&rsquo;equazione per qualunque $g$ derivabile.</p>`},
    {label:R`Che cosa fa al profilo, e perché e diverso dal trasporto`, body:R`
     <p>Il profilo non trasla: si <b>dilata</b>. Un dato concentrato attorno a $x=1$ si trova, al tempo $t$, concentrato attorno a $x=e^{t}$ e allargato dello stesso fattore. <b>L&rsquo;ampiezza però non cambia</b>, perché la soluzione è costante lungo le caratteristiche e non c&rsquo;è nessun termine che la faccia crescere o decrescere.</p>
@@ -1100,7 +1470,7 @@ window.ESERCIZI = {
   indizi:[
    {label:R`I tre conti`, body:R`
     <p><b>(a)</b> Le dimensioni sono $1$ e $2$ dentro $3$, quindi <b>$1+2-3$</b> dà zero: l&rsquo;intersezione generica è fatta di <b>punti isolati</b>. È la situazione della retta che buca un piano, ed è il caso che rende ben posto il problema «dove la traiettoria attraversa la superficie di rivelazione».</p>
-    <p><b>(b)</b> Due curve in quattro dimensioni: <b>$1+1-4$</b> dà meno due, un numero negativo. <b>L&rsquo;intersezione generica è vuota</b>: due curve nello spazio quadridimensionale, prese a caso, non si incontrano mai — e non solo, si possono sempre separare con una piccola perturbazione, perché la trasversalità è stabile. È lo stesso conto che in gd-09 diceva perché due superfici in $\mathbb{R}^{4}$ si incontrano in punti e in $\mathbb{R}^{3}$ lungo curve.</p>
+    <p><b>(b)</b> Due curve in quattro dimensioni: <b>$1+1-4$</b> dà meno due, un numero negativo. <b>L&rsquo;intersezione generica è vuota</b>: due curve nello spazio quadridimensionale, prese a caso, non si incontrano mai — e non solo, si possono sempre separare con una piccola perturbazione, perché la trasversalità è stabile. È lo stesso conto che dice perché due superfici in $\mathbb{R}^{4}$ si incontrano in punti e in $\mathbb{R}^{3}$ lungo curve.</p>
     <p><b>(c)</b> Due piani in quattro dimensioni: <b>$2+2-4$</b> dà zero, quindi <b>punti isolati</b>. È un caso istruttivo perché contraddice l&rsquo;intuizione tridimensionale, dove due piani o si incontrano lungo una retta o sono paralleli: in quattro dimensioni il caso generico è che si incontrino in un punto solo, e l&rsquo;incontro lungo una retta è la configurazione eccezionale.</p>`},
    {label:R`Come si usa il conto, in pratica`, body:R`
     <p><b>La regola operativa è che il conto va fatto prima, non dopo.</b> Se il risultato è negativo, cercare l&rsquo;intersezione è inutile: o non c&rsquo;è, o c&rsquo;è per una ragione speciale che va nominata. Se è zero, ci si aspetta un numero finito di punti e ha senso contarli. Se è positivo, l&rsquo;intersezione è essa stessa una sottovarietà e si può studiarne la geometria.</p>
@@ -1129,7 +1499,7 @@ window.ESERCIZI = {
   testo:R`Nel piano $(x,y)$ si consideri la curva parametrizzata $\gamma(s)=(s^{3}-s,\ s)$. È una sottovarietà? È il grafico di una funzione $y(x)$? E il grafico di una funzione $x(y)$?`,
   indizi:[
    {label:R`Le tre domande, che hanno tre risposte diverse`, body:R`
-    <p><b>È una sottovarietà immersa</b>, e la verifica è quella di gd-09: la derivata della parametrizzazione non si annulla mai, perché la seconda componente ha derivata costante uguale a uno. La curva è anche iniettiva, perché la seconda coordinata determina il parametro.</p>
+    <p><b>È una sottovarietà chiusa</b>, e la ragione più breve viene dalla terza domanda: la curva è il grafico $x=y^{3}-y$ di una funzione liscia di $y$, e il grafico di una funzione liscia è una sottovarietà chiusa. Si vede anche dalla parametrizzazione: la derivata non si annulla mai, perché la seconda componente ha derivata costante uguale a uno, e la curva è iniettiva, perché la seconda coordinata determina il parametro.</p>
     <p><b>Non è il grafico di una funzione di $x$</b>: la proiezione sull&rsquo;asse delle ascisse non è iniettiva, e infatti la prima componente assume lo stesso valore per parametri diversi — il polinomio cubico ha tre radici distinte nel valore zero. <b>Sopra l&rsquo;origine ci sono tre punti della curva</b>.</p>
     <p><b>È invece il grafico di una funzione di $y$</b>: la seconda coordinata è il parametro stesso, quindi la proiezione verticale è una biiezione e la curva si scrive come «$x$ è una funzione di $y$». <b>La stessa sottovarietà è un grafico rispetto a una proiezione e non rispetto all&rsquo;altra</b>, ed è tutto il contenuto dell&rsquo;osservazione con cui Diverio chiude il corso.</p>`},
    {label:R`La lettura in termini di trasversalità, e la fine del corso`, body:R`
