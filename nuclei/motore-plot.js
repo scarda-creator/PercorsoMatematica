@@ -18,9 +18,11 @@
   function fn2(expr) { return new Function('x', 'y',
     'var {sin,cos,tan,exp,log,log2,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,floor,round,hypot}=Math; return (' + expr + ');'); }
   function fn1(expr) { return new Function('x',
-    'var {sin,cos,tan,exp,log,sqrt,cbrt,abs,pow,sign,atan,asin,acos,sinh,cosh,tanh,PI,E,min,max,hypot}=Math; return (' + expr + ');'); }
+    'var {sin,cos,tan,exp,log,log2,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,floor,round,hypot}=Math; return (' + expr + ');'); }
+  /* le curve parametriche conoscono le stesse funzioni degli altri tipi: con la lista corta
+     di prima cosh e tanh davano «not defined» e la figura spariva (SO(1,1) in gd-02, isteresi in em-09) */
   function fnt(expr) { return new Function('t',
-    'var {sin,cos,tan,exp,log,sqrt,abs,pow,atan,PI,E,hypot}=Math; return (' + expr + ');'); }
+    'var {sin,cos,tan,exp,log,log2,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,floor,round,hypot}=Math; return (' + expr + ');'); }
 
   function mkCanvas(host, w, h) {
     var c = document.createElement('canvas');
@@ -465,7 +467,7 @@
     var h = spec.height || 400, w = spec.w || Math.min(560, host.clientWidth || 560);
     var cv = mkCanvas(host, w, h), g = cv.g;
     function fuv(e) { return new Function('u', 'v',
-      'var {sin,cos,tan,exp,log,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,hypot}=Math; return (' + e + ');'); }
+      'var {sin,cos,tan,exp,log,log2,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,floor,round,hypot}=Math; return (' + e + ');'); }
     var FX = fuv(spec.x), FY = fuv(spec.y), FZ = fuv(spec.z);
     var ur = spec.ur || [0, Math.PI], vr = spec.vr || [0, 2 * Math.PI];
     var nu = spec.nu || 26, nv = spec.nv || 34;
@@ -578,9 +580,9 @@
       g.fillText('↻ trascina per ruotare', 12, h - 12);
     }
     function fnt2(e) { return new Function('t',
-      'var {sin,cos,tan,exp,log,sqrt,abs,pow,sign,atan,atan2,PI,E,min,max,hypot}=Math; return (' + e + ');'); }
+      'var {sin,cos,tan,exp,log,log2,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,floor,round,hypot}=Math; return (' + e + ');'); }
     function fn3(e) { return new Function('x', 'y', 'z',
-      'var {sin,cos,tan,exp,log,sqrt,abs,pow,sign,atan,atan2,PI,E,min,max,hypot}=Math; return (' + e + ');'); }
+      'var {sin,cos,tan,exp,log,log2,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,floor,round,hypot}=Math; return (' + e + ');'); }
     render();
     var drag = false, lx, ly;
     cv.c.style.cursor = 'grab';
@@ -594,10 +596,40 @@
     return cv;
   }
 
+  // ---- IMMAGINE e VIDEO fatti fuori dal motore (2026-12-07) ---------------------
+  // Le figure 3D che il canvas non sa rendere leggibili (tubi, luce, trasparenze, sopra e
+  // sotto) si fanno con ManimGX in WSL e arrivano qui come file accanto al nucleo:
+  //   {kind:'img',   src:'gd-11-fibre-toro.png', alt, title}
+  //   {kind:'video', src:'gd-11-fibre-hopf.mp4', poster:'gd-11-fibre-hopf.png', alt, title}
+  // Stanno dentro un blocco plot come un pannello qualsiasi, cosi' un'immagine 3D puo' stare
+  // accanto a un grafico piano con una sola introduzione e una sola chiave di lettura.
+  // I conti della scena li verifica lo script che la disegna (asserzioni Python), non questa pagina.
+  function drawMedia(host, spec) {
+    var el = document.createElement(spec.kind === 'video' ? 'video' : 'img');
+    el.src = spec.src;
+    if (spec.kind === 'video') {
+      el.controls = true; el.loop = true; el.muted = true; el.playsInline = true;
+      el.preload = 'metadata'; if (spec.poster) el.poster = spec.poster;
+      if (spec.alt) el.setAttribute('aria-label', spec.alt);
+    } else { el.alt = spec.alt || spec.title || ''; el.loading = 'lazy'; }
+    el.style.cssText = 'display:block;width:100%;max-width:' + (spec.w || 560) + 'px;height:auto;' +
+      'margin:0 auto;border-radius:6px;background:' + COL.bg;
+    el.onerror = function () {
+      host.innerHTML = '<div style="color:#ff6b6b;font:13px Georgia">plot: manca ' + spec.src + '</div>';
+    };
+    // il riquadro della pagina si ferma a 560px, che va bene per un grafico disegnato ma non per
+    // un video con le didascalie dentro: qui comanda spec.w, fino alla larghezza della colonna
+    host.style.maxWidth = (spec.w || 560) + 'px';
+    host.style.width = '100%';
+    host.appendChild(el);
+    if (spec.title) caption(host, spec.title);
+  }
+
   window.PM_Plot = {
     render: function (host, spec) {
       host.style.margin = '14px auto';
-      try { return spec.kind === 'surface3d' ? draw3d(host, spec)
+      try { return spec.kind === 'img' || spec.kind === 'video' ? drawMedia(host, spec)
+                 : spec.kind === 'surface3d' ? draw3d(host, spec)
                  : spec.kind === 'param3d' ? draw3dparam(host, spec)
                  : spec.kind === 'curve3d' ? draw3dcurve(host, spec)
                  : draw2d(host, spec); }
