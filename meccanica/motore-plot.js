@@ -20,7 +20,7 @@
   function fn1(expr) { return new Function('x',
     'var {sin,cos,tan,exp,log,sqrt,cbrt,abs,pow,sign,atan,asin,acos,sinh,cosh,tanh,PI,E,min,max,hypot}=Math; return (' + expr + ');'); }
   function fnt(expr) { return new Function('t',
-    'var {sin,cos,tan,exp,log,sqrt,abs,pow,atan,PI,E,hypot}=Math; return (' + expr + ');'); }
+    'var {sin,cos,tan,exp,log,log2,sqrt,cbrt,abs,pow,sign,atan,atan2,asin,acos,sinh,cosh,tanh,PI,E,min,max,floor,round,hypot}=Math; return (' + expr + ');'); }
 
   function mkCanvas(host, w, h) {
     var c = document.createElement('canvas');
