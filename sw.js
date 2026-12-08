@@ -1,7 +1,8 @@
 /* sw.js — service worker di Tengri (Dedalo, 2026-07-21).
  * Scopo: rendere l'app installabile e usabile OFFLINE (treno, aula, metro).
- * Strategia: cache-first sui file del percorso, network-first solo per l'indice
- * (così un nucleo nuovo appare senza dover svuotare la cache).
+ * Strategia (dal 2026-12-08, v9): network-first per tutto cio' che sta su questo sito,
+ * con la cache come rete di salvataggio offline; cache-first solo per le librerie
+ * esterne, che portano la versione nell'indirizzo.
  * I progressi NON passano di qui: vivono in localStorage, non nella cache.
  */
 /* VER alzato a 'tengri-v7' il 2026-09-20 col battesimo della casa: le pagine di
@@ -15,8 +16,20 @@
    dove un service worker non esiste. Verde sul disco, vecchio sul suo schermo.
    La causa vera non e' questa versione mancata: e' la riga qui sotto che diceva «i
    nuclei sono scritti una volta e non cambiano». Non e' piu' vero da settembre — la
-   coda notturna li riscrive, e io ne ho rimontati settantaquattro in un colpo. */
-var VER = 'tengri-v8';
+   coda notturna li riscrive, e io ne ho rimontati settantaquattro in un colpo.
+
+   VER alzato a 'tengri-v9' il 2026-12-08: il terzo caso, e lo stesso difetto ancora.
+   Giuseppe: «prima mi diceva error 404 page not found». I tasti «movimento precedente /
+   successivo» li scrive nav-tengri.js, che sta nella radice e quindi NON era fra i file
+   vivi: era cache-first. Il 404 di quei tasti era stato riparato l'11-10, tre giorni dopo
+   l'ultimo salto di VER, e chi aveva gia' in cache la barra vecchia ha continuato a
+   ricevere i link rotti per due mesi, mentre il sito serviva la barra giusta (provati
+   sul sito tutti i 240 link: nessuno rotto). Due volte prima di questa la cura e' stata
+   aggiungere un'eccezione alla lista dei vivi, e la volta dopo mancava il file nuovo.
+   Ora la lista non c'e' piu': tutto cio' che sta su questo sito e' vivo, e cache-first
+   resta solo per le librerie esterne, che hanno la versione scritta nell'indirizzo e
+   quindi non cambiano davvero. Il salto di VER butta la cache con la barra vecchia. */
+var VER = 'tengri-v9';
 var BASE = [
   './',
   'index.html',
@@ -73,17 +86,20 @@ self.addEventListener('fetch', function (e) {
   // `pubblica-quiz.py` esiste per impedire, spostato di un passo piu' in la'.
   // Offline non si perde niente: se la rete manca si serve la copia in cache, come
   // prima. Si paga una richiesta di rete quando la rete c'e'.
-  var via = new URL(req.url, self.location.href).pathname;
-  var vivo = via.indexOf('/Quiz_') >= 0 ||          // i quattro quiz
-             via.indexOf('nuclei-indice') >= 0 ||   // l'elenco dei nuclei
-             via.indexOf('/nuclei/') >= 0 ||        // i movimenti: cambiano ogni notte
-             /(^|\/)(index\.html)?$/.test(via) ||   // la home e le sue sottocartelle
-             via.indexOf('stato.html') >= 0;        // il cruscotto dei lavori
+  // Dal 2026-12-08 (v9) qui non c'e' piu' un elenco dei file vivi: la barra, le pagine
+  // della radice e quelle dei corsi cambiano anche loro, e ogni file dimenticato
+  // nell'elenco restava fermo sul telefono. Vivo e' tutto cio' che sta sul nostro sito.
+  var vivo = new URL(req.url, self.location.href).origin === self.location.origin;
   if (vivo) {
     e.respondWith(
       fetch(req).then(function (r) {
-        var copia = r.clone();
-        caches.open(VER).then(function (c) { c.put(req, copia); });
+        // In cache solo le risposte intere e riuscite: un 404 messo in cache verrebbe
+        // servito offline al posto della pagina, e un pezzo di video (206) la cache
+        // lo rifiuta.
+        if (r && r.status === 200) {
+          var copia = r.clone();
+          caches.open(VER).then(function (c) { return c.put(req, copia); }).catch(function () {});
+        }
         return r;
       }).catch(function () { return caches.match(req); })
     );
