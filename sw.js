@@ -56,12 +56,32 @@ self.addEventListener('install', function (e) {
   );
 });
 
+/* Le pagine dei movimenti gia' aperte si ricaricano da sole quando entra un worker
+   nuovo (2026-12-08). Senza questo passo, buttare la cache vecchia non bastava: la
+   pagina aperta nel momento dell'aggiornamento aveva gia' in memoria la barra vecchia,
+   e il primo clic su «movimento precedente» dava ancora 404. Giuseppe l'ha visto in
+   Chrome subito dopo la pubblicazione della v9. Si ricaricano solo i movimenti, dove
+   stanno i tasti fra i movimenti; i quiz no, perche' una ricarica a meta' farebbe
+   perdere la domanda in corso. Succede una volta per worker nuovo, quindi non gira
+   in tondo.
+   La ricarica parte FUORI da waitUntil, e non e' un dettaglio: la prima stesura la
+   metteva dentro, e la pagina restava appesa per sempre. La ricarica e' una richiesta
+   che passa da questo worker, il worker non serve richieste finche' non ha finito di
+   attivarsi, e l'attivazione aspettava la ricarica. Visto in prova il 08-12, prima di
+   pubblicare. */
 self.addEventListener('activate', function (e) {
-  e.waitUntil(
-    caches.keys().then(function (k) {
-      return Promise.all(k.filter(function (x) { return x !== VER; }).map(function (x) { return caches.delete(x); }));
-    }).then(function () { return self.clients.claim(); })
-  );
+  var pronto = caches.keys().then(function (k) {
+    return Promise.all(k.filter(function (x) { return x !== VER; }).map(function (x) { return caches.delete(x); }));
+  }).then(function () { return self.clients.claim(); });
+  e.waitUntil(pronto);
+  pronto.then(function () { return self.clients.matchAll({ type: 'window' }); })
+    .then(function (aperte) {
+      aperte.forEach(function (c) {
+        if (c.navigate && new URL(c.url).pathname.indexOf('/nuclei/') >= 0) {
+          c.navigate(c.url).catch(function () {});
+        }
+      });
+    }).catch(function () {});
 });
 
 self.addEventListener('fetch', function (e) {
