@@ -193,7 +193,7 @@
     .sidebar{width:100%;flex:none;position:static;max-height:none;border-right:none;
       border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:4px;}
     .sidebar h2{width:100%;} .navitem{width:auto;}
-    .main{padding:20px 16px 80px;}
+    .main{padding:20px 16px 80px;width:100%;}
   }
 </style>
 </head>
@@ -376,7 +376,17 @@ MOVIMENTO*/
  {"tipo": "uguale", "sinistra": "Matrix([[1, 1],[u, u]]).det()", "vale": "0", "nota": "curva (r, u r): t'=1, x'=u; campo (1, u)", "dove": "06", "appare": "dà $1\\cdot u-u\\cdot1=0$"},
  {"tipo": "simbolico", "dove": "06", "appare": "\\sigma(r)=(0,r)", "perche": "parametrizzazione della retta t=0"},
  {"tipo": "simbolico", "dove": "06", "appare": "X=a\\,\\partial_t+b\\,\\partial_x", "perche": "forma generale del campo nel piano"},
- {"tipo": "simbolico", "dove": "06", "appare": "\\sigma(r)=(t(r),x(r))", "perche": "parametrizzazione generica della curva del dato"}
+ {"tipo": "simbolico", "dove": "06", "appare": "\\sigma(r)=(t(r),x(r))", "perche": "parametrizzazione generica della curva del dato"},
+ {"tipo": "uguale", "sinistra": "Matrix([2*x,2*y,2*z]).subs({x:0, y:0, z:1})", "vale": "Matrix([0,0,2])", "ipotesi": {"x": "real", "y": "real", "z": "real"}, "dove": "03", "appare": "\\nabla F=(0,0,2)"},
+ {"tipo": "uguale", "sinistra": "Matrix([2*x-1,2*y,0]).subs({x:0, y:0})", "vale": "Matrix([-1,0,0])", "ipotesi": {"x": "real", "y": "real", "z": "real"}, "dove": "03", "appare": "\\nabla G=(-1,0,0)"},
+ {"tipo": "uguale", "sinistra": "Matrix([0,0,2]).cross(Matrix([-1,0,0]))", "vale": "Matrix([0,-2,0])", "dove": "03", "appare": "\\nabla F\\times\\nabla G=(0,-2,0)"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([cos(t)**2, cos(t)*sin(t), sin(t)]), t).subs(t, pi/2)", "vale": "Matrix([0,-1,0])", "ipotesi": {"t": "real"}, "dove": "03", "appare": "\\gamma'(\\tfrac\\pi2)=(0,-1,0)"},
+ {"tipo": "simbolico", "dove": "07", "appare": "P(t,x_0)=(t,\\ x_0+t\\,e^{-x_0^{2}},\\ e^{-x_0^{2}})", "perche": "e' la parametrizzazione della superficie spazzata dalle caratteristiche: si definisce. Che u risolva Burgers prima della piega lo controlla la scena del disegno, per differenze finite"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([t, x0 + t*exp(-x0**2), exp(-x0**2)]), t)", "vale": "Matrix([1, exp(-x0**2), 0])", "ipotesi": {"t": "positive", "x0": "real"}, "dove": "07", "appare": "\\partial_tP=(1,\\ e^{-x_0^2},\\ 0)"},
+ {"tipo": "derivata", "espr": "x0 + t*exp(-x0**2)", "rispetto": ["x0"], "vale": "1-2*t*x0*exp(-x0**2)", "ipotesi": {"t": "positive", "x0": "real"}, "dove": "07", "appare": "J=1-2t\\,x_0e^{-x_0^{2}}"},
+ {"tipo": "uguale", "sinistra": "(1-2*t*x0*exp(-x0**2)).subs({t: sqrt(exp(1)/2), x0: 1/sqrt(2)})", "vale": "0", "dove": "07", "appare": "t^*=\\sqrt{e/2}"},
+ {"tipo": "uguale", "sinistra": "1/sqrt(2) + sqrt(exp(1)/2)*exp(-Rational(1,2))", "vale": "sqrt(2)", "dove": "07", "appare": "x^*=\\sqrt2"},
+ {"tipo": "uguale", "sinistra": "diff(Matrix([t, x0 + t*exp(-x0**2), exp(-x0**2)]), x0).subs(t, exp(x0**2)/(2*x0))", "vale": "Matrix([0, 0, -2*x0*exp(-x0**2)])", "ipotesi": {"x0": "positive"}, "dove": "07", "nota": "sulla piega t = 1/(2 x0 e^{-x0^2})", "appare": "\\partial_{x_0}P=(0,0,u_0'(x_0))"}
 ]
 CONTROLLO*/
 
@@ -472,15 +482,14 @@ CONTROLLO*/
   $$\gamma(t)=\big(\cos^{2}t,\ \cos t\sin t,\ \sin t\big),$$
   che sta sulla sfera, perché $\cos^{4}t+\cos^{2}t\sin^{2}t+\sin^{2}t=1$, e sul cilindro, perché $(\cos^{2}t-\tfrac12)^{2}+\cos^{2}t\sin^{2}t=\tfrac14$. Passa per $(1,0,0)$ due volte, per $t=0$ e per $t=\pi$, con velocità $(0,1,1)$ e $(0,1,-1)$: due direzioni diverse. <b>Nel solo punto non trasverso l&rsquo;intersezione si incrocia</b>, e un incrocio non è una sottovarietà. Altrove è una curva liscia, come il teorema promette.</p>
   <p>Il punto di tangenza è anche il punto instabile. Per il teorema di genericità, una perturbazione piccola e generica del cilindro rende l&rsquo;intersezione trasversa in ogni punto, e allora l&rsquo;incrocio sparisce: la curva si apre in una o due curve lisce, a seconda di come si perturba. La curva di Viviani è il caso di confine fra le due.</p>`},
-  {t:'plot', title:'La sfera, la curva di Viviani, e il punto in cui le superfici si toccano',
-   intro:R`La sfera unitaria con la curva di Viviani disegnata sopra, e la normale nel punto $(1,0,0)$, che è anche la normale del cilindro: le due superfici lì hanno lo stesso piano tangente. Trascina per ruotare e guarda la curva incrociarsi in quel punto.`,
+  {t:'plot', title:'La sfera, il cilindro, la curva di Viviani, e il punto in cui le superfici si toccano',
+   intro:R`La sfera unitaria e il cilindro $(x-\tfrac12)^{2}+y^{2}=\tfrac14$, traslucidi, e in rosso la curva di Viviani, dove si tagliano. Nel punto $(1,0,0)$ il piano tangente comune alle due superfici, con le due velocità della curva; al polo nord i due piani tangenti, che lì sono diversi.`,
    plots:[
-    {kind:'param3d', x:'sin(u)*cos(v)', y:'sin(u)*sin(v)', z:'cos(u)', ur:[0,3.14159], vr:[0,6.28319], nu:22, nv:30, height:340, pitch:0.25, yaw:1.2,
-     normal:{u0:1.5708, v0:0, len:0.5},
-     curves3d:[{x:'1.01*cos(t)*cos(t)', y:'1.01*cos(t)*sin(t)', z:'1.01*sin(t)', tr:[0,6.2832], n:240, col:'#d8a13a', width:3}],
-     title:'la curva di Viviani: un otto sulla sfera, con il nodo nel punto di tangenza'}
+    {kind:'img', src:'gd-17-viviani.png', w:760,
+     alt:'Una sfera verde acqua traslucida e un cilindro oro verticale che la tocca dall’interno; la loro intersezione è una curva rossa a otto. Nel punto dell’incrocio un quadrato bianco, il piano tangente comune, con due frecce viola; in cima, al polo nord, un quadrato verde orizzontale e uno oro verticale che si tagliano lungo una retta bianca',
+     title:'al polo i due piani tangenti si tagliano lungo la curva; in (1, 0, 0) coincidono, e la curva si incrocia'}
    ],
-   leggi:R`<p>La curva arancione fa un otto sulla sfera: parte da $(1,0,0)$, sale fino al polo nord, ridiscende dall&rsquo;altra parte del cilindro, torna in $(1,0,0)$, scende al polo sud e risale. Nei due poli la curva è liscia e le superfici si tagliano trasversalmente. Nel punto di partenza la curva passa due volte con due tangenti diverse, e la freccia bianca, normale alla sfera, è anche normale al cilindro: è il punto dove i due piani tangenti coincidono e la somma dei tangenti non riempie lo spazio.</p>
+   leggi:R`<p>La curva rossa fa un otto: parte da $(1,0,0)$, sale fino al polo nord, ridiscende dall&rsquo;altra parte del cilindro, torna in $(1,0,0)$, scende al polo sud e risale. Al polo nord i gradienti sono $\nabla F=(0,0,2)$ e $\nabla G=(-1,0,0)$, quindi i piani tangenti sono $z=1$ per la sfera, il quadrato verde, e $x=0$ per il cilindro, il quadrato oro. Sono diversi e sommano a tutto lo spazio, cioè le superfici lì sono trasverse, e si tagliano lungo la retta di direzione $\nabla F\times\nabla G=(0,-2,0)$, che è la tangente della curva, $\gamma'(\tfrac\pi2)=(0,-1,0)$: è la retta bianca. In $(1,0,0)$ invece il piano tangente è uno solo, $x=1$, il quadrato bianco: la somma dei due tangenti è quel piano, e non riempie lo spazio. La curva vi passa due volte, con le due velocità viola, che stanno entrambe nel piano, e lì si incrocia.</p>
    <p>Generale: due superfici si intersecano in una curva liscia dove i loro gradienti non sono paralleli, e dove lo sono l&rsquo;intersezione può avere singolarità. Accidentale: che la singolarità sia un incrocio semplice, e che sia una sola.</p>`}
 ]},
 
@@ -552,7 +561,7 @@ CONTROLLO*/
    <p>Generale: un dato si propaga lungo un campo quando la curva che lo porta è trasversa alle curve integrali, e la trasversalità è l&rsquo;invertibilità del differenziale della mappa che fa scorrere il dato. Accidentale: che le caratteristiche siano rette parallele.</p>`}
 ]},
 
-{ num:'07', title:'Il grafico dentro un prodotto, e lo shock come perdita di trasversalità', meta:'quando una sottovarietà del prodotto è un grafico · il profilo che si ripiega',
+{ num:'07', title:'Il grafico dentro un prodotto, e lo shock come perdita di trasversalità', meta:'quando una sottovarietà del prodotto è un grafico · la superficie di Burgers e la sua piega · il profilo che si ripiega',
   blocchi:[
   {t:'prosa', title:'Il grafico dentro un prodotto, e il caso quasi-lineare', tag:'idea', html:R`
   <p>Diverio chiude il corso con l'osservazione che lega i due argomenti: <b>quando una sottovarietà di un prodotto è il grafico di una funzione?</b> Se $\Gamma\subseteq M\times N$ ha la dimensione di $M$ ed è <b>trasversa</b> alle fibre $\{p\}\times N$, allora localmente è un grafico — perché la proiezione su $M$ ha differenziale invertibile, e si applica il teorema della funzione inversa.</p>
@@ -561,6 +570,15 @@ CONTROLLO*/
   <p><b>Il conto, su un dato concreto, perché la frase diventi un numero.</b> Si prenda come dato iniziale una gaussiana. La sua derivata è la gaussiana moltiplicata per il doppio opposto della variabile, e per trovare dove quella derivata è minima la si deriva ancora: viene <b>$(4x^{2}-2)e^{-x^{2}}$</b>, che si annulla nei due punti di ascissa un mezzo di radice di due in valore assoluto. Nel punto positivo la derivata del dato raggiunge il suo minimo, e il tempo di shock — l&rsquo;opposto del reciproco di quel minimo — vale <b>$\sqrt{e/2}$</b>, cioè poco meno di $1{,}17$.</p>
   <p><b>Prima di quell&rsquo;istante la superficie soluzione è un grafico e la funzione esiste</b>; dopo, la superficie continua a esistere come sottovarietà liscia dello spazio esteso — <b>non le succede nulla</b> — ma smette di essere trasversa alle fibre della proiezione, e quindi smette di essere il grafico di una funzione. <b>Questa è la differenza fra il punto di vista analitico e quello geometrico, ed è il guadagno dell&rsquo;ultima lezione</b>: per l&rsquo;analisi la soluzione «si rompe», per la geometria una proiezione smette di essere iniettiva, e l&rsquo;oggetto che si stava studiando è intatto.</p>
   <div class="note"><b>Perché è il modo giusto di chiudere il corso.</b> L'ultima lezione non introduce uno strumento nuovo: prende la condizione più tecnica incontrata — «il campo non sia tangente» — e mostra che era un caso particolare della nozione più generale di tutte. <b>Il corso finisce facendo vedere che i suoi pezzi erano lo stesso pezzo</b>, ed è il tipo di chiusura che rende un corso una teoria invece che un elenco.</div>`},
+  {t:'plot', title:'La superficie di Burgers nello spazio (t, x, u), e la sua piega',
+   intro:R`Le caratteristiche di $\partial_tu+u\,\partial_xu=0$ con il dato gaussiano partono da $x_0$ con velocità $e^{-x_0^{2}}$, e al variare del punto di partenza $x_0$ e del tempo $t$ spazzano la superficie $P(t,x_0)=(t,\ x_0+t\,e^{-x_0^{2}},\ e^{-x_0^{2}})$ dello spazio esteso. Le tre curve sono le sue fette a tempo fisso, gli stessi profili delle tre istantanee che seguono.`,
+   plots:[
+    {kind:'img', src:'gd-17-burgers.png', w:760,
+     alt:'Una superficie verde acqua sopra il piano (t, x): davanti, a t = 0, il profilo bianco a campana; più indietro il profilo oro, che in un punto rosso diventa verticale, e in fondo il profilo viola che si rovescia a forma di S; una curva rossa parte dal punto rosso con due rami, e sotto, sul piano, le caratteristiche grigie cominciano a incrociarsi',
+     title:'la superficie resta liscia; è la sua proiezione sul piano (t, x) che smette di essere invertibile'}
+   ],
+   leggi:R`<p>La superficie è liscia a ogni tempo: i due vettori $\partial_tP=(1,\ e^{-x_0^2},\ 0)$ e $\partial_{x_0}P$ non sono mai paralleli, perché il primo ha la componente lungo $t$ e il secondo no. Sopra il piano $(t,x)$ è un grafico finché la proiezione $(t,x_0)\mapsto(t,x)$ ha jacobiano diverso da zero, e il jacobiano è $J=1-2t\,x_0e^{-x_0^{2}}$. Si annulla la prima volta per $x_0=1/\sqrt2$, al tempo di shock $t^*=\sqrt{e/2}$, sopra il punto $x^*=\sqrt2$: è il punto rosso. Lì $\partial_{x_0}P=(0,0,u_0'(x_0))$ è verticale, e la superficie, senza smettere di essere liscia, smette di essere trasversa alle fibre verticali della proiezione.</p>
+   <p>La curva rossa è la piega, dove $J=0$, con due rami che partono dal punto di shock. La sua ombra sul piano $(t,x)$ è il luogo dove le caratteristiche, le rette grigie, cominciano a incrociarsi. La fetta oro, al tempo $t^*$, ha la tangente verticale nel punto rosso; la fetta viola, a $t=2{,}5$, attraversa la piega due volte, e sopra un intervallo di $x$ ha tre valori. Generale: una sottovarietà di un prodotto è localmente un grafico dove è trasversa alle fibre, e smette di esserlo lungo una piega. Accidentale: il dato gaussiano, e la forma a cuspide della piega.</p>`},
   {t:'plot', title:'Il profilo che si ripiega: lo shock come perdita di trasversalità',
    intro:R`La soluzione di Burgers con dato gaussiano, a tre istanti. Ogni punto del profilo viaggia con velocità pari alla propria quota, quindi la cresta avanza più in fretta della base: prima il fronte si irripidisce, poi si rovescia.`,
    plots:[

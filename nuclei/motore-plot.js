@@ -8,7 +8,11 @@
  *   contour  {f, xr, yr, levels:[...]}               insiemi/curve di livello f(x,y)=c
  *   phase    {fx, fy, xr, yr, seeds:[[x,y]...], n?}  ritratto di fase EDO (campo + traiettorie RK4)
  *   surface3d{f, xr, yr, n?}                          superficie z=f(x,y), RUOTABILE (trascina)
+ *   schema   {xr, yr, axes?:false}                    solo sovrapposizioni: un disegno, non un grafico
+ *   coform2d {fa, fb, xr, yr, n?, nmax?}              covettore a dx + b dy come pila di trattini
  * Comune: {title, xlabel, ylabel, height?}
+ * Sovrapposizioni dei 2D: rings, segs, marks, paths [{x,y,tr,col,width,dash,arrow,label}],
+ * texts [{x,y,t,col,size}]. Le etichette di tutte si spostano da sole se toccano un'altra.
  */
 (function () {
   /* palette allineata ai nuclei (bg #0e1117, accent #4c8dff, pro #b98cff, gram #5eead4) */
@@ -29,6 +33,11 @@
     var dpr = window.devicePixelRatio || 1;
     c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px';
     c.style.display = 'block'; c.style.borderRadius = '10px'; c.style.background = COL.bg;
+    /* mai piu' largo del suo riquadro (2026-12-07): nei blocchi a due pannelli il canvas nasce
+       largo 430 px e il riquadro, in una colonna stretta, ne misura 300; la parte che sporgeva
+       finiva sotto il pannello accanto e si portava via le etichette di destra. Con l'altezza
+       automatica il disegno si scala intero, nelle proporzioni degli attributi width/height. */
+    c.style.maxWidth = '100%'; c.style.height = 'auto';
     host.appendChild(c);
     var g = c.getContext('2d'); g.scale(dpr, dpr);
     return { c: c, g: g, w: w, h: h };
@@ -119,14 +128,17 @@
     if (!yr) yr = spec.yr || [-3, 3];
     // isometria di default per i kind "metrici" (dove il cerchio DEVE essere un cerchio)
     var eq = spec.equal !== undefined ? spec.equal
-           : (spec.kind === 'contour' || spec.kind === 'curve' || spec.kind === 'field2d' || spec.kind === 'phase');
+           : (spec.kind === 'contour' || spec.kind === 'curve' || spec.kind === 'field2d' || spec.kind === 'phase' ||
+              spec.kind === 'schema' || spec.kind === 'coform2d');
     if (eq) {   // riquadro aderente: niente banda vuota attorno alla figura
       var sx0 = xr[1] - xr[0], sy0 = yr[1] - yr[0];
       var tw = 2 * pad + (h - 2 * pad) * sx0 / sy0;
       if (tw <= w) w = tw; else h = 2 * pad + (w - 2 * pad) * sy0 / sx0;
     }
     var cv = mkCanvas(host, w, h), g = cv.g, m = mapper(w, h, xr, yr, pad, eq);
-    axes2d(g, m, w, h, pad, spec.ticks);
+    // un disegno geometrico (cerchi, archi, raggi) non e' un grafico: griglia e numeri lo sporcano
+    if (spec.axes !== false) axes2d(g, m, w, h, pad, spec.ticks);
+    var etichetta = collocatore(g, w, h);
     if (spec.kind === 'func2d') {
       // una o più curve y=f(x). spec.curves=[{f, col, label, dash, width}] disegna una famiglia;
       // altrimenti la singola spec.f. Le curve condividono assi/scala.
@@ -174,6 +186,36 @@
           g.fillStyle = '#fff'; g.beginPath(); g.arc(m.X(s[0]), m.Y(s[1]), 3, 0, 7); g.fill();
         });
       }
+    } else if (spec.kind === 'coform2d') {
+      /* IL COVETTORE COME PILA (2026-12-07). Una forma a dx + b dy in un punto non e' una
+       * freccia: e' la famiglia di rette parallele a x + b y = costante, fitta quanto e' grande
+       * la forma. Disegnarla come il vettore (a, b) e' la confusione che gd-19 insegna a evitare.
+       * In ogni cella: trattini lungo (-b, a), equispaziati lungo (a, b) su un tratto fisso, in
+       * numero proporzionale a |(a, b)| (nmax nella cella piu' intensa); la tacca sul trattino di
+       * mezzo dice da che parte la forma cresce. Densita' vera, non lunghezza. */
+      var fa = fn2(spec.fa), fb = fn2(spec.fb), nc = spec.n || 9, nmax = spec.nmax || 5;
+      var cwx = (xr[1] - xr[0]) / nc, cwy = (yr[1] - yr[0]) / nc, mmax = 0, celle = [];
+      for (var ia = 0; ia < nc; ia++) for (var ib = 0; ib < nc; ib++) {
+        var cx = xr[0] + (ia + 0.5) * cwx, cy = yr[0] + (ib + 0.5) * cwy, A = fa(cx, cy), Bv = fb(cx, cy);
+        var mg = Math.hypot(A, Bv); if (!isFinite(mg)) continue;
+        mmax = Math.max(mmax, mg); celle.push([cx, cy, A, Bv, mg]);
+      }
+      var latoPx = Math.min(m.X(xr[0] + cwx) - m.X(xr[0]), m.Y(yr[0]) - m.Y(yr[0] + cwy)) * 0.78;
+      celle.forEach(function (c) {
+        var nl = mmax > 0 ? Math.round(c[4] / mmax * nmax) : 0; if (nl < 1) return;
+        var nx = c[2] / c[4], ny = -c[3] / c[4];          // normale in pixel (y verso il basso)
+        var tx = -ny, ty = nx, X0 = m.X(c[0]), Y0 = m.Y(c[1]), col = spec.col || COL.c1;
+        g.strokeStyle = col; g.lineWidth = 1.6;
+        for (var q = 0; q < nl; q++) {
+          var o = (q + 0.5) / nl * latoPx - latoPx / 2, ox = X0 + nx * o, oy = Y0 + ny * o;
+          g.beginPath(); g.moveTo(ox - tx * latoPx / 2, oy - ty * latoPx / 2);
+          g.lineTo(ox + tx * latoPx / 2, oy + ty * latoPx / 2); g.stroke();
+        }
+        if (spec.verso !== false) {                       // tacca: verso in cui la forma cresce
+          var ex = X0 + nx * latoPx / 2 + nx * 5, ey = Y0 + ny * latoPx / 2 + ny * 5;
+          arrow(g, X0 + nx * latoPx / 2 - nx * 2, Y0 + ny * latoPx / 2 - ny * 2, ex, ey, spec.colVerso || COL.c2);
+        }
+      });
     } else if (spec.kind === 'contour') {
       // strati: quello base (spec.f) + eventuali spec.overlays [{f, levels, col, label, dash}]
       // `width` va copiato nello strato base: senza, uno spec che chiede width:2.4
@@ -235,6 +277,23 @@
         }
       });
     }
+    // paths: [{x, y, tr, col?, width?, dash?, arrow?, label?, lx?, ly?}] — curve parametriche in t
+    // sovrapposte (archi di cerchio, cammini, insiemi), con la punta in fondo se `arrow`.
+    if (spec.paths) spec.paths.forEach(function (P) {
+      var PX = fnt(P.x), PY = fnt(P.y), tr = P.tr || [0, 2 * Math.PI], col = P.col || COL.c3, ult = null, pen = null;
+      g.strokeStyle = col; g.lineWidth = P.width || 2.2; g.setLineDash(P.dash ? [5, 4] : []); g.beginPath();
+      for (var k = 0; k <= 300; k++) { var t = tr[0] + (tr[1] - tr[0]) * k / 300, px = m.X(PX(t)), py = m.Y(PY(t));
+        if (!isFinite(px) || !isFinite(py)) continue; pen = ult; ult = [px, py];
+        pen ? g.lineTo(px, py) : g.moveTo(px, py); }
+      g.stroke(); g.setLineDash([]);
+      if (P.arrow && pen && ult) arrow(g, pen[0], pen[1], ult[0], ult[1], col);
+      if (P.label) { var tm = tr[0] + (tr[1] - tr[0]) / 2;
+        etichetta(P.label, m.X(P.lx !== undefined ? P.lx : PX(tm)), m.Y(P.ly !== undefined ? P.ly : PY(tm)) - 6, 'center', col, '12px Georgia'); }
+    });
+    // texts: [{x, y, t, col?, size?, align?}] — scritte libere (nomi di punti, di insiemi)
+    if (spec.texts) spec.texts.forEach(function (T) {
+      etichetta(T.t, m.X(T.x), m.Y(T.y), T.align || 'center', T.col || COL.ink, (T.size || 13) + 'px Georgia');
+    });
     // rings: [{r, x?, y?, col?, dash?, label?}] — cammini circolari di riferimento (circuitazione)
     if (spec.rings) spec.rings.forEach(function (R) {
       var cxr = R.x || 0, cyr = R.y || 0, col = R.col || '#ff9b6b';
@@ -247,12 +306,8 @@
        * lo ignorava, e sei nuclei lo passavano da luglio senza che comparisse — fra cui
        * `12-cauchy` con due cerchi di cui uno «esclude», indistinguibili in pagina. Posizione
        * di default in cima al cerchio; `lx`/`ly` la spostano, come in `segs`. */
-      if (R.label) {
-        g.font = '12px Georgia'; g.fillStyle = col; g.textAlign = 'center';
-        g.fillText(R.label, m.X(R.lx !== undefined ? R.lx : cxr),
-                            m.Y(R.ly !== undefined ? R.ly : cyr + R.r) - 6);
-        g.textAlign = 'left';
-      }
+      if (R.label) etichetta(R.label, m.X(R.lx !== undefined ? R.lx : cxr),
+                             m.Y(R.ly !== undefined ? R.ly : cyr + R.r) - 6, 'center', col, '12px Georgia');
     });
     // segs: [{x1,y1,x2,y2, col?, width?, dash?, arrow?, label?, lx?, ly?}] — segmenti retti.
     // Nati per la GEOMETRIA di Hilbert (vettore, proiezione, errore ortogonale): il disegno
@@ -264,12 +319,8 @@
       if (S.arrow) { arrow(g, X1, Y1, X2, Y2, col); }
       else { g.strokeStyle = col; g.lineWidth = S.width || 2.2; g.beginPath(); g.moveTo(X1, Y1); g.lineTo(X2, Y2); g.stroke(); }
       g.setLineDash([]);
-      if (S.label) {
-        g.font = '12px Georgia'; g.fillStyle = col; g.textAlign = 'center';
-        g.fillText(S.label, m.X(S.lx !== undefined ? S.lx : (S.x1 + S.x2) / 2),
-                            m.Y(S.ly !== undefined ? S.ly : (S.y1 + S.y2) / 2));
-        g.textAlign = 'left';
-      }
+      if (S.label) etichetta(S.label, m.X(S.lx !== undefined ? S.lx : (S.x1 + S.x2) / 2),
+                             m.Y(S.ly !== undefined ? S.ly : (S.y1 + S.y2) / 2), 'center', col, '12px Georgia');
     });
     // marks: [{x, y, label?, col?, hollow?}] — punti notevoli (ottimi, tangenze, punti critici)
     if (spec.marks) spec.marks.forEach(function (P) {
@@ -277,11 +328,8 @@
       g.beginPath(); g.arc(px, py, 4.5, 0, 7);
       if (P.hollow) { g.strokeStyle = col; g.lineWidth = 2; g.stroke(); g.fillStyle = COL.bg; g.fill(); g.stroke(); }
       else { g.fillStyle = col; g.fill(); g.strokeStyle = COL.bg; g.lineWidth = 1.5; g.stroke(); }
-      if (P.label) {
-        g.font = '11px Georgia'; g.fillStyle = col; g.textAlign = P.left ? 'right' : 'left';
-        g.fillText(P.label, px + (P.left ? -8 : 8), py + (P.up ? -8 : 14));
-        g.textAlign = 'left';
-      }
+      if (P.label) etichetta(P.label, px + (P.left ? -8 : 8), py + (P.up ? -8 : 14),
+                             P.left ? 'right' : 'left', col, '11px Georgia');
     });
     if (spec.title) caption(host, spec.title);
     return cv;
@@ -435,6 +483,28 @@
     window.addEventListener('mousemove', function (e) { if (!drag) return; state.yaw += (e.clientX - lx) * 0.01; state.pitch += (e.clientY - ly) * 0.01; state.pitch = Math.max(-1.4, Math.min(1.4, state.pitch)); lx = e.clientX; ly = e.clientY; render(); });
     if (spec.title) caption(host, spec.title);
     return cv;
+  }
+
+  /* LE ETICHETTE CHE SI SOVRAPPONEVANO (censimento GD, 2026-12-07: gd-02/2, gd-02/4, gd-14/1).
+   * Il motore metteva ogni etichetta dove la si dichiarava, e due etichette vicine finivano una
+   * sull'altra. Qui ogni etichetta prende il primo posto libero fra quello chiesto e alcuni
+   * spostamenti brevi (sopra, sotto, ai lati), dentro il riquadro; se non ce n'e' nessuno resta
+   * dove la si e' chiesta. Si ripara una volta nel motore, non a mano figura per figura. */
+  function collocatore(g, w, h) {
+    var occupati = [];
+    var prove = [[0, 0], [0, -13], [0, 13], [14, 0], [-14, 0], [0, -26], [0, 26], [22, -13], [-22, -13], [22, 13], [-22, 13], [0, -39], [0, 39]];
+    return function (txt, x, y, align, col, font) {
+      g.font = font; var tw = g.measureText(txt).width, th = parseInt(font, 10) || 12;
+      var x0 = align === 'center' ? -tw / 2 : align === 'right' ? -tw : 0, scelta = null;
+      for (var i = 0; i < prove.length && !scelta; i++) {
+        var r = { a: x + prove[i][0] + x0 - 2, b: y + prove[i][1] - th, c: x + prove[i][0] + x0 + tw + 2, d: y + prove[i][1] + 3 };
+        if (r.a < 2 || r.c > w - 2 || r.b < 2 || r.d > h - 2) continue;
+        if (occupati.every(function (o) { return r.c <= o.a || r.a >= o.c || r.d <= o.b || r.b >= o.d; })) scelta = [prove[i], r];
+      }
+      if (!scelta) scelta = [[0, 0], { a: x + x0, b: y - th, c: x + x0 + tw, d: y + 3 }];
+      occupati.push(scelta[1]);
+      g.fillStyle = col; g.textAlign = align; g.fillText(txt, x + scelta[0][0], y + scelta[0][1]); g.textAlign = 'left';
+    };
   }
 
   function legend(g, items, pad, w) {
