@@ -97,9 +97,21 @@
     "  text-transform:uppercase;cursor:default;user-select:none}",
     "@media(max-width:420px){.tgn .marchio{display:none}}",
     ".tgn .sp{flex:1;min-width:8px}",
-    ".tgn .vicini{display:flex;gap:6px;flex-wrap:wrap}",
-    ".tgn .vicini a{max-width:min(42vw,300px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-    "@media(max-width:640px){.tgn .vicini{width:100%;order:9}}"
+    /* RIPARATO il 2026-12-08 (Giuseppe: «aggiustare il pulsante per cambiare tra i
+       movimenti»). Il bottone e' inline-flex, e su un contenitore flex `text-overflow`
+       non agisce: il testo veniva tagliato a secco al bordo, senza puntini, e la freccia
+       del «successivo», che sta in fondo, finiva fuori dal bottone. I due bottoni
+       sembravano uguali. Ora la freccia e' un pezzo a se' che non si stringe mai, e
+       solo il titolo si accorcia, con i puntini. */
+    ".tgn .vicini{display:flex;gap:6px;min-width:0}",
+    ".tgn .vicini a{max-width:min(40vw,340px);min-width:0}",
+    ".tgn .vicini .fr{flex:none;font-weight:700}",
+    ".tgn .vicini .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    /* Sul telefono i due bottoni vanno su una riga loro, meta' larghezza ciascuno: il
+       precedente a sinistra, il successivo a destra, anche quando c'e' solo lui. */
+    "@media(max-width:640px){.tgn .vicini{width:100%;order:9}",
+    "  .tgn .vicini a{flex:0 1 calc(50% - 3px);max-width:none}",
+    "  .tgn .vicini a.succ{justify-content:flex-end;margin-left:auto}}"
   ].join("");
   document.head.appendChild(css);
 
@@ -167,14 +179,16 @@
       // 2026-10-11. `nuclei-indice.js`, poco sotto, sta davvero un piano su: li' `base`
       // ci vuole, ed e' quel contrasto a rendere sbagliato l'uso qui.
       if (k > 0) {
-        h += '<a href="' + stesso[k - 1].file.split("/").pop() +
-             '" title="' + testo(stesso[k - 1].titolo) + '">&#8592; ' +
-             breve(stesso[k - 1].titolo) + "</a>";
+        h += '<a class="prec" href="' + stesso[k - 1].file.split("/").pop() +
+             '" title="Movimento precedente: ' + testo(stesso[k - 1].titolo) + '">' +
+             '<span class="fr">&#8592;</span><span class="tt">' +
+             breve(stesso[k - 1].titolo) + "</span></a>";
       }
       if (k >= 0 && k < stesso.length - 1) {
-        h += '<a href="' + stesso[k + 1].file.split("/").pop() +
-             '" title="' + testo(stesso[k + 1].titolo) + '">' +
-             breve(stesso[k + 1].titolo) + " &#8594;</a>";
+        h += '<a class="succ" href="' + stesso[k + 1].file.split("/").pop() +
+             '" title="Movimento successivo: ' + testo(stesso[k + 1].titolo) + '">' +
+             '<span class="tt">' + breve(stesso[k + 1].titolo) +
+             '</span><span class="fr">&#8594;</span></a>';
       }
       box.innerHTML = h;
     }
@@ -186,13 +200,15 @@
   }
 
   /* I titoli portano la numerazione davanti («7 — Residui: ...»): nella barra basta
-     quella e la prima manciata di parole, il resto sta nel tooltip. */
-  function testo(t) { return String(t || "").replace(/"/g, "&quot;"); }
+     quella e la prima manciata di parole, il resto sta nel tooltip. Quanto ne entra lo
+     decide la larghezza del bottone (i puntini li mette il CSS), non un conto di
+     caratteri: il taglio a 42 caratteri piu' la freccia sforava comunque il bottone. */
+  function testo(t) { return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
   function breve(t) {
     t = String(t || "");
     var i = t.indexOf(":");
     if (i > 0 && i < 60) t = t.slice(0, i);
-    return testo(t.length > 44 ? t.slice(0, 42) + "…" : t);
+    return testo(t);
   }
 
   if (document.body) attacca();
